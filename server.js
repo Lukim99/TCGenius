@@ -7020,6 +7020,9 @@ function buildEquipmentDexEntry(type, typeLabel, id, data, recipeIndex) {
             };
         }
     }
+    if (!passive && data.requireLevel === 181 && ['초월', '신화'].includes(data.rarity) && data.desc) {
+        passive = { name: data.name, desc: data.desc };
+    }
     const set = data.set ? {
         name: String(data.set),
         tiers: Object.keys(data.setEffects || {}).sort((a, b) => Number(a) - Number(b)).map(tier => ({ tier: Number(tier), lines: [String(data.setEffects[tier])] }))

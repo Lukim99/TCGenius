@@ -1379,7 +1379,7 @@
                     el('div', { class: 'pq-damage-secondary' },
                         el('span', null, '받은 피해 ', el('b', null, battleNumber(member.damageTaken))),
                         el('span', null, '감소한 피해 ', el('b', null, battleNumber(member.damageReduced))),
-                        el('span', null, '아군 회복 ', el('b', null, battleNumber(member.allyHealing)))
+                        el('span', null, '아군 회복 ', el('b', null, CombatAmounts.compact(member.allyHealing, 10000)))
                     )
                 )
             ));

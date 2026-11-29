@@ -960,28 +960,11 @@ function findCharacterCardByName(name) {
     return { index, card: characterCards[index] };
 }
 
-const KOREAN_BIG_UNITS = ['', '만', '억', '조', '경', '해', '자', '양', '구', '간', '정', '재', '극'];
-
 function comma(value) {
     const n = Number(value || 0);
     if (!Number.isFinite(n)) return String(value);
-    const abs = Math.abs(n);
-    if (abs < 1_000_000_000) return n.toLocaleString('ko-KR');
-    const sign = n < 0 ? '-' : '';
-    const groups = [];
-    let remaining = Math.trunc(abs);
-    while (remaining > 0) {
-        groups.push(remaining % 10000);
-        remaining = Math.floor(remaining / 10000);
-    }
-    let topIndex = groups.length - 1;
-    while (topIndex > 0 && groups[topIndex] === 0) topIndex--;
-    const parts = [];
-    parts.push(String(groups[topIndex]) + KOREAN_BIG_UNITS[topIndex]);
-    if (topIndex > 0 && groups[topIndex - 1] > 0) {
-        parts.push(String(groups[topIndex - 1]) + KOREAN_BIG_UNITS[topIndex - 1]);
-    }
-    return sign + parts.join(' ');
+    if (Math.abs(n) < 1_000_000_000) return n.toLocaleString('ko-KR');
+    return combatAmounts.compact(Math.trunc(n));
 }
 
 function normalizeBlessings(user) {
@@ -4915,6 +4898,7 @@ function getRegularFieldDungeons() {
 
 function formatDungeonLevelRange(dungeon) {
     const min = Number(dungeon.requireLevel || 1);
+    if (dungeon.isHell) return 'Lv.' + min;
     if (typeof dungeon.maxLevel != 'undefined') return 'Lv. ' + min + ' ~ ' + Number(dungeon.maxLevel);
     return 'Lv. ' + min;
 }
@@ -7236,7 +7220,7 @@ function grantHellEquipment(user, rarity, lines, rewards, equipmentLevel) {
     const equipments = getDataCache('Equipment', {});
     const pools = ['weapon', 'hat', 'armor', 'pants', 'shoes', 'accessory', 'support'].map(type => ({
         type,
-        entries: (equipments[type] || []).map((data, id) => ({ type, id, data })).filter(entry => entry.data && entry.data.rarity == rarity && entry.data.isRaid !== true && (equipmentLevel === 181 || entry.data.requireLevel !== 181 || !['초월', '신화'].includes(rarity)))
+        entries: (equipments[type] || []).map((data, id) => ({ type, id, data })).filter(entry => entry.data && entry.data.rarity == rarity && !entry.data.isRaid && (equipmentLevel === 181 || entry.data.requireLevel !== 181 || !['초월', '신화'].includes(rarity)))
     })).filter(pool => pool.entries.length > 0);
     if (pools.length == 0) return;
     const pool = pools[randomInt(0, pools.length - 1)];

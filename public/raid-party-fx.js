@@ -604,7 +604,7 @@
                 const pop = f.bump && now - f.bump < 120 ? 1.08 : 1, rise = reduced ? 0 : (1 - Math.exp(-t * 4)) * 22;
                 const x = c.img.x + c.img.w / 2 + (rand(f.seed) - .5) * c.img.w * .2, y = c.img.y + c.img.h * .36 - rise - k * 15;
                 const alpha = Math.min(1, t / .06) * (1 - smooth(((now - Math.max(f.start, f.bump)) / 1000 - .65) / .3)), big = Math.max(13, Math.min(20, c.img.w * .18));
-                const text = (f.kind === 'block' ? '방어 ' : f.kind === 'heal' || f.kind === 'ward' ? '+' : '-') + CombatAmounts.compact(f.amount);
+                const text = (f.kind === 'block' ? '방어 ' : f.kind === 'heal' || f.kind === 'ward' ? '+' : '-') + CombatAmounts.compact(f.amount, f.kind === 'heal' || f.kind === 'ward' ? 10000 : undefined);
                 const style = { damage: ['#ffe2d6', '#4a0a0a', big], heal: ['#e5f9df', '#0d3320', big], block: ['#dfe8ff', '#1a2448', big * .78], ward: ['#e3ecff', '#1a2448', big * .78] }[f.kind];
                 number(text, x, y, Math.round(style[2] * pop * (reduced ? 1 : 1 + .14 * (1 - Math.min(1, t / .12)))), style[0], style[1], alpha);
             }

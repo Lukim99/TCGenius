@@ -5,23 +5,18 @@
 })(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
     const units = ['', '만', '억', '조', '경', '해', '자', '양', '구', '간', '정', '재', '극'];
-    function compact(value) {
+    function format(value, minimum, allGroups) {
         const n = Math.round(Number(value) || 0);
-        if (Math.abs(n) < 10000) return n.toLocaleString('ko-KR');
-        let scaled = n, index = 0;
-        while (Math.abs(scaled) >= 10000 && index < units.length - 1) { scaled /= 10000; index++; }
-        const rounded = Number(scaled.toPrecision(4));
-        if (Math.abs(rounded) >= 10000 && index < units.length - 1) return (rounded / 10000) + units[index + 1];
-        return rounded.toLocaleString('ko-KR', { maximumSignificantDigits: 4 }) + units[index];
-    }
-    function exact(value) {
-        const n = Math.round(Number(value) || 0);
-        if (Math.abs(n) < 1000000000) return n.toLocaleString('ko-KR');
+        if (!Number.isFinite(n) || Math.abs(n) < minimum) return n.toLocaleString('ko-KR');
         const digits = Math.abs(n).toLocaleString('en-US', { useGrouping: false });
         const groups = digits.match(/\d{1,4}(?=(?:\d{4})*$)/g);
-        if (groups.length > units.length) return digits;
-        return (n < 0 ? '-' : '') + groups.flatMap((group, i) => Number(group) ? [Number(group) + units[groups.length - 1 - i]] : []).join(' ');
+        const sign = n < 0 ? '-' : '';
+        if (groups.length > units.length) return sign + digits;
+        const shown = allGroups ? groups : groups.slice(0, 2);
+        return sign + shown.flatMap((group, i) => Number(group) ? [Number(group) + units[groups.length - 1 - i]] : []).join(' ');
     }
+    function compact(value, minimum = 1_000_000) { return format(value, minimum, false); }
+    function exact(value) { return format(value, 1_000_000, true); }
     const unitChars = units.join('');
     const amount = '[\\d,]+(?:[' + unitChars + '](?:\\s+[\\d,]+[' + unitChars + ']?)*)?';
     const hitLine = new RegExp('(' + amount + ')(?:\\s+(운명|고정))?(?:\\s+(치명타))?(?:\\s*·\\s*(.+?))?\\s+피해를 (입혔습니다|입었습니다)');

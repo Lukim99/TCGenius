@@ -32,7 +32,9 @@
 
     // 수치 하나의 글, 색, 크기(넓은 화면 기준 px), 움직임을 정한다.
     function describe(spec) {
-        const kind = spec.kind || 'damage', n = kind === 'kill' ? comma(spec.amount) : amounts.compact(spec.amount);
+        const kind = spec.kind || 'damage';
+        const recovery = kind === 'heal' || kind === 'mana' || kind === 'guard';
+        const n = kind === 'kill' ? comma(spec.amount) : amounts.compact(spec.amount, recovery ? 10000 : undefined);
         const out = { text: n, tone: 'normal', size: 38, tags: [], label: spec.label || '', motion: 'punch', life: 1050, hot: false, weigh: false, sum: false };
         if (kind === 'heal') Object.assign(out, { text: 'HP +' + n, tone: 'hp', size: 27, motion: 'float' });
         else if (kind === 'mana') Object.assign(out, { text: 'MP +' + n, tone: 'mp', size: 26, motion: 'float' });
