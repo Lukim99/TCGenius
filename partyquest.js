@@ -5,6 +5,7 @@ const fs = require('fs');
 const tcgEquipment = require('./tcg_equipment_effects');
 const armorExpansion = require('./armor_expansion');
 const transcendEquipment = require('./transcend_equipment');
+const gear181 = require('./equipment_181');
 const path = require('path');
 const crypto = require('crypto');
 const rpgenius = require('./rpgenius.js');
@@ -189,15 +190,23 @@ function getPartyDynamicDefenseStats(member) {
 }
 
 const attackStats = require('./attack_stats');
+const cocktail = require('./cocktail');
 
 function getPartyLiveStats(member, room = getRoomOf(member?.name)) {
     const stats = ilionCards.applyStats(Object.assign({}, member?.baseSnapshot?.stats || {}), member?.runtime,
         member?.baseSnapshot?.slotEffects, Date.now());
     require('./reggiero').applyBlackWhite(stats, room?.startedAt ?? member?.runtime?.equipmentState?.combatStartedAt);
+    if (stats.cocktailEquipped) cocktail.applyStats(stats, member.runtime?.cocktail?.until ?? stats.cocktailUntil);
     attackStats.addPercent(stats, getPositionStatMul(room, member, 'finalAtk') - 1 + getPartyAttackBuffValue(member) + getPartyConditionalFinalAttack(member));
     randoCharacters.tickMental(stats, member?.runtime, member?.baseSnapshot?.slotEffects, Date.now());
     randoCharacters.applyStats(stats, member?.runtime, member?.baseSnapshot?.slotEffects,
         member?.runtime ? refreshMemberShield(member) : 0, Date.now());
+    if (stats.equipment181 && member.runtime?.equipmentState) {
+        const r = member.runtime;
+        stats.block181Recovery = !canPartyReceiveHealing(member);
+        gear181.shieldCycle(stats, r.equipmentState, r, r.equipmentState.combatStartedAt, Date.now(), r.hpMax);
+        gear181.liveStats(stats, r.equipmentState, refreshMemberShield(member), Date.now());
+    }
     require('./slot_runtime').applyMissingHp(stats, member?.baseSnapshot?.slotEffects, member?.runtime?.hp, member?.runtime?.hpMax || stats.hp);
     return transcendEquipment.capPrisonKeyCritical(armorExpansion.applyConditionalStats(stats));
 }
@@ -1133,7 +1142,15 @@ function buildPartyBattleStatistics(room) {
     };
 }
 
+function partyGearSkills(member) {
+    const learned = member.baseSnapshot?.mainCardSkills || [], main = learned[0];
+    return Object.fromEntries(gear181.bonusSkills(member.baseSnapshot?.stats?.equipment181, member.runtime?.equipmentState)
+        .filter(entry => !member.skills?.includes(entry.skill.name))
+        .map(entry => [entry.skill.name, toPartyMainCardSkillDef({ ...entry, star: main?.star || 0, card: main?.card })]));
+}
+
 function serializeMember(m) {
+    const gearSkills = partyGearSkills(m);
     return {
         name: m.name,
         level: Number(m.level || 1),
@@ -1143,8 +1160,8 @@ function serializeMember(m) {
         ready: !!m.ready,
         potions: m.potions.map(potion => ({ ...potion, iconUrl: getPartyQuestItemAsset(getItemDef(potion.name)?.id).iconUrl })),
         online: !!m.sseRes,
-        skills: (m.skills || []).slice(),
-        skillDefs: publicSkillDefs(m.skillDefs, m),
+        skills: [...(m.skills || []), ...Object.keys(gearSkills)],
+        skillDefs: publicSkillDefs({ ...m.skillDefs, ...gearSkills }, m),
         runtime: m.runtime ? {
             ...serializeCooldownDeadlines(m.runtime),
             ...randoCharacters.view(getPartyLiveStats(m), m.runtime),
@@ -2050,7 +2067,7 @@ async function start(hostName) {
             const thorns = user ? getThornsSnapshot(user) : null;
             const elementChain = user && typeof rpgenius.getEquipmentElementChain === 'function' ? rpgenius.getEquipmentElementChain(user) : null;
             const transcendEquipment = user && typeof rpgenius.getTranscendEquipmentSnapshot === 'function' ? rpgenius.getTranscendEquipmentSnapshot(user, { includeAllActive: true }) : { entries: [], setCounts: {} };
-            m.baseSnapshot = { stats: baseStats || { atk: 100, def: 50, hp: 1000, mp: 500, crit: 0, critMul: 1.4 }, slotEffects: slotEffects || {}, mainCardSkills, immortalArmor, manaResonance, thorns, elementChain, transcendEquipment, uniqueCutscene: user ? rpgenius.getUniqueAvatarCutscene(user) : null };
+            m.baseSnapshot = { stats: baseStats || { atk: 100, def: 50, hp: 1000, mp: 500, crit: 0, critMul: 1.4 }, slotEffects: slotEffects || {}, mainCardSkills, ultimateNames: user ? rpgenius.getUltimateSkills(user).map(entry => entry.skill.name) : [], immortalArmor, manaResonance, thorns, elementChain, transcendEquipment, uniqueCutscene: user ? rpgenius.getUniqueAvatarCutscene(user) : null };
         } catch (_) {
             m.baseSnapshot = { stats: { atk: 100, def: 50, hp: 1000, mp: 500, crit: 0, critMul: 1.4 }, slotEffects: {}, mainCardSkills: [], immortalArmor: null };
         }
@@ -2081,6 +2098,7 @@ async function start(hostName) {
             cooldownsUntil: {}, // skillName -> epoch ms
             actionUntil: 0,
             potionUntil: 0,
+            cocktail: m.baseSnapshot.stats.cocktailEquipped ? structuredClone(userMap.get(m.name)?.cocktail) : undefined,
             buffs: [],
             shield: 0,
             shieldHits: 0,
@@ -2403,7 +2421,7 @@ function attackMobPhase(name) {
     // 시벌론: 상태 중 일반 공격 쿨타임 0.5초, 상태가 아니면 충전 +1
     const sivalonActive = isPartySivalonActive(me);
     if (me.runtime) me.runtime.actionUntil = nowMs() + (sivalonActive ? 500 : getActionCooldownSeconds(me) * 1000);
-    if (me.runtime && !sivalonActive && Array.isArray(me.skills) && me.skills.includes('시벌론')) {
+    if (me.runtime && !sivalonActive && (me.skills?.includes('시벌론') || Object.hasOwn(partyGearSkills(me), '시벌론'))) {
         me.runtime.sivalonCharge = Math.min(5, Number(me.runtime.sivalonCharge || 0) + 1);
     }
     if (phase.type === 'mob') {
@@ -2960,6 +2978,7 @@ function activatePartyTcg(room, member, extra, allyTarget) {
     };
     return tcgEquipment.activate(tcgEquipment.context({
         mode: 'party', state, runtime, actor: runtime, stats, now, extra,
+        cardId: member.baseSnapshot.mainCardSkills?.[0]?.card?.id, isUltimate: key => member.baseSnapshot.ultimateNames?.includes(key),
         entries: equipment.entries, setCount: equipment.setCounts?.['TCG의 유산'] || 0,
         maxHp: runtime.hpMax, maxMp: runtime.mpMax, cooldowns: runtime.cooldownsUntil,
         heal: amount => healMember(member, amount),
@@ -3364,6 +3383,8 @@ function calculateOutgoingDamage(attacker, monster, room, rawDamage, extra) {
     const monsterStats = (monster && monster.stats) || {};
     const phase = quest.phases && quest.phases[room.phaseIndex];
     ilionCards.prepareAttack(stats, runtime, slotEffects, 'party:' + room.phaseIndex + ':' + (monster?.name || ''), phase?.type === 'mob', extra, Date.now());
+    if (stats.equipment181) gear181.prepareAttack(stats, runtime.equipmentState ||= {}, runtime, runtime.cooldownsUntil ||= {},
+        snapshot.mainCardSkills?.[0]?.card?.id, extra, Date.now());
     preparePartyAttackUnits(room, attacker, monster, extra, stats);
     if (Number(monsterStats.avd || 0) > 0 && Math.random() < Math.max(0, Number(monsterStats.avd || 0))) {
         if (typeof extra.previewNextBefore !== 'undefined') runtime.equipmentState.previewNextFinal = Number(extra.previewNextBefore || 0);
@@ -3506,13 +3527,16 @@ function calculateOutgoingDamage(attacker, monster, room, rawDamage, extra) {
     }
     const monsterDef = Math.max(0, Number(monster && monster.def || 0) - getMonsterDefFlat(monster));
     const targetTakenMul = Math.max(0, 1 + Number(monsterStats.takenDamage || 0)) * getMonsterTakenDmgMul(monster);
+    if (extra.summonAttack && extra.isSkill && !extra.dotAttack) {
+        rawDamage *= getPositionStatMul(room, attacker, 'skillDmg') * (hasPassive(attacker, '과부하') ? 1.25 : 1);
+    }
     const adjustedRawDamage = extra.precalculatedDamage ? originalRawDamage
         : rawDamage * contextMul * dealtDmgMul * getFinalDamageMul(attacker, { summonAttack: !!extra.summonAttack }) * targetTakenMul;
     const hit = rpgenius.calculateAttackHitResult(adjustedRawDamage, monsterDef, penetration, hitStats, slotEffects, hitExtra, monsterStats);
     const attackUnits = hit.attackUnitCount;
     randoCharacters.onHit(stats, runtime, hit.hitCount, extra, 0, Date.now());
     if (tenthAtkStart !== null) runtime.attackCounter = tenthAtkStart + attackUnits;
-    if (!extra.summonAttack && !extra.dotAttack && extra.isBasic && attacker.skills && attacker.skills.includes('나인 멘스 모리스')) {
+    if (!extra.summonAttack && !extra.dotAttack && extra.isBasic && (attacker.skills?.includes('나인 멘스 모리스') || Object.hasOwn(partyGearSkills(attacker), '나인 멘스 모리스'))) {
         if (!runtime.stackCounters) runtime.stackCounters = {};
         runtime.stackCounters['나인멘스'] = Math.min(9, Number(runtime.stackCounters['나인멘스'] || 0) + attackUnits);
     }
@@ -4954,6 +4978,7 @@ function applyDamageToMember(room, member, dmg, source) {
     }
     if (r.shield > 0) {
         const result = combatShields.absorb(r, dmg);
+        if (result.broken.length && member.baseSnapshot?.stats?.equipment181?.['금 간 새벽'] >= 3) r.equipmentState.dawnBrokenUntil = nowMs() + gear181.duration(member.baseSnapshot.stats, 4);
         const absorbed = result.absorbed;
         refreshMemberShield(member);
         dmg -= absorbed;
@@ -5145,8 +5170,10 @@ function useSkill(name, skillName, targetName) {
     if (room.monster?.bossState?.birthday && room.monster.bossState.candles) return { error: '지금은 스킬을 사용할 수 없습니다.' };
     if (skillName === '자폭') return usePartySelfDestruct(room, me);
     if (skillName === '저지') return usePartyBlockSkill(room, me);
-    if (!me.skills.includes(skillName)) return { error: '습득하지 않은 스킬입니다.' };
-    const def = resolveSkillDef(room, skillName, me);
+    const gearSkills = partyGearSkills(me);
+    const gearSkill = Object.hasOwn(gearSkills, skillName) ? gearSkills[skillName] : null;
+    if (!me.skills.includes(skillName) && !gearSkill) return { error: '습득하지 않은 스킬입니다.' };
+    const def = gearSkill || resolveSkillDef(room, skillName, me);
     if (!def) return { error: '존재하지 않는 스킬입니다.' };
     if (def.type === 'passive') return { error: '패시브 스킬은 사용할 수 없습니다.' };
     if (nowMs() < (me.runtime.cooldownsUntil[skillName] || 0)) return { error: '쿨타임 중입니다.' };
@@ -5179,7 +5206,7 @@ function useSkill(name, skillName, targetName) {
     if (skillName !== '건력') clearPartyGunryeokOnSkillUse(room, me);
     const cdMul = (posDef && posDef.stats && posDef.stats.skillCd) || 1;
     const statCd = Number(stats.skillCooldown || 0) / 1000;
-    const cdPct = typeof rpgenius.getSkillCooldownRate === 'function' ? rpgenius.getSkillCooldownRate(stats) : Math.max(.2, 1 - Number(stats.cooldown || 0));
+    const cdPct = typeof rpgenius.getSkillCooldownRate === 'function' ? rpgenius.getSkillCooldownRate(stats, !me.baseSnapshot.ultimateNames?.includes(skillName)) : Math.max(.2, 1 - Number(stats.cooldown || 0));
     if (skillName === '느억맘') equipmentSkill.cooldownFlat = Number(equipmentSkill.cooldownFlat || 0) + getTranscendStageValue(me, '어머니의 마음', 10, 5);
     const baseCooldown = equipmentSkill.cooldownOverride == null ? Number(def.cd || 0) * cdMul + statCd : Number(equipmentSkill.cooldownOverride || 0);
     const cooldownMs = Math.max(equipmentSkill.cooldownOverride === 0 ? 0 : 500, (baseCooldown * cdPct * randoCharacters.cooldownMultiplier(stats, skillName) - Number(equipmentSkill.cooldownFlat || 0)) * 1000);
@@ -5195,6 +5222,8 @@ function useSkill(name, skillName, targetName) {
     if (Number(equipmentSkill.selfShield || 0) > 0 && canPartyApplyShield(me, me)) {
         grantMemberShield(room, me, me, Number(equipmentSkill.selfShield), { source: 'equipment:심해의 갑옷', durationMs: Number(equipmentSkill.selfShieldDuration || 5) * 1000, hits: 99 });
     }
+    gear181.skillUsed(stats, me.runtime.equipmentState, me.runtime, me.runtime.cooldownsUntil, skillName,
+        key => me.baseSnapshot.ultimateNames?.includes(key), equipmentSkill.extra, nowMs());
     equipmentSkill.extra.skillName = skillName;
     equipmentSkill.extra.mpCost = mp;
     activatePartyTcg(room, me, equipmentSkill.extra);
@@ -5242,6 +5271,7 @@ function usePartySelfDestruct(room, member) {
     const ratio = getTranscendStageValue(member, '카카오의 계략', 3.30, .30);
     const rawDamage = Math.max(1, Math.round(finalAtk * ratio * (Number(botActive) + Number(sunataActive)) * (1 + Number(stats.afterSkill || 0) + Number(slotEffects.skillDamageBonus || 0)) * getPositionStatMul(room, member, 'skillDmg')));
     const extra = Object.assign({}, equipmentSkill.extra || {}, { isSkill: true, skillName: '자폭' });
+    gear181.skillUsed(stats, runtime.equipmentState, runtime, runtime.cooldownsUntil, '자폭', key => member.baseSnapshot.ultimateNames?.includes(key), extra, now);
     if (Number(equipmentSkill.shadowDamageRate || 0) > 0) extra.shadowDamageRate = Number(equipmentSkill.shadowDamageRate);
     const quest = getQuestById(room.questId);
     const phase = quest && quest.phases[room.phaseIndex];
@@ -5990,12 +6020,23 @@ async function usePotion(name, potionName) {
             parts.push('+' + (me.runtime.mp - before) + ' MP');
         }
     }
+    if (stats.cocktailEquipped && cocktail.drink(me.runtime, 1)) {
+        parts.push('[취함] 15초');
+        upsertMemberBuff(me, { id: 'intoxicated', label: '취함', remain: 15 });
+    }
     const line = '🧪 ' + potionName + ' → ' + name + ' [' + parts.join(', ') + ']';
     slot.count -= 1;
     if (slot.count <= 0) me.potions = me.potions.filter(p => p !== slot);
     me.runtime.potionUntil = nowMs() + POTION_GLOBAL_CD * 1000;
     pushCombat(room, line, 'heal');
     broadcastRoom(room);
+    if (stats.cocktailEquipped) {
+        const user = await rpgenius.getRPGUserByName(name);
+        if (user) {
+            user.cocktail = { ...me.runtime.cocktail };
+            await user.save({ defer: true });
+        }
+    }
     return { ok: true };
 }
 
@@ -6005,6 +6046,14 @@ function chat(name, text) {
     const trimmed = String(text || '').slice(0, 500).trim();
     if (!trimmed) return { error: '내용이 비어있습니다.' };
     pushChat(room, name, trimmed);
+    if (gear181.isWord(trimmed) && room.state === 'inProgress' && !isIntroActive(room)) {
+        const me = findMember(room, name);
+        if (me?.runtime && !me.runtime.dead) {
+            const words = gear181.chat(trimmed, getPartyLiveStats(me, room), me.runtime.equipmentState, me.runtime);
+            if (me.runtime.equipmentState.tcgSources?.length) tcgEquipment.outsideAttack(me.runtime.equipmentState, extra => activatePartyTcg(room, me, extra));
+            if (words.length) { pushCombat(room, name + ' ' + words.join(' · ') + ' 발동', 'buff'); broadcastRoom(room); }
+        }
+    }
     // 채팅 기믹: 전투 중 생존자의 발화만 집계
     const gimmick = room.state === 'inProgress' && room.monster && room.monster.bossState && room.monster.bossState.chatGimmick;
     if (gimmick) {

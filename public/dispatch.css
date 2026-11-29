@@ -79,6 +79,7 @@ html:has(.dispatch-screen){overflow:hidden}
 .dispatch-door.heaven{align-items:flex-end;padding-right:calc(var(--pad) + env(safe-area-inset-right))}
 .dispatch-plate{width:min(430px,100%);margin-top:auto;flex:none;display:grid;gap:clamp(9px,1.6vh,16px);animation:dispatchRise .6s ease both}
 .dispatch-door.heaven .dispatch-plate{animation-delay:.08s}
+.dispatch-field{justify-self:start;padding:5px 9px;background:#201819;color:#fff2df;border:1px solid var(--line);border-radius:4px;font:inherit}
 .dispatch-facts{display:flex;flex-wrap:wrap;gap:6px 26px}
 .dispatch-facts dt{color:#a9b2ba;font-size:11px;letter-spacing:.06em}
 .dispatch-facts dd{font-size:15px;font-weight:700;color:#fbf2dc;font-variant-numeric:tabular-nums}

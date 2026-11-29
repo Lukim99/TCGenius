@@ -30,7 +30,10 @@ async function main() {
     const pending = [];
     for (const { category, file, sha256: expectedSha256 } of assets) {
         const bytes = fs.readFileSync(path.join(root, 'DB/RPGenius', category, file));
-        if (bytes.length > 10 * 1024 * 1024 || bytes.readUInt32BE(0) !== 0x89504e47) throw new Error('PNG 에셋 크기/형식: ' + file);
+        const png = file.endsWith('.png') && bytes.length >= 8 && bytes.readUInt32BE(0) === 0x89504e47;
+        const mp3 = file.endsWith('.mp3') && (bytes.toString('ascii', 0, 3) === 'ID3' || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0));
+        if (bytes.length > 10 * 1024 * 1024 || !(png || mp3)) throw new Error('에셋 크기/형식: ' + file);
+        const contentType = png ? 'image/png' : 'audio/mpeg';
         const Key = prefix + category + '/' + file, sha256 = digest(bytes);
         if (expectedSha256 && expectedSha256 !== sha256) throw new Error('등록된 에셋 해시와 다릅니다: ' + file);
         let old;
@@ -43,7 +46,7 @@ async function main() {
             if (!['NoSuchKey', 'NotFound'].includes(error.code)) throw error;
             missing++;
         }
-        pending.push({ category, file, Key, bytes, sha256, old });
+        pending.push({ category, file, Key, bytes, sha256, old, contentType });
     }
     if (apply && changed) {
         const backupDir = path.resolve(root, process.argv[backupIndex + 1], 'ilion-assets-before-' + Date.now());
@@ -59,13 +62,13 @@ async function main() {
         })), null, 2));
         console.log('교체 전 에셋 백업: ' + backupDir);
     }
-    if (apply) for (const { Key, bytes, sha256, old, file } of pending) {
-        const request = s3.putObject({ Bucket, Key, Body: bytes, ContentType: 'image/png', Metadata: { sha256 } });
+    if (apply) for (const { Key, bytes, sha256, old, file, contentType } of pending) {
+        const request = s3.putObject({ Bucket, Key, Body: bytes, ContentType: contentType, Metadata: { sha256 } });
         // 백업 이후 변경된 에셋은 덮어쓰지 않는다. 신규 파일도 조건부로 생성한다.
         request.on('build', () => { request.httpRequest.headers[old ? 'If-Match' : 'If-None-Match'] = old ? old.ETag : '*'; });
         await request.promise();
         const saved = await s3.getObject({ Bucket, Key }).promise();
-        if (digest(saved.Body) !== sha256) throw new Error('업로드 검증 실패: ' + file);
+        if (digest(saved.Body) !== sha256 || saved.ContentType !== contentType) throw new Error('업로드 검증 실패: ' + file);
     }
     console.log(JSON.stringify({ total: assets.length, existing, missing, changed, uploaded: apply ? pending.length : 0 }));
 }

@@ -1,9 +1,9 @@
 // 전투 수치(피해·회복·처치 등) 표시. 필드, 낙원, PVP, 월드보스가 함께 쓴다.
 // 화면은 기준점(x, y: 화면 비율)과 뜻(kind, critical, received …)만 넘기고, 글꼴·색·움직임·겹침 피하기는 여기서 정한다.
 (function (root, factory) {
-    if (typeof module === 'object' && module.exports) module.exports = factory();
-    else root.DamageNumbers = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+    if (typeof module === 'object' && module.exports) module.exports = factory(require('./combat-amounts'));
+    else root.DamageNumbers = factory(root.CombatAmounts);
+})(typeof self !== 'undefined' ? self : this, function (amounts) {
     'use strict';
     const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
     const comma = value => Math.round(Number(value || 0)).toLocaleString('ko-KR');
@@ -32,7 +32,7 @@
 
     // 수치 하나의 글, 색, 크기(넓은 화면 기준 px), 움직임을 정한다.
     function describe(spec) {
-        const kind = spec.kind || 'damage', n = comma(spec.amount);
+        const kind = spec.kind || 'damage', n = kind === 'kill' ? comma(spec.amount) : amounts.compact(spec.amount);
         const out = { text: n, tone: 'normal', size: 38, tags: [], label: spec.label || '', motion: 'punch', life: 1050, hot: false, weigh: false, sum: false };
         if (kind === 'heal') Object.assign(out, { text: 'HP +' + n, tone: 'hp', size: 27, motion: 'float' });
         else if (kind === 'mana') Object.assign(out, { text: 'MP +' + n, tone: 'mp', size: 26, motion: 'float' });
@@ -247,7 +247,7 @@
                 const scale = reduced ? 1 : 1 + .14 * Math.pow(1 - clamp((now - total.bump) / 150, 0, 1), 2) + (total.done ? .3 * Math.pow(1 - clamp((now - total.done) / 280, 0, 1), 2) : 0);
                 ctx.save(); ctx.globalAlpha = alpha; ctx.translate(at.x, at.y); ctx.scale(scale, scale);
                 paintSmall(ctx, total.hits + '연타', 0, -size * .5 - 9, narrow ? 10 : 12, '#ffe6a8');
-                paintNumber(ctx, comma(this.totalShown(total, now)), 0, 0, size, 'total', displayFont());
+                paintNumber(ctx, amounts.compact(this.totalShown(total, now)), 0, 0, size, 'total', displayFont());
                 ctx.restore();
                 return true;
             });

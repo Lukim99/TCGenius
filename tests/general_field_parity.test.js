@@ -36,7 +36,10 @@ assert.ok((generalField.match(/await user\.save\((\{ defer: true \})?\)/g) || []
 assert.ok(rpgenius.includes('const pendingFragmentBlock = getPendingFragmentBlockMessage(user);'), '채팅과 웹이 같은 편린 행동 차단 규칙을 사용해야 합니다.');
 assert.ok(generalField.includes('const message = rpgenius.getPendingFragmentBlockMessage(user);'), '일반 필드 API도 공용 편린 차단 규칙을 사용해야 합니다.');
 assert.ok(server.includes('function parseFieldIncomingHits(message)'), '일반/H필드의 받는 타격 로그를 개별 피해로 파싱해야 합니다.');
-assert.ok((server.match(/label: labelMatch \? labelMatch\[1\]\.trim\(\) : null/g) || []).length >= 2, '일반/H필드는 추가 피해 항목의 이름도 보존해야 합니다.');
+const amounts = require('../public/combat-amounts');
+for (const [incoming, line] of [[false, '⚔️ 10억 1234만 5678 · 추가타 피해를 입혔습니다!'], [true, '❗ 10억 1234만 5678 · 추가타 피해를 입었습니다!']]) {
+    assert.deepEqual(amounts.hits(line, incoming), [{ damage: 1012345678, critical: false, destiny: false, label: '추가타' }]);
+}
 assert.ok((server.match(/receivedHits,/g) || []).length >= 2, '일반/H필드 이벤트 모두 receivedHits를 전달해야 합니다.');
 assert.ok(hfieldClient.includes('event.receivedHits'), '일반/H필드 UI는 받는 타격을 개별로 표시해야 합니다.');
 assert.ok(hfieldClient.includes('receivedDelay + index * 95'), '받는 연격은 타격별 간격을 두고 피격 연출해야 합니다.');

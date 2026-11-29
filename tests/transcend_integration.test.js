@@ -1,12 +1,5 @@
 const assert = require('assert');
-const fs = require('fs');
-
-for (const line of fs.readFileSync(require('path').join(__dirname, '..', '.env.local'), 'utf8').split(/\r?\n/)) {
-    const match = line.match(/^\s*([^#=]+)=(.*)$/);
-    if (match) process.env[match[1].trim()] = match[2].trim();
-}
-
-const rpg = require('../rpgenius');
+const { rpg } = require('../scripts/paradise-lab/sandbox');
 
 (async () => {
     await rpg.initRpgeniusData();
@@ -16,7 +9,8 @@ const rpg = require('../rpgenius');
     const mythicIds = Object.entries(equipment).flatMap(([type, list]) =>
         Array.isArray(list) ? list.map((data, id) => ({ type, id, data })).filter(entry => entry.data && entry.data.rarity === '신화') : []);
     assert.ok(weaponId >= 0);
-    assert.strictEqual(mythicIds.length, 14);
+    assert.strictEqual(mythicIds.filter(({ data }) => data.requireLevel !== 181).length, 14);
+    assert.strictEqual(mythicIds.filter(({ data }) => data.requireLevel === 181).length, 11);
     assert.strictEqual(rpg.formatStatValue('ultimateDamage%', .5), '+50%');
     assert.strictEqual(rpg.formatStatValue('elementalExtraDamage%', .1), '+10%');
     assert.strictEqual(rpg.formatStatValue('burnDamage%', .25), '+25%');

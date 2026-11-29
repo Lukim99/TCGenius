@@ -790,7 +790,7 @@
         if (event.dodged) { if(renderer)renderer.playEffectAssets(target,[effectCatalog&&effectCatalog.id('combat','회피')],{role:'target'});hud.addPop({ side: target, kind: 'miss' }); return; }
         const damage = Number(event.damage || 0), critical = Number(event.criticalCount || 0) > 0;
         if (action === 'summon' || action === 'dot') {
-            const tickHits = Array.isArray(event.hits) && event.hits.length ? event.hits.filter(hit => Number(hit && hit.damage || 0) > 0) : (damage > 0 ? [{ damage }] : []);
+            const tickHits = Array.isArray(event.hits) && event.hits.length ? event.hits.filter(hit => Number(hit && hit.damage || 0) > 0) : (damage > 0 ? [{ damage, critical }] : []);
             let tickLead = 0;
             tickHits.forEach((hit, index) => {
                 const present = () => {
@@ -801,7 +801,7 @@
                 if (index === 0) hpHold[target] = null;
                 hud.addPop({
                     side: target, kind: summonAbsorb ? 'proxy' : 'damage', amount: Number(hit.damage),
-                    dot: action === 'dot', minor: true, shield: shieldAbsorb, fixed: effectCatalog.damageStyle(event,hit).fixed, received: target === 'me',
+                    dot: action === 'dot', minor: true, critical: !!hit.critical, destiny: !!hit.destiny, shield: shieldAbsorb, fixed: effectCatalog.damageStyle(event,hit).fixed, received: target === 'me',
                     label: hit.label || (index === 0 ? event.skillName || (action === 'dot' ? '지속 피해' : '소환수') : '')
                 });
                 if (!shieldAbsorb && !summonAbsorb) { hud.impact(false); audio.hit(); }

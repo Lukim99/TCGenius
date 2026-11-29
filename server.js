@@ -2230,11 +2230,12 @@ server.post('/api/quests/puzzle/answer', requireUser, async (req, res) => {
 });
 
 // ===== [H]필드 =====
+const hellFields = require('./hell_fields');
 const H_FIELD_NAME = '부타게임[H]';
 const H_FIELD_RECOVERY_TYPES = new Set(['체력회복', '마나회복', '체력회복%', '마나회복%']);
 const FIELD_POTION_TYPES = new Set([...H_FIELD_RECOVERY_TYPES, '최종공격력비약']);
 
-function getHFieldTicketInfo(user) {
+function getHFieldTicketInfo(user, cost) {
     const items = rpgenius.getDataCache('Item', []);
     const id = items.findIndex(item => item && item.name == '헬 초대장');
     const data = id >= 0 ? items[id] : null;
@@ -2242,7 +2243,7 @@ function getHFieldTicketInfo(user) {
     return {
         name: '헬 초대장',
         count: id >= 0 ? rpgenius.getInventoryItemCount(user, id) : 0,
-        cost: rpgenius.HELL_INVITATION_COST,
+        cost,
         iconUrl: assets.iconUrl,
         frameUrl: assets.frameUrl
     };
@@ -2272,6 +2273,8 @@ function getHFieldSkills(user, mainCard, fieldName) {
     const classSkills = mainCard && ['전직', '각성'].includes(mainCard.type) && mainCard.classInfo ? mainCard.classInfo.skills : [];
     const specterSkills = mainCard && mainCard.specter && mainCard.specter.skill ? [mainCard.specter.skill] : [];
     const entries = [].concat(mainCard && mainCard.skills || [], classSkills || [], specterSkills);
+    for (const { skill } of rpgenius.getField181Skills(user)) entries.push({ name: skill.name, element: skill.element,
+        mpCost: skill.mp_cost, cooltimeText: rpgenius.formatCooltime(skill.cooltime), descLines: [rpgenius.formatCurrentSkillDesc(skill, user.main_card?.star)] });
     const activeFieldName = fieldName || H_FIELD_NAME;
     const cooldowns = user.field && user.field.name == activeFieldName && user.field.skillCooldowns || {};
     const seen = new Set();
@@ -2359,6 +2362,7 @@ function buildFieldPlayer(user, stats, mainCard, combatPower) {
         cardType: mainCard && mainCard.type || '일반',
         cardSkin: mainCard && mainCard.skin || '',
         spriteUrl: getHFieldCharacterSprite(mainCard),
+        cocktailUntil: stats.cocktailUntil,
         ...randoCharacters.view(stats, user.field),
         ...rpgenius.getFieldShieldView(user, stats),
         basicUntil: Number(user.field?.basicUntil || 0),
@@ -2371,13 +2375,13 @@ function buildFieldPlayer(user, stats, mainCard, combatPower) {
 
 function buildHFieldState(user) {
     const resources = require('./paradise').getResources(user);
-    const dungeon = rpgenius.getHellDungeon();
+    const fieldName = user.field?.name || null;
+    const inField = Object.hasOwn(hellFields, fieldName);
+    const dungeon = rpgenius.getHellDungeon(inField ? fieldName : H_FIELD_NAME);
     const stats = rpgenius.calculateUserStats(user);
     const maxHp = Number(stats.hp || 0);
     const mainCard = serializeCard(user.main_card, user, { stats, slotEffects: rpgenius.calculateCardSlotEffects(user) });
-    const ticket = getHFieldTicketInfo(user);
-    const fieldName = user.field && user.field.name || null;
-    const inField = fieldName == H_FIELD_NAME;
+    const ticket = getHFieldTicketInfo(user, dungeon.ticketCost);
     const phase = inField ? (user.field.phase == 'pillar' ? 'pillar' : 'elite') : 'lobby';
     const bossMaxHp = Number(dungeon.elite && dungeon.elite.hp || 1);
     const targetMaxHp = phase == 'pillar' ? Number(rpgenius.HELL_PILLAR_MAX_HP) : bossMaxHp;
@@ -2386,25 +2390,42 @@ function buildHFieldState(user) {
         : inField ? Number(user.field.elite && user.field.elite.hp || bossMaxHp) : bossMaxHp;
     const level = Number(user.level || 1);
     const hp = typeof resources.hp == 'undefined' ? maxHp : Number(resources.hp || 0);
-    let entryError = null;
-    if (fieldName && !inField) entryError = '현재 ' + fieldName + ' 필드에 입장 중입니다. 먼저 해당 필드에서 퇴장해주세요.';
-    else if (level < Number(dungeon.requireLevel || 1)) entryError = 'Lv.' + Number(dungeon.requireLevel || 1) + ' 이상부터 입장할 수 있습니다.';
-    else if (level > Number(dungeon.maxLevel || 300)) entryError = 'Lv.' + Number(dungeon.maxLevel || 300) + ' 이하만 입장할 수 있습니다.';
-    else if (hp <= 1) entryError = '체력이 1 이하일 때는 입장할 수 없습니다.';
-    else if (ticket.count < ticket.cost) entryError = '헬 초대장 ' + ticket.cost + '장이 필요합니다.';
+    const fields = Object.entries(hellFields).map(([name, config]) => {
+        const field = name === dungeon.name ? dungeon : rpgenius.getHellDungeon(name);
+        const levelText = rpgenius.formatDungeonLevelRange(field);
+        let lockReason = rpgenius.getDungeonConfigurationError(field);
+        if (!lockReason) {
+            if (fieldName && !inField) lockReason = fieldName + ' 필드에서 먼저 퇴장해주세요.';
+            else if (level < field.requireLevel) lockReason = 'Lv.' + field.requireLevel + ' 이상부터 입장할 수 있습니다.';
+            else if (level > field.maxLevel) lockReason = 'Lv.' + field.maxLevel + ' 이하만 입장할 수 있습니다.';
+            else if (hp <= 1) lockReason = '체력이 1 이하일 때는 입장할 수 없습니다.';
+            else if (ticket.count < config.cost) lockReason = '헬 초대장 ' + config.cost + '장이 필요합니다.';
+        }
+        return {
+            name, requireLevel: field.requireLevel, maxLevel: field.maxLevel, levelText,
+            ticketCost: config.cost, locked: !!lockReason, lockReason, canEnter: !fieldName && !lockReason,
+            backgroundUrl: getGeneralFieldAssetUrl('필드/' + config.background),
+            bgmUrl: config.bgm ? getGeneralFieldAssetUrl('sfx/' + config.bgm) : null,
+            monster: { eliteName: field.elite.name, eliteUrl: getGeneralFieldAssetUrl('필드/' + (config.eliteImage || '몬스터/' + field.eliteImage)) },
+            guaranteed: config.guaranteed, extra: config.extra
+        };
+    });
+    const selected = fields.find(field => field.name === dungeon.name);
     return {
         serverNow: Date.now(),
         inField,
         fieldName,
         blockedField: fieldName && !inField ? fieldName : null,
         phase,
-        canEnter: !inField && !entryError,
-        entryError,
-        requirements: { minLevel: Number(dungeon.requireLevel || 1), maxLevel: Number(dungeon.maxLevel || 300) },
+        canEnter: selected.canEnter,
+        entryError: selected.lockReason,
+        fields,
+        activeField: inField ? selected : null,
+        requirements: { minLevel: dungeon.requireLevel, maxLevel: dungeon.maxLevel ?? null },
         ticket,
         player: buildFieldPlayer(user, stats, mainCard),
         target: {
-            name: phase == 'pillar' ? '부타의 기둥' : (dungeon.elite && dungeon.elite.name || '부타'),
+            name: phase == 'pillar' ? dungeon.elite.name + '의 기둥' : dungeon.elite.name,
             element: phase == 'pillar' ? null : dungeon.elite && dungeon.elite.element || null,
             hp: Math.max(0, targetHp),
             maxHp: targetMaxHp,
@@ -2414,13 +2435,13 @@ function buildHFieldState(user) {
         },
         nextActionAt: inField ? Number(user.field.nextActionAt || 0) : 0,
         charge: inField ? Number(user.field.sivalonCharge || 0) : 0,
-        skills: getHFieldSkills(user, mainCard),
+        skills: getHFieldSkills(user, mainCard, fieldName),
         consumables: inField ? getHFieldRecoveryItems(user) : []
     };
 }
 
 function captureHFieldAction(user) {
-    const inField = !!(user.field && user.field.name == H_FIELD_NAME);
+    const inField = Object.hasOwn(hellFields, user.field?.name);
     const phase = inField && user.field.phase == 'pillar' ? 'pillar' : 'elite';
     const itemCounts = new Map((user.inventory && Array.isArray(user.inventory.item) ? user.inventory.item : []).map(item => [Number(item.id), Number(item.count || 0)]));
     return {
@@ -2454,29 +2475,9 @@ function getHFieldRewards(user, before) {
     return rewards;
 }
 
-function parseFieldOutgoingHits(message) {
-    return String(message || '').split(/\r?\n/).reduce((hits, line) => {
-        if (!line.includes('⚔️') || !line.includes('피해를 입혔습니다')) return hits;
-        const numbers = line.slice(0, line.indexOf('피해를 입혔습니다')).split('·')[0].match(/[\d,]+/g);
-        const damage = numbers && numbers.length ? Number(numbers[numbers.length - 1].replace(/,/g, '')) : 0;
-        const labelMatch = line.match(/·\s*(.+?)\s+피해를 입혔습니다/);
-        if (damage > 0) hits.push({ damage, critical: line.includes('치명타'), destiny: line.includes('운명'), label: labelMatch ? labelMatch[1].trim() : null });
-        return hits;
-    }, []);
-}
-
-function parseFieldIncomingHits(message) {
-    return String(message || '').split(/\r?\n/).reduce((hits, line) => {
-        const absorbed = line.match(/보호막이 ([\d,]+) 피해를 흡수/);
-        if (absorbed) { hits.push({ damage: Number(absorbed[1].replace(/,/g, '')), type: 'absorbed' }); return hits; }
-        if (!line.includes('❗') || !line.includes('피해를 입었습니다')) return hits;
-        const numbers = line.slice(0, line.indexOf('피해를 입었습니다')).split('·')[0].match(/[\d,]+/g);
-        const damage = numbers && numbers.length ? Number(numbers[numbers.length - 1].replace(/,/g, '')) : 0;
-        const labelMatch = line.match(/·\s*(.+?)\s+피해를 입었습니다/);
-        if (damage > 0) hits.push({ damage, critical: line.includes('치명타'), destiny: line.includes('운명'), label: labelMatch ? labelMatch[1].trim() : null });
-        return hits;
-    }, []);
-}
+const combatAmounts = require('./public/combat-amounts');
+function parseFieldOutgoingHits(message) { return combatAmounts.hits(message); }
+function parseFieldIncomingHits(message) { return combatAmounts.hits(message, true); }
 
 function mapFieldTickReward(reward) {
     const mapped = Object.assign({}, reward || {});
@@ -2520,6 +2521,7 @@ function mapFieldTickEvent(event) {
     const source = String(event && event.source || '지속 피해');
     const fireEffect = /화상|겁화|장송곡/.test(source);
     const ilionDraw = source == '무한홀덤덱';
+    const hits = event?.hits?.map(hit => ({ ...hit, label: hit.label || source })) ?? (damage > 0 ? [{ damage, critical: false, destiny: false, label: source }] : []);
     return combatEffects.annotateEvent(Object.assign({}, event, {
         action: ilionDraw ? 'skill' : 'tick',
         dot: /화상|겁화|유서새김|카스 살포|지속 피해/.test(source) && !/폭발/.test(source),
@@ -2530,7 +2532,7 @@ function mapFieldTickEvent(event) {
         effectElement: fireEffect ? '화' : /그림자/.test(source) ? '암' : /심판|천공/.test(source) ? '명' : null,
         damage,
         killedCount,
-        hits: damage > 0 ? [{ damage, critical: false, destiny: false, label: source }] : [],
+        hits, criticalCount: hits.filter(hit => hit.critical).length,
         rewards: Array.isArray(event && event.rewards) ? event.rewards.map(mapFieldTickReward) : []
     }));
 }
@@ -2649,25 +2651,28 @@ server.post('/api/equipment-synthesis', requireUser, async (req, res) => {
 });
 
 server.post('/api/hfield/enter', requireUser, (req, res) => runHFieldMutation(req, res, async user => {
-    const message = await rpgenius.enterField(user, H_FIELD_NAME, { confirmed: req.body && req.body.confirmed === true });
+    const name = req.body?.fieldName ?? H_FIELD_NAME;
+    if (typeof name !== 'string' || !Object.hasOwn(hellFields, name)) return { ok: false, message: '존재하지 않는 헬 필드입니다.', state: buildHFieldState(user) };
+    const message = await rpgenius.enterField(user, name, { confirmed: req.body && req.body.confirmed === true });
     await user.save();
     const state = buildHFieldState(user);
     return {
-        ok: state.inField,
-        needsConfirmation: !state.inField && !!(user.pendingAction && user.pendingAction.type == '필드입장확인' && user.pendingAction.name == H_FIELD_NAME),
+        ok: state.inField && state.fieldName === name && !message.startsWith('❌'),
+        needsConfirmation: !state.inField && !!(user.pendingAction && user.pendingAction.type == '필드입장확인' && user.pendingAction.name == name),
         message,
         state
     };
 }));
 
 server.post('/api/hfield/cancel-entry', requireUser, (req, res) => runHFieldMutation(req, res, async user => {
-    if (user.pendingAction && user.pendingAction.type == '필드입장확인' && user.pendingAction.name == H_FIELD_NAME) user.pendingAction = null;
+    const name = req.body?.fieldName ?? H_FIELD_NAME;
+    if (typeof name === 'string' && Object.hasOwn(hellFields, name) && user.pendingAction?.type === '필드입장확인' && user.pendingAction.name === name) user.pendingAction = null;
     await user.save();
     return { ok: true, state: buildHFieldState(user) };
 }));
 
 server.post('/api/hfield/attack', requireUser, (req, res) => runHFieldMutation(req, res, async user => {
-    if (!user.field || user.field.name != H_FIELD_NAME) return { ok: false, message: '❌ 부타게임[H]에 입장한 상태가 아닙니다.', state: buildHFieldState(user) };
+    if (!Object.hasOwn(hellFields, user.field?.name)) return { ok: false, message: '❌ 헬 필드에 입장한 상태가 아닙니다.', state: buildHFieldState(user) };
     const before = captureHFieldAction(user);
     const message = await rpgenius.useBasicAttackInField(user);
     await user.save({ defer: true });
@@ -2675,7 +2680,7 @@ server.post('/api/hfield/attack', requireUser, (req, res) => runHFieldMutation(r
 }));
 
 server.post('/api/hfield/skill', requireUser, (req, res) => runHFieldMutation(req, res, async user => {
-    if (!user.field || user.field.name != H_FIELD_NAME) return { ok: false, message: '❌ 부타게임[H]에 입장한 상태가 아닙니다.', state: buildHFieldState(user) };
+    if (!Object.hasOwn(hellFields, user.field?.name)) return { ok: false, message: '❌ 헬 필드에 입장한 상태가 아닙니다.', state: buildHFieldState(user) };
     const skillName = String(req.body && req.body.skillName || '').trim().slice(0, 80);
     if (!skillName) return { ok: false, message: '❌ 사용할 스킬을 선택해주세요.', state: buildHFieldState(user) };
     const before = captureHFieldAction(user);
@@ -2685,7 +2690,7 @@ server.post('/api/hfield/skill', requireUser, (req, res) => runHFieldMutation(re
 }));
 
 server.post('/api/hfield/use-consumable', requireUser, (req, res) => runHFieldMutation(req, res, async user => {
-    if (!user.field || user.field.name != H_FIELD_NAME) return { ok: false, message: '부타게임[H]에 입장한 상태가 아닙니다.', state: buildHFieldState(user) };
+    if (!Object.hasOwn(hellFields, user.field?.name)) return { ok: false, message: '헬 필드에 입장한 상태가 아닙니다.', state: buildHFieldState(user) };
     const itemId = Number(req.body && req.body.itemId);
     const items = rpgenius.getDataCache('Item', []);
     const item = Number.isInteger(itemId) ? items[itemId] : null;
@@ -2715,7 +2720,7 @@ server.post('/api/hfield/use-consumable', requireUser, (req, res) => runHFieldMu
 }));
 
 server.post('/api/hfield/leave', requireUser, (req, res) => runHFieldMutation(req, res, async user => {
-    if (!user.field || user.field.name != H_FIELD_NAME) return { ok: false, message: '❌ 부타게임[H]에 입장한 상태가 아닙니다.', state: buildHFieldState(user) };
+    if (!Object.hasOwn(hellFields, user.field?.name)) return { ok: false, message: '❌ 헬 필드에 입장한 상태가 아닙니다.', state: buildHFieldState(user) };
     const message = rpgenius.leaveField(user);
     await user.save();
     return { ok: !String(message).startsWith('❌'), message, state: buildHFieldState(user) };
@@ -2762,6 +2767,7 @@ function getGeneralFieldDescriptor(dungeon, index, user, entryBlocked, combatPow
     const recommendedCP = configurationError ? 0 : Number(rpgenius.getDungeonRecommendedCP(dungeon) || 0);
     const atlas = ['인트리그미션', '란도랜드1'].includes(dungeon.name) ? { atlasUrl: getGeneralFieldAssetUrl(path.join('필드', '몬스터', dungeon.name + '.png')), row: 0, rows: 1 } : getGeneralFieldAtlas(index);
     const spriteBase = atlas || { atlasUrl: null, row: 0, rows: 1 };
+    const eliteUrl = dungeon.eliteImage && getGeneralFieldAssetUrl('필드/몬스터/' + dungeon.eliteImage);
     const normalName = dungeon.name + ' 몬스터';
     const eliteName = dungeon.elite && dungeon.elite.name || '엘리트 몬스터';
     return {
@@ -2787,7 +2793,8 @@ function getGeneralFieldDescriptor(dungeon, index, user, entryBlocked, combatPow
             commonColumn: 0,
             eliteColumn: 1,
             normalSprite: Object.assign({}, spriteBase, { column: 0 }),
-            eliteSprite: Object.assign({}, spriteBase, { column: 1 })
+            eliteUrl,
+            eliteSprite: eliteUrl || Object.assign({}, spriteBase, { column: 1 })
         }
     };
 }
@@ -2872,6 +2879,7 @@ function buildGeneralFieldState(user, dailyMode = false) {
             cardType: mainCard && mainCard.type || '일반',
             cardSkin: mainCard && mainCard.skin || '',
             spriteUrl: getHFieldCharacterSprite(mainCard),
+            cocktailUntil: stats.cocktailUntil,
             ...randoCharacters.view(stats, user.field),
             ...rpgenius.getFieldShieldView(user),
             basicUntil: Number(user.field?.basicUntil || 0),
@@ -7600,7 +7608,6 @@ function buildPackChanceEntries(pack) {
 
 function buildUniformEquipmentOutcomes(types, rarity, excludeRaid) {
     const equipment = rpgenius.getDataCache('Equipment', {});
-    const typeLabels = { weapon: '무기', hat: '모자', armor: '갑옷', pants: '하의', shoes: '신발', accessory: '장신구', support: '보조', artifact: '아티팩트' };
     const candidates = [];
     types.forEach(type => {
         (equipment[type] || []).forEach((data, id) => {
@@ -7610,6 +7617,11 @@ function buildUniformEquipmentOutcomes(types, rarity, excludeRaid) {
             candidates.push({ type, id, data });
         });
     });
+    return formatUniformEquipmentOutcomes(candidates);
+}
+
+function formatUniformEquipmentOutcomes(candidates) {
+    const typeLabels = { weapon: '무기', hat: '모자', armor: '갑옷', pants: '하의', shoes: '신발', accessory: '장신구', support: '보조', artifact: '아티팩트' };
     const chance = candidates.length ? 1 / candidates.length : 0;
     return candidates.map(entry => ({
         type: typeLabels[entry.type] || '장비',
@@ -7690,8 +7702,8 @@ function buildGachaDetail(item) {
         }).filter(Boolean);
         note = (guaranteed ? guaranteed.name + ' ' + guaranteed.count + '개를 반드시 획득하고, ' : '') + '아래 보상 중 하나를 동일한 확률로 추가 획득합니다.';
     } else if (item.use === '초월상자') {
-        entries = buildUniformEquipmentOutcomes(['weapon', 'hat', 'armor', 'pants', 'shoes', 'accessory', 'support', 'artifact'], '초월', false);
-        note = '모든 초월 장비 중 하나를 동일한 확률로 획득합니다.' + (item.tradeUsed ? ' 획득 장비는 거래 가능 횟수가 소진된 상태입니다.' : '');
+        entries = formatUniformEquipmentOutcomes(rpgenius.getTranscendChoiceCandidates());
+        note = '181제를 제외한 초월 장비 중 하나를 동일한 확률로 획득합니다.' + (item.tradeUsed ? ' 획득 장비는 거래 가능 횟수가 소진된 상태입니다.' : '');
     } else if (item.use === '보주상자') {
         const items = rpgenius.getDataCache('Item', []);
         const candidates = items.map((data, id) => ({ data, id })).filter(entry => entry.data && entry.data.use === '보주');
@@ -7798,7 +7810,7 @@ function buildItemApplications(itemId, item, user) {
         '장비 보호권': ['장비 강화', '강화 파괴 보호', '강화 실패로 파괴될 때 자동 소모되어 장비를 보호하고 강화 단계를 0으로 초기화합니다.'],
         '고급 장비 보호권': ['장비 강화', '고급 강화 파괴 보호', '강화 실패로 파괴될 때 자동 소모되어 장비와 강화 단계를 유지합니다.'],
         '축복받은 장비 보호권': ['장비 강화', '강화 하락·파괴 보호', '강화 실패로 단계가 하락하거나 장비가 파괴될 때 자동 소모되어 현재 상태를 유지합니다.'],
-        '헬 초대장': ['던전 입장', '부타게임[H] 입장', '부타게임[H] 1회 입장 시 30장이 소모됩니다.']
+        '헬 초대장': ['던전 입장', '헬 필드 입장', '부타게임[H]은 30장, 란도랜드2[H]는 40장을 소모합니다.']
     };
     if (systemUses[item.name]) {
         const info = systemUses[item.name];
@@ -10023,15 +10035,15 @@ function renderUserDashboard(sess, opts) {
 
 function renderHFieldApp(sess) {
     return `<!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><title>부타게임 [H]</title>
+<html lang="ko"><head><meta charset="utf-8"><title>헬 필드 [H]</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <link rel="stylesheet" href="/static/hfield.css"><link rel="stylesheet" href="/static/combat-shortcuts.css"></head><body>
-<main id="hFieldRoot" class="hf-root" aria-label="부타게임 하드 필드">
-  <canvas id="hfCanvas" aria-label="부타게임 하드 필드 전투 화면"></canvas>
+<main id="hFieldRoot" class="hf-root" aria-label="헬 필드">
+  <canvas id="hfCanvas" aria-label="헬 필드 전투 화면"></canvas>
   <canvas id="hfHud"></canvas>
 </main>
 <script>window.HFIELD_ME=${JSON.stringify(sess.name)};</script>
-<link rel="stylesheet" href="/static/ultimate-cutscene.css"><script src="/static/ultimate-cutscene.js"></script><script src="/static/damage-numbers.js"></script><script src="/static/combat-effects.js"></script>
+<link rel="stylesheet" href="/static/ultimate-cutscene.css"><script src="/static/ultimate-cutscene.js"></script><script src="/static/combat-amounts.js"></script><script src="/static/damage-numbers.js"></script><script src="/static/combat-effects.js"></script>
 <script src="/static/combat-fx.js"></script>
 <script src="/static/combat-fx-kit.js"></script>
 <script src="/static/combat-fx-scenes.js"></script>
@@ -10053,7 +10065,7 @@ function renderGeneralFieldApp(sess, mode = 'regular') {
   <canvas id="hfHud"></canvas>
 </main>
 <script>window.HFIELD_ME=${JSON.stringify(sess.name)};window.FIELD_MODE=${JSON.stringify(mode)};</script>
-<link rel="stylesheet" href="/static/ultimate-cutscene.css"><script src="/static/ultimate-cutscene.js"></script><script src="/static/damage-numbers.js"></script><script src="/static/combat-effects.js"></script>
+<link rel="stylesheet" href="/static/ultimate-cutscene.css"><script src="/static/ultimate-cutscene.js"></script><script src="/static/combat-amounts.js"></script><script src="/static/damage-numbers.js"></script><script src="/static/combat-effects.js"></script>
 <script src="/static/combat-fx.js"></script>
 <script src="/static/combat-fx-kit.js"></script>
 <script src="/static/combat-fx-scenes.js"></script>
@@ -10090,7 +10102,7 @@ function renderWorldBossApp(sess) {
   <button id="wbRewardClose" class="wb-skill-select" type="button" autofocus>확인</button>
 </dialog>
 <script>window.WORLD_BOSS_ME=${JSON.stringify(sess.name)};</script>
-<link rel="stylesheet" href="/static/ultimate-cutscene.css"><script src="/static/ultimate-cutscene.js"></script><script src="/static/damage-numbers.js"></script><script src="/static/combat-effects.js"></script>
+<link rel="stylesheet" href="/static/ultimate-cutscene.css"><script src="/static/ultimate-cutscene.js"></script><script src="/static/combat-amounts.js"></script><script src="/static/damage-numbers.js"></script><script src="/static/combat-effects.js"></script>
 <script src="/static/combat-fx.js"></script>
 <script src="/static/combat-fx-kit.js"></script>
 <script src="/static/combat-fx-scenes.js"></script>
@@ -10111,7 +10123,7 @@ function renderPvpApp(sess, opponent) {
   <canvas id="pvpHud"></canvas>
 </main>
 <script>window.PVP_ME=${JSON.stringify(sess.name)};window.PVP_OPPONENT=${JSON.stringify(opponent || '')};</script>
-<link rel="stylesheet" href="/static/ultimate-cutscene.css"><script src="/static/ultimate-cutscene.js"></script><script src="/static/damage-numbers.js"></script><script src="/static/combat-effects.js"></script>
+<link rel="stylesheet" href="/static/ultimate-cutscene.css"><script src="/static/ultimate-cutscene.js"></script><script src="/static/combat-amounts.js"></script><script src="/static/damage-numbers.js"></script><script src="/static/combat-effects.js"></script>
 <script src="/static/combat-fx.js"></script>
 <script src="/static/combat-fx-kit.js"></script>
 <script src="/static/combat-fx-scenes.js"></script>
@@ -10393,7 +10405,7 @@ function renderPartyApp(sess) {
   </div>
 </div>
 <script>window.PARTY_ME = ${JSON.stringify(sess.name)};</script>
-<script src="/static/mansion-raid.js"></script>
+<script src="/static/combat-amounts.js"></script><script src="/static/mansion-raid.js"></script>
 <script src="/static/raid-pattern-fx.js"></script>
 <script src="/static/birthday-raid.js"></script>
 <script src="/static/raid-party-fx.js"></script>

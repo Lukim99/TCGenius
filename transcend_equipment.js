@@ -1,3 +1,5 @@
+const level181 = require('./equipment_181_content');
+
 const WEAPON_ATK_UPGRADE_RATIOS = [
     0.071919, 0.099604, 0.143881, 0.171586, 0.226956,
     0.249104, 0.297044, 0.367174, 0.463135, 0.557284,
@@ -504,8 +506,17 @@ const uniquePassiveDescriptions = {
 };
 
 const uniquePassiveIds = {};
-// 97~99는 armor_expansion의 저장된 레전더리 패시브 ID다. 기존 ID는 유지한다.
-Object.keys(uniquePassiveDescriptions).forEach((name, index) => { uniquePassiveIds[name] = index + 6 + (index >= 91 ? 3 : 0); });
+// 97~99는 레전더리 방어구, 101은 취기의 저장된 패시브 ID다.
+Object.keys(uniquePassiveDescriptions).forEach((name, index) => {
+    const id = index + 6 + (index >= 91 ? 3 : 0);
+    uniquePassiveIds[name] = id >= 101 ? id + 1 : id;
+});
+
+for (const item of level181.build({ armor, accessory, support })) {
+    (item.armorSlot ? armorDefinitions : accessoryDefinitions).push(item);
+}
+Object.assign(uniqueStaticEffects, level181.staticOptions);
+Object.assign(uniqueStaticPerStageEffects, level181.perStage);
 
 for (const data of [...weaponDefinitions, ...armorDefinitions, ...accessoryDefinitions]) {
     const effect = uniqueStaticEffects[data.name];
@@ -525,6 +536,7 @@ const definitions = {
 };
 
 const setEffects = {
+    ...level181.setEffects,
     '마나번': { 2: '공격력 +250, 받는 피해 10% 감소.', 4: '최종 공격력 +15%, 최대 MP +1000, 공격 시 MP 1% 회복.' },
     '피의 맹세': { 2: '공격력 +350, 최종 공격력 +16%.', 4: '최대 HP의 50% 봉인(회복 불가), 받는 피해 10% 감소.' },
     '최후 통첩': { 2: '공격력 +200, 방어 관통력 +80.', 4: 'HP 70% 이상인 적에게 주는 피해 +10%, HP 30% 이하인 적에게 주는 피해 +18%.' },

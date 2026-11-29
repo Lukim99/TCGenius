@@ -2,8 +2,10 @@
 
 const paradise = require('./paradise');
 const rpg = () => require('./rpgenius');
+const hellFields = require('./hell_fields');
 const DESTINATIONS = {
-    hell: { name: '도전! 헬 필드', subtitle: '부타게임', ticket: '헬 초대장', cost: 30, duration: 2000, minLevel: 141 },
+    hell: { name: '도전! 헬 필드', subtitle: '부타게임', field: '부타게임[H]', ticket: '헬 초대장', cost: hellFields['부타게임[H]'].cost, duration: 2000, minLevel: 141 },
+    hell181: { name: '도전! 헬 필드', subtitle: '란도랜드2', field: '란도랜드2[H]', ticket: '헬 초대장', cost: hellFields['란도랜드2[H]'].cost, duration: 2000, minLevel: 181 },
     heaven: { name: '도전! 천상', subtitle: '천상의 회랑', ticket: paradise.TICKET, cost: 1, duration: 3600000, minLevel: paradise.MIN_LEVEL }
 };
 const active = user => user?.dispatch?.status === 'active';
@@ -72,9 +74,9 @@ async function complete(id, now = Date.now()) {
         const user = await rpg().getUserByPrimaryId(id);
         if (!active(user) || user.dispatch.endsAt > now) return user;
         const run = user.dispatch;
-        if (run.destination === 'hell') {
+        if (DESTINATIONS[run.destination]?.field) {
             run.rewardItems = [];
-            run.result = rpg().grantHellRewards(user, .10, run.rewardItems).filter(line => line.startsWith('- ')).map(line => line.slice(2));
+            run.result = rpg().grantHellRewards(user, .10, run.rewardItems, hellFields[DESTINATIONS[run.destination].field]).filter(line => line.startsWith('- ')).map(line => line.slice(2));
         } else {
             paradise.grantBaseRewards(user, run.rewards);
             paradise.recordWeeklyFloor(user, run.floor, new Date(run.endsAt));

@@ -13,7 +13,7 @@
     let root, api, postApi, onClose, state = null, clock = 0, generation = 0, offset = 0, busy = false, pending = null;
     let refreshAt = 0, lastFetch = 0, fetchToken = 0, lastSig = '';
     let frozen = null, fresh = false, cineChain = Promise.resolve(), cineSkip = null, returnsQueued = 0;
-    let parts = null;
+    let parts = null, selectedHell = 'hell';
     const bank = {};
 
     const el = (tag, cls, text) => { const node = document.createElement(tag); if (cls) node.className = cls; if (text != null) node.textContent = text; return node; };
@@ -103,6 +103,8 @@
 
     function renderButtons() {
         if (!root || !state) return;
+        const fieldSelect = root.querySelector('.dispatch-field');
+        if (fieldSelect) fieldSelect.disabled = busy || !!pending;
         root.querySelectorAll('[data-dispatch]').forEach(node => {
             const destination = destinationOf(node.dataset.dispatch), mine = pending?.destination === destination.id;
             node.disabled = busy || !!destination.blocked || !!pending && !mine;
@@ -126,9 +128,18 @@
     function fact(list, label, value) { const row = el('div'); row.append(el('dt', '', label), el('dd', '', value)); list.append(row); }
 
     function door(destination) {
-        const box = el('section', 'dispatch-door ' + destination.id), plate = el('div', 'dispatch-plate');
-        box.dataset.realm = destination.id;
-        plate.append(el('p', 'dispatch-eyebrow', destination.subtitle), el('h2', '', destination.name));
+        const realm = destination.field ? 'hell' : 'heaven';
+        const box = el('section', 'dispatch-door ' + realm), plate = el('div', 'dispatch-plate');
+        box.dataset.realm = realm;
+        if (destination.field) {
+            const select = el('select', 'dispatch-field');
+            select.setAttribute('aria-label', '헬 파견 지역');
+            for (const field of state.destinations.filter(d => d.field)) select.add(new Option(field.subtitle, field.id));
+            select.value = destination.id;
+            select.onchange = () => { selectedHell = select.value; render(true); };
+            plate.append(select);
+        } else plate.append(el('p', 'dispatch-eyebrow', destination.subtitle));
+        plate.append(el('h2', '', destination.name));
         const facts = el('dl', 'dispatch-facts');
         fact(facts, '소요 시간', time(destination.duration));
         if (destination.floor) fact(facts, '도달 층', fmt(destination.floor) + '층');
@@ -146,7 +157,7 @@
         if (destination.blocked) plate.append(el('p', 'dispatch-block', destination.blocked));
         const send = button('파견 보내기', () => { sfx('tap', .3); start(destination.id); }, 'dispatch-send'); send.dataset.dispatch = destination.id;
         plate.append(send); box.append(plate);
-        const focus = on => { if (!root) return; if (on) root.dataset.focus = destination.id; else if (root.dataset.focus === destination.id) delete root.dataset.focus; };
+        const focus = on => { if (!root) return; if (on) root.dataset.focus = realm; else if (root.dataset.focus === realm) delete root.dataset.focus; };
         box.addEventListener('pointerenter', () => focus(true)); box.addEventListener('pointerleave', () => focus(false));
         box.addEventListener('focusin', () => focus(true)); box.addEventListener('focusout', () => focus(false));
         return box;
@@ -157,7 +168,7 @@
         const box = el('section', 'dispatch-report ' + (active ? 'is-active' : 'is-complete') + (!active && fresh ? ' is-fresh' : '')), copy = el('div', 'dispatch-report-copy');
         const owner = el('p', 'dispatch-eyebrow');
         owner.append(window.NicknameColors.mark(el('span', '', state.characterName), state.characterName), active ? ' 파견 중' : ' 귀환');
-        copy.append(owner, el('h2', '', destination.name));
+        copy.append(owner, el('h2', '', destination.field || destination.name));
         if (run.floor) copy.append(el('p', 'dispatch-floor', '천상 ' + fmt(run.floor) + '층'));
         if (active) {
             copy.append(el('strong', 'dispatch-clock', time(run.endsAt - now())),
@@ -189,13 +200,15 @@
         const run = frozen || state.run;
         const view = run?.status === 'active' ? 'active' : run?.status === 'completed' && load(characterKey(CLOSED_KEY)) !== run.id ? 'done' : 'select';
         root.dataset.view = view;
-        if (view === 'select') delete root.dataset.realm; else root.dataset.realm = run.destination;
+        if (view === 'select') delete root.dataset.realm; else root.dataset.realm = destinationOf(run.destination).field ? 'hell' : 'heaven';
+        const hellId = view === 'select' ? selectedHell : run.destination;
+        root.querySelector('.dispatch-art.hell i').style.backgroundImage = 'url("' + (hellId === 'hell181' ? '/rpg-ui?file=' + encodeURIComponent('필드/란도랜드2.png') : ART.hell) + '")';
         parts.who.textContent = state.characterName;
         const sig = JSON.stringify([view, run?.id, run?.status, run?.result, state.characterName, state.power, state.destinations]);
         if (force || sig !== lastSig) {
             lastSig = sig; delete root.dataset.focus;
             if (view === 'select') {
-                const nodes = state.destinations.map(door);
+                const nodes = state.destinations.filter(d => !d.field || d.id === selectedHell).map(door);
                 if (state.run?.status === 'completed') nodes.push(button('지난 보고 보기', () => { sfx('tap', .3); save(characterKey(CLOSED_KEY), ''); render(true); }, 'dispatch-recall'));
                 parts.main.replaceChildren(...nodes);
             } else parts.main.replaceChildren(report(run));
@@ -233,10 +246,10 @@
                 resolve(); return;
             }
             const destination = destinationOf(run.destination), timers = [];
-            const layer = el('div', 'dispatch-cine ' + kind); layer.dataset.realm = run.destination;
+            const layer = el('div', 'dispatch-cine ' + kind); layer.dataset.realm = destination.field ? 'hell' : 'heaven';
             const marker = el('img', 'dispatch-cine-marker'); marker.src = STAGE + 'marker.webp'; marker.alt = '';
             const caption = el('div', 'dispatch-cine-caption');
-            caption.append(window.NicknameColors.mark(el('span', '', state.characterName), state.characterName), el('strong', '', destination.name), el('em', '', kind === 'depart' ? '출발' : '귀환'));
+            caption.append(window.NicknameColors.mark(el('span', '', state.characterName), state.characterName), el('strong', '', destination.field || destination.name), el('em', '', kind === 'depart' ? '출발' : '귀환'));
             layer.append(el('i', 'dispatch-cine-veil'), el('i', 'dispatch-cine-sigil'), marker, caption, el('span', 'dispatch-cine-skip', '눌러서 건너뛰기'));
             let done = false;
             const finish = () => {

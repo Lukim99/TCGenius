@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const { isDeepStrictEqual } = require('node:util');
 const ragbot = require('./ragbot');
 const transcendEquipment = require('./transcend_equipment');
+const gear181 = require('./equipment_181');
 const armorExpansion = require('./armor_expansion');
 const combatEffects = require('./public/combat-effects.js');
 const wisdomPuzzle = require('./wisdom_puzzle');
@@ -94,7 +95,9 @@ const DAILY_DUNGEON_LUCKY_CHANCE = 0.1;
 const DAILY_DUNGEON_EFFECTS = ['fever', 'punch', 'hit'];
 const REGULAR_HUNT_HP_MULTIPLIER = 0.9;
 const HELL_PILLAR_MAX_HP = 2;
-const HELL_INVITATION_COST = 30;
+const hellFields = require('./hell_fields');
+const cocktail = require('./cocktail');
+const HELL_INVITATION_COST = hellFields['부타게임[H]'].cost;
 const EVENT_DICE_DROP_ITEM_NAME = '유생의 주사위';
 const PUNCH_TOKEN_ITEM_NAME = '펀치기계 토큰';
 // 송편을 대체하며 기존 확률과 사냥 조건을 유지한다.
@@ -233,12 +236,9 @@ function getRegularFieldKillCountForTick(user) {
     if (!field || field.hell || field.worldBoss) return null;
     return Number(field.killCount || 0);
 }
+const combatAmounts = require('./public/combat-amounts');
 function parseFieldTickDamage(message) {
-    return String(message || '').split(/\r?\n/).reduce((total, line) => {
-        if (!line.includes('⚔️') || !line.includes('피해를 입혔습니다')) return total;
-        const numbers = line.slice(0, line.indexOf('피해를 입혔습니다')).match(/[\d,]+/g);
-        return total + (numbers && numbers.length ? Number(numbers[numbers.length - 1].replace(/,/g, '')) : 0);
-    }, 0);
+    return combatAmounts.hits(message).reduce((sum, hit) => sum + hit.damage, 0);
 }
 function captureFieldTickState(user) {
     const context = getFieldCombatContext(user);
@@ -282,7 +282,7 @@ function getFieldTickRewards(user, before, message) {
     });
     return rewards;
 }
-function pushFieldTickEvent(userName, source, before, user, damageOverride, message) {
+function pushFieldTickEvent(userName, source, before, user, damageOverride, message, summonHit) {
     before = before || {};
     const hpAfter = getFieldTargetHpForTick(user);
     const damage = typeof damageOverride == 'number' ? damageOverride : (before.targetHp == null ? null : Math.max(0, before.targetHp - (hpAfter == null ? 0 : hpAfter)));
@@ -292,7 +292,8 @@ function pushFieldTickEvent(userName, source, before, user, damageOverride, mess
     const sameField = !!before.fieldName && !!(user && user.field) && user.field.name == before.fieldName;
     const list = fieldTickEvents[userName] || (fieldTickEvents[userName] = []);
     list.push({
-        at: Date.now(), fieldName: before.fieldName, source, damage, killedCount,
+        at: Date.now(), fieldName: before.fieldName, source, damage: summonHit?.damage ?? damage, killedCount,
+        hits: summonHit?.hits,
         message: before.phase == 'worldBoss' || source == '무한홀덤덱' ? message : undefined,
         defeated: (before.phase == 'dailyDungeon' || before.phase == 'worldBoss') && !sameField && Number(user.hp || 0) <= 1,
         bossDefeated: before.phase == 'worldBoss' && !sameField && Number(getWorldBossState(before.fieldName).hp || 0) <= 0,
@@ -330,20 +331,18 @@ async function runFieldIktaeBotTick(userName, trainingUser) {
     if (context.type == 'hell' && context.phase == 'pillar') return;
     const stats = calculateUserStats(user);
     const botDamage = Math.max(1, Math.round(Number(stats.atk || 0) * user.field.iktaeBot.atkMul));
-    const extra = { isSkill: true, isBotAutoAttack: true, summonAttack: true, disableEquipmentBonusDamage: true, hitCount: 1, attackElement: getAttackElement(user, null) }; // 소환수 자동공격은 단일 타격 (파티와 동일; 플레이어 연격 미적용)
+    const summonHit = {};
+    const extra = { summonHit, isSkill: true, isBotAutoAttack: true, summonAttack: true, disableEquipmentBonusDamage: true, hitCount: 1, attackElement: getAttackElement(user, null) }; // 소환수 자동공격은 단일 타격 (파티와 동일; 플레이어 연격 미적용)
     const lines = [];
     const tickBefore = captureFieldTickState(user);
-    let tickDamage;
     if (context.type == 'training') {
         const result = buildTrainingHuntResult(user, context.dungeon, botDamage, extra);
         lines.push(result);
-        tickDamage = parseFieldTickDamage(result);
     } else if (context.type == 'hell') {
         lines.push(buildEliteHuntResult(user, context.dungeon, botDamage, extra));
     } else if (context.type == 'worldBoss') {
         const result = dealDamageToWorldBoss(user, context.boss, botDamage, extra);
-        tickDamage = Number(result.damage || 0);
-        lines.push('🤖 익테봇 자동 공격! ' + context.boss.name + '에게 ' + comma(result.damage) + ' 피해를 입혔습니다!');
+        lines.push('🤖 익테봇 자동 공격! ' + context.boss.name + '에게 ' + combatAmounts.exact(result.damage) + (result.isCritical ? ' 치명타' : '') + ' 피해를 입혔습니다!');
         resolveBlackCurtainDamageRetaliation(user, context.boss, result, lines);
         if (Number(result.after) <= 0) await finalizeWorldBossDefeat(user, context.boss, lines);
         else defeatWorldBossPlayer(user, context.boss, lines);
@@ -353,9 +352,8 @@ async function runFieldIktaeBotTick(userName, trainingUser) {
     } else {
         const result = buildHuntResult(user, context.dungeon, botDamage, extra);
         lines.push(result);
-        tickDamage = parseFieldTickDamage(result);
     }
-    pushFieldTickEvent(userName, '익테봇', tickBefore, user, tickDamage, lines.join('\n'));
+    pushFieldTickEvent(userName, '익테봇', tickBefore, user, undefined, lines.join('\n'), summonHit);
     if (!trainingUser) await user.save({ defer: true });
     if (channel && lines.length > 0) channel.sendChat(lines.join('\n'));
 }
@@ -396,20 +394,18 @@ async function runFieldSunataTick(userName, trainingUser) {
     if (context.type == 'hell' && context.phase == 'pillar') return;
     const stats = calculateUserStats(user);
     const dmg = Math.max(1, Math.round(Number(stats.atk || 0) * Number(user.field.sunata.atkMul || 0)));
-    const extra = { isSkill: true, isBotAutoAttack: true, summonAttack: true, disableEquipmentBonusDamage: true, hitCount: 1, attackElement: getAttackElement(user, null) }; // 소환수 자동공격은 단일 타격 (파티와 동일; 플레이어 연격 미적용)
+    const summonHit = {};
+    const extra = { summonHit, isSkill: true, isBotAutoAttack: true, summonAttack: true, disableEquipmentBonusDamage: true, hitCount: 1, attackElement: getAttackElement(user, null) }; // 소환수 자동공격은 단일 타격 (파티와 동일; 플레이어 연격 미적용)
     const lines = [];
     const tickBefore = captureFieldTickState(user);
-    let tickDamage;
     if (context.type == 'training') {
         const result = buildTrainingHuntResult(user, context.dungeon, dmg, extra);
         lines.push(result);
-        tickDamage = parseFieldTickDamage(result);
     } else if (context.type == 'hell') {
         lines.push(buildEliteHuntResult(user, context.dungeon, dmg, extra));
     } else if (context.type == 'worldBoss') {
         const result = dealDamageToWorldBoss(user, context.boss, dmg, extra);
-        tickDamage = Number(result.damage || 0);
-        lines.push('🎵 수나타 공격! ' + context.boss.name + '에게 ' + comma(result.damage) + ' 피해를 입혔습니다!');
+        lines.push('🎵 수나타 공격! ' + context.boss.name + '에게 ' + combatAmounts.exact(result.damage) + (result.isCritical ? ' 치명타' : '') + ' 피해를 입혔습니다!');
         resolveBlackCurtainDamageRetaliation(user, context.boss, result, lines);
         if (Number(result.after) <= 0) await finalizeWorldBossDefeat(user, context.boss, lines);
         else defeatWorldBossPlayer(user, context.boss, lines);
@@ -418,9 +414,8 @@ async function runFieldSunataTick(userName, trainingUser) {
     } else {
         const result = buildHuntResult(user, context.dungeon, dmg, extra);
         lines.push(result);
-        tickDamage = parseFieldTickDamage(result);
     }
-    pushFieldTickEvent(userName, '수나타', tickBefore, user, tickDamage, lines.join('\n'));
+    pushFieldTickEvent(userName, '수나타', tickBefore, user, undefined, lines.join('\n'), summonHit);
     if (!trainingUser) await user.save({ defer: true });
     if (channel && lines.length > 0) channel.sendChat(lines.join('\n'));
 }
@@ -472,7 +467,7 @@ async function runFieldMarkTick(userName, trainingUser) {
     } else if (context.type == 'worldBoss') {
         const result = dealDamageToWorldBoss(user, context.boss, dmg, extra);
         tickDamage = Number(result.damage || 0);
-        lines.push('✍️ 유서새김 지속 피해! ' + context.boss.name + '에게 ' + comma(result.damage) + ' 피해를 입혔습니다!');
+        lines.push('✍️ 유서새김 지속 피해! ' + context.boss.name + '에게 ' + combatAmounts.exact(result.damage) + ' 피해를 입혔습니다!');
         resolveBlackCurtainDamageRetaliation(user, context.boss, result, lines);
         if (Number(result.after) <= 0) await finalizeWorldBossDefeat(user, context.boss, lines);
         else defeatWorldBossPlayer(user, context.boss, lines);
@@ -1148,7 +1143,7 @@ function formatStatValue(key, value) {
         'takenDamage%', 'damageBonus%', 'finalDamage%', 'extraDamage%', 'bossDmg%', 'summonDuration%', 'cooldown%', 'nonElementDamage%',
         'dotDamage%', 'waldolandDmg%', 'butagamePartyQuestDmg%',
         'ultimateDamage%', 'elementalExtraDamage%', 'burnDamage%', 'lightFinalDamage%',
-        'attackBuffEfficiency', 'shieldEfficiency', 'critLightBonus', 'nonCritLightBonus',
+        'attackBuffEfficiency', 'shieldEfficiency', 'normalSkillCooldown', 'critLightBonus', 'nonCritLightBonus',
         'manaAmplifierFinalAtk', 'comboCritMul', 'comboDamage', 'comboLastCritMul', 'wonyoddiShieldChance%'
     ].includes(key)) return sign + (Math.round(number * 1000) / 10) + '%';
     return sign + comma(number);
@@ -1290,6 +1285,7 @@ const EQUIP_STAT_LABELS = {
     allStat: '올스탯',
     attackBuffEfficiency: '공격력 증가 효과 효율',
     shieldEfficiency: '보호막 효율',
+    normalSkillCooldown: '일반 스킬 쿨타임 감소',
     ultimateCooldownFlat: '궁극기 쿨타임 감소',
     burnDurationFlat: '화상 지속시간',
     critLightBonus: '치명타 시 명속성 추가 피해',
@@ -4484,6 +4480,13 @@ function calculateUserStats(user, _out) {
     }
     stats.wonyoddiShieldChance = Number(stats.wonyoddiShieldChance || 0) + Number(plusStats.wonyoddiShieldChance || 0);
     if (!_out?.skipRandoRuntime) randoCharacters.tickMental(stats, user.field, slotEffects, Date.now());
+    if (stats.equipment181 && user.field && !_out?.skipRandoRuntime) {
+        const state = getEquipmentCombatState(user);
+        stats.block181Recovery = isBlackCurtainHealingBlocked(user) || state.ignoreHealingUntil > Date.now();
+        getFieldShield(user);
+        gear181.shieldCycle(stats, state, user.field, user.field.enteredAt, Date.now(), stats.hp);
+        gear181.liveStats(stats, state, getFieldShield(user)?.amount, Date.now());
+    }
     const randoShield = !_out?.skipRandoRuntime && getFieldShield(user);
     if (!_out?.skipRandoRuntime) randoCharacters.applyStats(stats, user.field, slotEffects, randoShield && randoShield.expired_at > Date.now() ? randoShield.amount : 0, Date.now());
     paradise.applyStats(user, stats);
@@ -4491,6 +4494,11 @@ function calculateUserStats(user, _out) {
     if (blackWhite) {
         stats.blackWhitePower = 100 * paradise.equipmentMultiplier(user, blackWhite.name);
         applyBlackWhite(stats, user.field?.enteredAt);
+    }
+    if (findEquipWithPassiveId(user, cocktail.passiveId)) {
+        stats.cocktailEquipped = true;
+        stats.cocktailUntil = Number(user.cocktail?.until || 0);
+        cocktail.applyStats(stats, stats.cocktailUntil);
     }
     if (_out && typeof _out == 'object') _out.plusStats = stats.plusStats;
     require('./slot_runtime').applyMissingHp(stats, slotEffects, resources.hp, stats.hp);
@@ -4580,7 +4588,7 @@ function calculateCombatPower(user, knownStats, knownSlots) {
 
 function calculateTownCombatPower(user) {
     // A copy prevents ranking reads from advancing battle timers or changing the character's HP.
-    const town = structuredClone({ ...user, field: null, paradise: null, pvp: null, battleCryPotion: null,
+    const town = structuredClone({ ...user, field: null, paradise: null, pvp: null, battleCryPotion: null, cocktail: null,
         hp: undefined, mp: undefined });
     return calculateCombatPower(town);
 }
@@ -4821,7 +4829,10 @@ function getAccessibleDungeons(level) {
         if (typeof dungeon.maxLevel != 'undefined' && lvl > Number(dungeon.maxLevel)) return false;
         return true;
     }).map(applyRegularHuntHpBalance);
-    if (lvl >= 141 && lvl <= 300) accessible.push(getHellDungeon());
+    for (const name of Object.keys(hellFields)) {
+        const dungeon = getHellDungeon(name);
+        if (dungeon && !getDungeonConfigurationError(dungeon) && lvl >= dungeon.requireLevel && (dungeon.maxLevel == null || lvl <= dungeon.maxLevel)) accessible.push(dungeon);
+    }
     return accessible;
 }
 
@@ -4871,13 +4882,16 @@ function getDailyDungeonDailyState(user, now) {
     return user.dailyDungeonDaily;
 }
 
-function getHellDungeon() {
-    const base = readJson(DUNGEON_PATH, []).find(dungeon => dungeon && dungeon.name == '부타게임') || {};
+function getHellDungeon(name = '부타게임[H]') {
+    if (!Object.hasOwn(hellFields, name)) return null;
+    const config = hellFields[name];
+    const base = readJson(DUNGEON_PATH, []).find(dungeon => dungeon?.name === config.base);
+    if (!base) return null;
     const elite = Object.assign({}, base.elite || {});
     ['atk', 'pnt', 'def', 'hp'].forEach(key => { elite[key] = Math.round(Number(elite[key] || 0) * 1.05); });
-    elite.name = '부타';
+    if (config.eliteName) elite.name = config.eliteName;
     elite.reward = [];
-    return Object.assign({}, base, { name: '부타게임[H]', requireLevel: 141, maxLevel: 300, elite, isHell: true });
+    return { ...base, name, maxLevel: config.maxLevel, elite, isHell: true, ticketCost: config.cost };
 }
 
 function applyRegularHuntHpBalance(dungeon) {
@@ -4977,7 +4991,7 @@ function formatTimestampLocal(ts) {
 }
 
 function findDungeonByName(name) {
-    if (name == '부타게임[H]') return getHellDungeon();
+    if (Object.hasOwn(hellFields, name)) return getHellDungeon(name);
     const dungeons = readJson(DUNGEON_PATH, []);
     return applyRegularHuntHpBalance(dungeons.find(dungeon => dungeon.name == name));
 }
@@ -5051,8 +5065,12 @@ function calculateAttackHitResult(rawDamage, defense, penetration, stats, slotEf
         const damage = Math.max(0, Math.round(Number(rawDamage || 0)));
         return { hitCount: 1, comboHitCount: 1, attackUnitCount: 1, hitDamages: [damage], hitDetails: [{ damage, isCritical: false, isDestinyDamage: false, isTenthAtk: false, isComboHit: false }], damageComponents: [{ damage, type: 'hit', label: null, hitIndex: 0, isCritical: false, isDestinyDamage: false, isTenthAtk: false, isComboHit: false }], finalDamage: damage, criticalCount: 0, bonusTripleZero: 0, destinyDamageCount: 0, trueDamageCount: 0, extraDamageDealt: 0 };
     }
-    if (extra?.summonAttack && !extra.dotAttack) rawDamage *= Math.max(0, 1 + Number(stats?.summonAttack || 0));
-    const isFixedMultiHit = !!(extra && extra.hitCount);
+    if (extra?.summonAttack && !extra.dotAttack) {
+        rawDamage *= Math.max(0, 1 + Number(stats?.summonAttack || 0));
+        if (extra.isSkill) rawDamage *= Math.max(0, 1 + Number(stats?.afterSkill || 0) + Number(slotEffects?.skillDamageBonus || 0));
+    }
+    if (extra?.moonCombo) rawDamage *= .40;
+    const isFixedMultiHit = !!(extra && extra.hitCount) && !extra?.moonCombo;
     const separateBasicAttackHits = !!(isFixedMultiHit && extra && extra.separateBasicAttackHits);
     const comboHitCount = isFixedMultiHit ? 1 : Math.max(1, Math.floor(Number(extra && extra.comboHitCount || getComboHitCount(stats, random))));
     const hitCount = isFixedMultiHit ? Math.max(1, Math.floor(Number(extra.hitCount || 1))) : comboHitCount;
@@ -5073,6 +5091,7 @@ function calculateAttackHitResult(rawDamage, defense, penetration, stats, slotEf
         const unitIndex = isFixedMultiHit ? 0 : Math.min(i, comboHitCount - 1);
         const unitModifier = extra && Array.isArray(extra.perAttackUnitExtras) ? (extra.perAttackUnitExtras[unitIndex] || {}) : {};
         const hitExtra = Object.assign({}, extra || {});
+        if (extra?.auroraElements) hitExtra.attackElement = extra.auroraElements[i % 2];
         Object.keys(unitModifier).forEach(key => {
             if (typeof unitModifier[key] == 'number') hitExtra[key] = Number(hitExtra[key] || 0) + Number(unitModifier[key]);
             else hitExtra[key] = unitModifier[key];
@@ -5108,8 +5127,8 @@ function calculateAttackHitResult(rawDamage, defense, penetration, stats, slotEf
         }
         const criticalResult = applyCriticalDamage(baseDamage, stats, hitExtra, defenderStats);
         if (finalDamageMultiplier > 0) criticalResult.damage *= Math.max(0, finalDamageMultiplier + cardAwakening.conditionalFinalDamage(stats, criticalResult.isCritical)) / finalDamageMultiplier;
-        if (criticalResult.isCritical && extra && extra.extraOnCrit && totalHits < maxCriticalHits) totalHits++;
-        if (criticalResult.isCritical && stats && stats.hasAbyssDoom && extra && extra.isBasic && !abyssDoomUsed && random() < 0.3) {
+        if (!extra?.moonCombo && criticalResult.isCritical && extra && extra.extraOnCrit && totalHits < maxCriticalHits) totalHits++;
+        if (!extra?.moonCombo && criticalResult.isCritical && stats && stats.hasAbyssDoom && extra && extra.isBasic && !abyssDoomUsed && random() < 0.3) {
             totalHits++;
             abyssDoomUsed = true;
             extra.onEquipmentProc?.('심연');
@@ -5179,14 +5198,17 @@ function calculateAttackHitResult(rawDamage, defense, penetration, stats, slotEf
         if (i === 0 && Number(extra?.tcgExtraHit || 0) > 0) addDamageComponent(transformEarlyDamage(getDamageAfterReducedDefense(baseDamage, defense, penetration, getTotalDefenseReductionRate(stats, slotEffects))) * Number(extra.tcgExtraHit), 'additional', 'TCG 심연 추가 공격');
         if (!(extra && extra.disableEquipmentBonusDamage) && criticalResult.isCritical && i == 0 && Number(extra && extra.bribeDarkBonus || 0) > 0) addDamageComponent(Number(stats.atk || 0) * Number(extra.bribeDarkBonus) * darkMul, 'additional', '비리의 맛 추가 피해');
         if (!(extra && extra.disableEquipmentBonusDamage) && i == 0 && Number(extra && extra.deepWaterBonus || 0) > 0) addDamageComponent(Number(stats.atk || 0) * Number(extra.deepWaterBonus) * getElementDamageMultiplier('수', hitElementStats, defenderStats), 'additional', '심해 추가 피해');
-        if (!(extra && extra.disableEquipmentBonusDamage) && extra && extra.attackElement && Number(stats && stats.elementalExtraDamage || 0) > 0) addDamageComponent(Math.floor(hitDamage * Number(stats.elementalExtraDamage)), 'additional', '속성 추가 피해');
+        if (!(extra && extra.disableEquipmentBonusDamage) && hitExtra.attackElement && Number(stats && stats.elementalExtraDamage || 0) > 0) addDamageComponent(Math.floor(hitDamage * Number(stats.elementalExtraDamage)), 'additional', '속성 추가 피해');
         if (!(extra && extra.disableEquipmentBonusDamage) && Number(hitExtra.rainbowAttackRatio || 0) > 0) addDamageComponent(Number(stats.atk || 0) * Number(hitExtra.rainbowAttackRatio) * elementMul, 'additional', '프리즘 추가 공격'); // 레인보우 프리즘 추가타: 공격력 × 비율 × 속성 배수 (파티와 동일)
         if (Number(unitModifier.extraDamageBonus || 0) > 0) addDamageComponent(Math.floor(hitDamage * Number(unitModifier.extraDamageBonus)), 'additional', '장비 추가 피해');
+        extra?.on181Hit?.(criticalResult.isCritical, i === 0, hitDamage,
+            element => getElementDamageMultiplier(element, hitElementStats, defenderStats), addDamageComponent);
         if (!isFixedMultiHit && i < comboHitCount && extra && typeof extra.afterAttackUnit == 'function') {
             const post = extra.afterAttackUnit({ unitIndex, hitIndex: i, isFixedMultiHit, isCritical: criticalResult.isCritical, hitDamage, hitExtra }) || {};
             addDamageComponent(post.additionalDamage, 'additional', post.label || '후속 추가 피해');
         }
         if (i == 0 && Number(extra && extra.oneTimeFinalDamage || 0) > 0) addDamageComponent(extra.oneTimeFinalDamage, 'additional', extra.oneTimeFinalDamageLabel || '일회 추가 피해');
+        if (i === 0 && extra?.shadowFirst181) addDamageComponent(hitDamage * .15, 'additional', '그림자');
         hitDamages.push(hitDamage);
         const fixedDamage = transformedEarly.reduce((sum, component) => sum + component.damage, 0) + (isFixedCriticalDamage ? Math.max(0, baseComponentDamage) : 0);
         hitDetails.push({ damage: hitDamage, fixedDamage, destinyDamage: isDestinyDamage ? Math.max(0, baseComponentDamage) : 0, isCritical: criticalResult.isCritical, isDestinyDamage, isTenthAtk, isComboHit: isComboExtraHit, isComboLastCrit: forceComboLastCrit, isAbyssExtraHit });
@@ -5235,6 +5257,12 @@ function calculateAttackHitResult(rawDamage, defense, penetration, stats, slotEf
         finalDamage += modeFixedDamage;
         damageComponents.push({ damage: modeFixedDamage, type: 'additional', label: '각성 고정 피해', hitIndex: null, isCritical: false, isDestinyDamage: false, isTenthAtk: false, isComboHit: false });
     }
+    if (extra?.summonHit) {
+        extra.summonHit.damage = finalDamage;
+        extra.summonHit.hits = damageComponents.filter(hit => hit.damage > 0).map(hit => ({
+            damage: hit.damage, critical: hit.isCritical, destiny: hit.isDestinyDamage, label: hit.label
+        }));
+    }
     return { hitCount, comboHitCount, attackUnitCount: separateBasicAttackHits ? hitCount : comboHitCount, hitDamages, hitDetails, damageComponents, finalDamage, criticalCount, bonusTripleZero, destinyDamageCount, trueDamageCount: destinyDamageCount, extraDamageDealt };
 }
 
@@ -5250,9 +5278,9 @@ function calculateMonsterAttackHitResult(monster, defenderStats, slotEffects, ex
 function formatHitDetailLines(hitResult, prefix, suffix) {
     if (!hitResult) return [];
     const components = Array.isArray(hitResult.damageComponents) ? hitResult.damageComponents : [];
-    if (components.length > 0) return components.map(component => (component.isComboLastCrit ? '✦ ' : '') + (component.isTenthAtk ? '✨ ' : '') + prefix + comma(component.damage) + (component.isDestinyDamage ? ' 운명' : '') + (component.isCritical ? ' 치명타' : '') + (component.label || component.type == 'additional' ? ' · ' + (component.label || '추가 피해') : '') + ' ' + suffix);
+    if (components.length > 0) return components.map(component => (component.isComboLastCrit ? '✦ ' : '') + (component.isTenthAtk ? '✨ ' : '') + prefix + combatAmounts.exact(component.damage) + (component.isDestinyDamage ? ' 운명' : '') + (component.isCritical ? ' 치명타' : '') + (component.label || component.type == 'additional' ? ' · ' + (component.label || '추가 피해') : '') + ' ' + suffix);
     const details = Array.isArray(hitResult.hitDetails) ? hitResult.hitDetails : [];
-    return details.map(detail => (detail.isComboLastCrit ? '✦ ' : '') + (detail.isTenthAtk ? '✨ ' : '') + prefix + comma(detail.damage) + (detail.isDestinyDamage ? ' 운명' : '') + (detail.isCritical ? ' 치명타 ' : ' ') + suffix);
+    return details.map(detail => (detail.isComboLastCrit ? '✦ ' : '') + (detail.isTenthAtk ? '✨ ' : '') + prefix + combatAmounts.exact(detail.damage) + (detail.isDestinyDamage ? ' 운명' : '') + (detail.isCritical ? ' 치명타 ' : ' ') + suffix);
 }
 
 function hasSeparateDamageComponents(hitResult) {
@@ -5284,12 +5312,24 @@ function getMainCardSkills(user) {
     const result = skillIndices.map(index => stone && index === card.skills?.[0]
         ? { index: 'paradise:stoneThrow', skill: { ...stone, desc: `공격력의 10%만큼 피해를 입히며 고정 피해 ${paradiseStones.flatDamage(user).toLocaleString('ko-KR')}을 추가합니다.` } }
         : { index, skill: skills[index] }).filter(data => data.skill);
+    result.unshift(...getField181Skills(user).filter(bonus => !result.some(entry => entry.skill.name === bonus.skill.name)));
     if (powerPreview) powerPreview.skills = result;
     return result;
 }
 
-// 천상 두 가지 정체성으로 빌린 스킬(메인 카드에는 없고 빌린 카드에만 있는 스킬)이면 그 카드를 돌려준다.
+function getField181Skills(user) {
+    if (!user.field) return [];
+    const borrowed = user.field.equipmentState?.borrowed;
+    return gear181.bonusSkills({ '별을 접은 지도': getEquippedSetCount(user, '별을 접은 지도'),
+        '물품 카드 교환권': borrowed && getEquippedNamed(user, '물품 카드 교환권') }, user.field.equipmentState);
+}
+
+// 장비 교환권 또는 천상 증강으로 빌린 스킬의 원래 카드를 찾는다.
 function getParadiseBorrowedCard(user, skillName) {
+    const borrowed = user.field?.equipmentState?.borrowed;
+    if (borrowed?.until > Date.now() && getField181Skills(user).some(entry => entry.index === borrowed.index && entry.skill.name === skillName)) {
+        return { id: borrowed.id, name: readJson(CHARACTER_CARDS_PATH, [])[borrowed.id].name };
+    }
     const hacked = paradise.active(user) && user.paradise.mode !== 'hell' && user.paradise.phase === 'combat' ? user.paradise.battle?.hackCard : null;
     if (!hacked || !skillName) return null;
     const cards = readJson(CHARACTER_CARDS_PATH, []), skills = readJson(SKILLS_PATH, []), own = cards[user.main_card?.id], card = cards[hacked.id];
@@ -5347,6 +5387,7 @@ function getEquipmentPassives() {
         passives[id] = { name, desc: transcendEquipment.uniquePassiveDescriptions[name], format: [] };
     });
     for (const [id, passive] of Object.entries(armorExpansion.passives)) passives[id] = passive;
+    passives[cocktail.passiveId] = cocktail.passive;
     return passives;
 }
 
@@ -5634,6 +5675,11 @@ function applyTranscendEquipmentStats(user, stats, plusStats) {
     equipped.forEach(({ ref, data }) => {
         if (data.rarity != '초월' && data.rarity != '신화') return;
         const step = getTranscendStage(ref.equip, data) - 1;
+        if (data.requireLevel === 181) {
+            stats.equipment181 ||= { 'TCG의 유산': setCounts['TCG의 유산'] || 0 };
+            stats.equipment181[data.name] = step + 1;
+            if (data.set) stats.equipment181[data.set] = setCounts[data.set];
+        }
         const passiveMultiplier = paradise.equipmentMultiplier(user, data.name, 'static');
         const v = (base, per) => (Number(base || 0) + Number(per || 0) * step) * passiveMultiplier;
         const stageBonus = getTranscendStageStatBonus(data, step + 1);
@@ -5677,6 +5723,11 @@ function applyTranscendEquipmentStats(user, stats, plusStats) {
     Object.keys(setCounts).forEach(set => {
         const count = setCounts[set];
         if (count >= 2) {
+            if (['S2TG의 사계절', '별을 접은 지도'].includes(set)) add(stats, { allElementAtk: 40 });
+            if (['시간감옥', '유리별의 포화', '시계의 주인', '블라인드 경매품'].includes(set)) add(plusStats, { afterSkill: .08 });
+            if (set === '이름 없는 한 수') add(plusStats, { afterSkill: .06 });
+            if (['시계의 주인', '먼 길의 박자'].includes(set)) add(plusStats, { mp: .10 });
+            if (set === '금 간 새벽') add(plusStats, { hp: .05 });
             if (set == '마나번') { add(stats, { atk: 250 }); add(plusStats, { takenDamage: -.10 }); }
             if (set == '피의 맹세') { add(stats, { atk: 350 }); add(plusStats, { atk: .16 }); }
             if (set == '최후 통첩') add(stats, { atk: 200, pnt: 80 });
@@ -5840,7 +5891,7 @@ async function enterField(user, fieldName, options, channel) {
     if (level < Number(dungeon.requireLevel || 1)) return '❌ 입장 레벨이 부족합니다.';
     if (typeof dungeon.maxLevel != 'undefined' && level > Number(dungeon.maxLevel)) return '❌ 입장 가능한 최대 레벨을 초과했습니다. (Lv. ' + Number(dungeon.maxLevel) + ' 이하만 입장 가능)';
     const hellInvitationId = dungeon.isHell ? getItemIdByName('헬 초대장') : -1;
-    if (dungeon.isHell && (hellInvitationId == -1 || getInventoryItemCount(user, hellInvitationId) < HELL_INVITATION_COST)) return '❌ 헬 초대장 ' + HELL_INVITATION_COST + '장이 필요합니다.';
+    if (dungeon.isHell && (hellInvitationId == -1 || getInventoryItemCount(user, hellInvitationId) < dungeon.ticketCost)) return '❌ 헬 초대장 ' + dungeon.ticketCost + '장이 필요합니다.';
     const stats = calculateUserStats(user);
     const maxHp = Number(stats.hp || 0);
     const hp = typeof user.hp == 'undefined' ? maxHp : Number(user.hp || 0);
@@ -5866,14 +5917,14 @@ async function enterField(user, fieldName, options, channel) {
     user.hp = hp;
     const cooldowns = getFieldCooldowns(user);
     if (dungeon.isHell) {
-        if (!removeInventoryItem(user, hellInvitationId, HELL_INVITATION_COST)) return '❌ 헬 초대장 차감에 실패했습니다.';
+        if (!removeInventoryItem(user, hellInvitationId, dungeon.ticketCost)) return '❌ 헬 초대장 차감에 실패했습니다.';
         user.field = {
             name: dungeon.name, hell: true, phase: 'elite', enteredAt: Date.now(),
             basicUntil: Number(cooldowns.basicUntil || 0), nextActionAt: Number(cooldowns.nextActionAt || 0), skillCooldowns: cooldowns.skillCooldowns,
             elite: { hp: Number(dungeon.elite.hp || 1) }, killCount: 0
         };
         ensureFieldEquipmentDotTimer(user, channel);
-        return '✅ 부타게임[H]에 입장했습니다.\n- 헬 초대장 x' + HELL_INVITATION_COST + ' 소모\n- ' + dungeon.elite.name + ' 등장!\n- HP ' + comma(dungeon.elite.hp);
+        return '✅ ' + dungeon.name + '에 입장했습니다.\n- 헬 초대장 x' + dungeon.ticketCost + ' 소모\n- ' + dungeon.elite.name + ' 등장!\n- HP ' + comma(dungeon.elite.hp);
     }
     user.field = { name: dungeon.name, enteredAt: Date.now(), basicUntil: Number(cooldowns.basicUntil || 0), nextActionAt: Number(cooldowns.nextActionAt || 0), skillCooldowns: cooldowns.skillCooldowns, killCount: 0, elite: null };
     ensureFieldEquipmentDotTimer(user, channel);
@@ -6228,14 +6279,16 @@ function getFieldShieldView(user, stats) {
 }
 
 function applyFieldShieldAbsorption(user, damage, lines) {
-    if (calculateUserStats(user).disableShield) {
+    const stats = calculateUserStats(user);
+    if (stats.disableShield) {
         if (user.field) { user.field.shieldLayers = []; user.field.shield = null; }
         return damage;
     }
     if (!getFieldShield(user)) return damage;
     const result = combatShields.absorb(user.field, damage);
+    if (result.broken.length && stats.equipment181?.['금 간 새벽'] >= 3) getEquipmentCombatState(user).dawnBrokenUntil = Date.now() + gear181.duration(stats, 4);
     const shield = getFieldShield(user);
-    if (lines && result.absorbed > 0) lines.push('🛡 보호막이 ' + comma(Math.round(result.absorbed)) + ' 피해를 흡수했습니다! (잔여 ' + comma(Math.round(shield && shield.amount || 0)) + ')');
+    if (lines && result.absorbed > 0) lines.push('🛡 보호막이 ' + combatAmounts.exact(Math.round(result.absorbed)) + ' 피해를 흡수했습니다! (잔여 ' + comma(Math.round(shield && shield.amount || 0)) + ')');
     return result.damage;
 }
 
@@ -6627,7 +6680,7 @@ function buildEliteHuntResult(user, dungeon, rawDamage, extra) {
     const maxHp = Number(stats.hp || 0);
     const lines = hitResult.hitCount > 1 || hasSeparateDamageComponents(hitResult)
         ? formatHitDetailLines(hitResult, '⚔️ ' + elite.name + '에게 ', '피해를 입혔습니다!')
-        : [(hitResult.hitDetails[0] && hitResult.hitDetails[0].isTenthAtk ? '✨ ' : '') + '⚔️ ' + elite.name + '에게 ' + comma(finalDamage) + (hitResult.destinyDamageCount > 0 ? ' 운명' : '') + (hitResult.criticalCount > 0 ? ' 치명타 ' : ' ') + '피해를 입혔습니다!'];
+        : [(hitResult.hitDetails[0] && hitResult.hitDetails[0].isTenthAtk ? '✨ ' : '') + '⚔️ ' + elite.name + '에게 ' + combatAmounts.exact(finalDamage) + (hitResult.destinyDamageCount > 0 ? ' 운명' : '') + (hitResult.criticalCount > 0 ? ' 치명타 ' : ' ') + '피해를 입혔습니다!'];
     if (extra && extra.notice) lines.push('- ' + extra.notice);
     if (extra && extra.shieldNotice) lines.push('- ' + extra.shieldNotice);
     if (extra && typeof extra.mpCost != 'undefined') lines.push('- ' + (extra.resourceLabel || 'MP') + ' ' + comma(extra.mpCost) + ' 소모 (' + comma(extra.mpAfter) + '/' + comma(extra.maxMp) + ')');
@@ -6645,7 +6698,7 @@ function buildEliteHuntResult(user, dungeon, rawDamage, extra) {
         recordQuestEvent(user, 'eliteKill', { field: dungeon.name });
         applySkillRecovery(user, maxHp, extra, lines);
         if (isHell) {
-            // 부타게임[H]: 처치 시 보상 대신 기둥 페이즈로 전환
+            // 헬 필드는 엘리트 처치 후 기둥 페이즈로 전환
             user.field.phase = 'pillar';
             user.field.elite = null;
             user.field.pillarHp = HELL_PILLAR_MAX_HP;
@@ -6703,7 +6756,7 @@ function buildEliteHuntResult(user, dungeon, rawDamage, extra) {
     else {
         const hitLines = monsterHitResult.hitCount > 1 || hasSeparateDamageComponents(monsterHitResult)
             ? formatHitDetailLines(monsterHitResult, '❗ ' + elite.name + '에게 ', '피해를 입었습니다!')
-            : ['❗ ' + elite.name + '에게 ' + comma(fieldDamage) + (monsterHitResult.criticalCount > 0 ? ' 치명타 ' : ' ') + '피해를 입었습니다!'];
+            : ['❗ ' + elite.name + '에게 ' + combatAmounts.exact(fieldDamage) + (monsterHitResult.criticalCount > 0 ? ' 치명타 ' : ' ') + '피해를 입었습니다!'];
         // 가시 반사: 받은 반격 히트 하나하나에 대해 개별적으로 반사 (몰아서 한 번에 계산하지 않음)
         hitLines.forEach(hitLine => {
             lines.push(hitLine);
@@ -6713,7 +6766,7 @@ function buildEliteHuntResult(user, dungeon, rawDamage, extra) {
             tcgEquipment.record(getEquipmentCombatState(user), '가시');
             if (user.hp > 0) tcgEquipment.outsideAttack(getEquipmentCombatState(user), extra => activateFieldTcg(user, extra));
             user.field.elite.hp = Math.max(0, user.field.elite.hp - thornsReflect);
-            lines.push('💥 가시 반사로 ' + elite.name + '에게 ' + comma(thornsReflect) + ' 피해를 입혔습니다!');
+            lines.push('💥 가시 반사로 ' + elite.name + '에게 ' + combatAmounts.exact(thornsReflect) + ' 피해를 입혔습니다!');
             lines.push('- ' + elite.name + ' HP: ' + comma(user.field.elite.hp) + '/' + comma(elite.hp));
             if (user.field.elite.hp <= 0) eliteDefeatedByThorns = true;
         });
@@ -6881,7 +6934,7 @@ function buildHuntResult(user, dungeon, rawDamage, extra) {
 
     const lines = hitResult.hitCount > 1 || hasSeparateDamageComponents(hitResult)
         ? formatHitDetailLines(hitResult, '⚔️ ', '피해를 입혔습니다!')
-        : [(hitResult.hitDetails[0] && hitResult.hitDetails[0].isTenthAtk ? '✨ ' : '') + '⚔️ ' + comma(finalDamage) + (hitResult.destinyDamageCount > 0 ? ' 운명' : '') + (hitResult.criticalCount > 0 ? ' 치명타 ' : ' ') + '피해를 입혔습니다!'];
+        : [(hitResult.hitDetails[0] && hitResult.hitDetails[0].isTenthAtk ? '✨ ' : '') + '⚔️ ' + combatAmounts.exact(finalDamage) + (hitResult.destinyDamageCount > 0 ? ' 운명' : '') + (hitResult.criticalCount > 0 ? ' 치명타 ' : ' ') + '피해를 입혔습니다!'];
 
     if (user.field.iktaeBot && user.field.iktaeBot.hp > 0 && Date.now() < user.field.iktaeBot.expired_at) {
         if (extra && extra.isBotAutoAttack) {
@@ -6947,7 +7000,7 @@ function buildHuntResult(user, dungeon, rawDamage, extra) {
     else {
         const hitLines = monsterHitResult.hitCount > 1 || hasSeparateDamageComponents(monsterHitResult)
             ? formatHitDetailLines(monsterHitResult, '❗ ', '피해를 입었습니다!')
-            : ['❗ ' + comma(fieldDamage) + (monsterHitResult.criticalCount > 0 ? ' 치명타 ' : ' ') + '피해를 입었습니다!'];
+            : ['❗ ' + combatAmounts.exact(fieldDamage) + (monsterHitResult.criticalCount > 0 ? ' 치명타 ' : ' ') + '피해를 입었습니다!'];
         hitLines.forEach((hitLine, idx) => {
             lines.push(hitLine);
             if (thornsHitLines[idx]) lines.push(thornsHitLines[idx]);
@@ -7159,7 +7212,7 @@ function getFieldCombatContext(user) {
         if (!dungeon) return { error: '❌ 현재 일일 던전을 찾을 수 없습니다.' };
         return { type: 'dailyDungeon', dungeon: getDailyDungeonCombatData(dungeon) };
     }
-    if (user.field.hell) return { type: 'hell', dungeon: getHellDungeon(), phase: user.field.phase };
+    if (user.field.hell) return { type: 'hell', dungeon: getHellDungeon(user.field.name), phase: user.field.phase };
     if (user.field.worldBoss) {
         const boss = findWorldBossByName(user.field.name);
         if (!boss) return { error: '❌ 월드보스 데이터를 찾을 수 없습니다.' };
@@ -7171,20 +7224,19 @@ function getFieldCombatContext(user) {
 }
 
 function pickHellRarity(table) {
-    const roll = Math.random();
+    const roll = Math.floor(Math.random() * 1000);
     let sum = 0;
-    for (const entry of table) {
-        sum += entry.chance;
-        if (roll < sum) return entry.rarity;
+    for (const [rarity, weight] of Object.entries(table)) {
+        sum += weight;
+        if (roll < sum) return rarity;
     }
-    return table[table.length - 1].rarity;
 }
 
-function grantHellEquipment(user, rarity, lines, rewards) {
+function grantHellEquipment(user, rarity, lines, rewards, equipmentLevel) {
     const equipments = getDataCache('Equipment', {});
     const pools = ['weapon', 'hat', 'armor', 'pants', 'shoes', 'accessory', 'support'].map(type => ({
         type,
-        entries: (equipments[type] || []).map((data, id) => ({ type, id, data })).filter(entry => entry.data && entry.data.rarity == rarity && entry.data.isRaid !== true && (entry.data.requireLevel !== 181 || !['초월', '신화'].includes(rarity)))
+        entries: (equipments[type] || []).map((data, id) => ({ type, id, data })).filter(entry => entry.data && entry.data.rarity == rarity && entry.data.isRaid !== true && (equipmentLevel === 181 || entry.data.requireLevel !== 181 || !['초월', '신화'].includes(rarity)))
     })).filter(pool => pool.entries.length > 0);
     if (pools.length == 0) return;
     const pool = pools[randomInt(0, pools.length - 1)];
@@ -7195,7 +7247,7 @@ function grantHellEquipment(user, rarity, lines, rewards) {
     if (rewards) rewards.push({ kind: 'equipment', equipment: { type: picked.type, id: picked.id }, name: picked.data.name, rarity: label, count: 1 });
 }
 
-function grantHellRewards(user, extraEquipmentChance = .20, rewards) {
+function grantHellRewards(user, extraEquipmentChance = .20, rewards, tables = hellFields['부타게임[H]']) {
     const lines = [];
     const grantItem = (name, min, max, chance) => {
         if (Math.random() >= chance) return;
@@ -7209,26 +7261,17 @@ function grantHellRewards(user, extraEquipmentChance = .20, rewards) {
     grantItem('헬 초대장', 1, 3, .75);
     grantItem('헬 도전장', 1, 2, .75);
     grantItem('초월 조각', 1, 1, .03);
-    const guaranteed = [
-        { rarity: '일반', chance: .42 }, { rarity: '레어', chance: .44 },
-        { rarity: '유니크', chance: .09 }, { rarity: '초월', chance: .05 }
-    ];
     lines.push('', '[ 확정 장비 ]');
-    grantHellEquipment(user, pickHellRarity(guaranteed), lines, rewards);
+    grantHellEquipment(user, pickHellRarity(tables.guaranteed), lines, rewards, tables.equipmentLevel);
     if (Math.random() < extraEquipmentChance) {
-        const extra = [
-            { rarity: '일반', chance: .419 }, { rarity: '레어', chance: .44 },
-            { rarity: '유니크', chance: .09 }, { rarity: '초월', chance: .05 },
-            { rarity: '신화', chance: .001 }
-        ];
         lines.push('', '[ 추가 장비 ]');
-        grantHellEquipment(user, pickHellRarity(extra), lines, rewards);
+        grantHellEquipment(user, pickHellRarity(tables.extra), lines, rewards, tables.equipmentLevel);
     }
     return lines;
 }
 
 function grantHellPillarRewards(user) {
-    const lines = ['🏛️ 기둥을 파괴했습니다!', '', '[ 부타게임[H] 보상 ]', ...grantHellRewards(user)];
+    const lines = ['🏛️ 기둥을 파괴했습니다!', '', '[ ' + user.field.name + ' 보상 ]', ...grantHellRewards(user, .20, null, hellFields[user.field.name])];
     saveFieldCooldowns(user);
     clearFieldRuntimeTimers(user.name);
     user.field = null;
@@ -7236,7 +7279,7 @@ function grantHellPillarRewards(user) {
     return lines.join('\n');
 }
 
-// 부타게임[H] 기둥 페이즈 전용: 엘리트 전투는 buildEliteHuntResult(hell 분기)에서 처리
+// 헬 필드 기둥 페이즈 전용: 엘리트 전투는 buildEliteHuntResult(hell 분기)에서 처리
 function buildHellPillarResult(user, extra) {
     extra = extra || {};
     if (extra.isBotAutoAttack || extra.summonAttack) return '🏛️ 기둥에 피해를 줄 수 없습니다.';
@@ -7335,7 +7378,8 @@ function activateFieldTcg(user, extra) {
     const target = getFieldCombatContext(user);
     const defender = target.boss || target.dungeon?.elite || target.dungeon || {};
     return tcgEquipment.activate(tcgEquipment.context({
-        mode: 'field', state, runtime: user.field, actor: user, stats, now, extra,
+        mode: 'field', state, runtime: user.field, actor: user, resources, stats, now, extra,
+        cardId: user.main_card?.id, isUltimate: key => isUltimateSkillForUser(user, { name: key }),
         entries: equipment.entries, setCount: equipment.setCounts['TCG의 유산'] || 0,
         cooldowns: user.field.skillCooldowns || (user.field.skillCooldowns = {}),
         disabled: extra.summonAttack || extra.dotAttack || extra.disableEquipmentBonusDamage || (target.type === 'hell' && target.phase === 'pillar'),
@@ -7848,8 +7892,9 @@ function applyFieldDamageAction(user, context, rawDamage, extra, actionType, ski
     if (actionType === 'basic' && cardAwakening.getPassive(user.main_card)?.effect === 'waterBasic') extra.attackElement = '수';
     extra.combatTargetKey = getFieldCombatTargetKey(user, context);
     if (skill) extra.skillName = skill.name;
-    randoCharacters.prepareAttack(calculateUserStats(user), user.field, extra);
-    ilionCards.prepareAttack(calculateUserStats(user), user.field, calculateCardSlotEffects(user), extra.combatTargetKey,
+    const directStats = calculateUserStats(user);
+    randoCharacters.prepareAttack(directStats, user.field, extra);
+    ilionCards.prepareAttack(directStats, user.field, calculateCardSlotEffects(user), extra.combatTargetKey,
         context.type === 'normal' || context.type === 'dailyDungeon' || (context.type === 'training' && context.dungeon.kind === 'normal'), extra, Date.now());
     const isHellPillar = context && context.type === 'hell' && context.phase === 'pillar';
     if (isHellPillar) {
@@ -7859,7 +7904,9 @@ function applyFieldDamageAction(user, context, rawDamage, extra, actionType, ski
         const equipmentState = getEquipmentCombatState(user);
         equipmentState.attackCount = Number(equipmentState.attackCount || 0) + 1;
         return buildHellPillarResult(user, extra);
-    } else if (!extra.hitCount && !extra.comboHitCount) extra.comboHitCount = getComboHitCount(calculateUserStats(user));
+    }
+    if (directStats.equipment181) gear181.prepareAttack(directStats, getEquipmentCombatState(user), resources, user.field.skillCooldowns ||= {}, user.main_card?.id, extra, Date.now());
+    if (!extra.hitCount && !extra.comboHitCount) extra.comboHitCount = getComboHitCount(directStats);
     extra.attackUnitCount = extra.hitCount ? 1 : Math.max(1, Number(extra.comboHitCount || 1));
     // 카드 슬롯효과 기반 per-공격 보정 (안성재/흠시원)
     const fieldSlot = calculateCardSlotEffects(user);
@@ -8247,7 +8294,7 @@ function buildTrainingHuntResult(user, target, rawDamage, extra) {
             user.hp = Math.max(1, resolveAwakeningHp(user.name, stats, beforeHp, Math.max(0, beforeHp - received)));
             received = Math.max(0, beforeHp - user.hp);
             metrics.received += received;
-            if (incoming) lines.push('❗ 훈련장 허수아비에게 ' + comma(received) + ' 피해를 입었습니다!');
+            if (incoming) lines.push('❗ 훈련장 허수아비에게 ' + combatAmounts.exact(received) + ' 피해를 입었습니다!');
             else lines.push('💨 훈련장 허수아비의 공격을 회피했습니다!');
             applyDamageTakenSlotRecovery(user, stats.hp, received, slotEffects, stats, lines);
         }
@@ -8349,7 +8396,9 @@ function replayParadiseSkill(user, skill) {
     finally { delete battleState.replayFree; delete expedition.replaying; }
     cooldowns[target] = saved;
     if (String(result).startsWith('❌')) { run.prismCues = (run.prismCues || []).filter(id => id !== 'augment:replay'); return result; }
-    cooldowns[skill.name] = Date.now() + skill.cooldown * getSkillCooldownRate(calculateUserStats(user)) * paradise.cooldownMultiplier(user);
+    const stats = calculateUserStats(user);
+    cooldowns[skill.name] = Date.now() + skill.cooldown * getSkillCooldownRate(stats, true) * paradise.cooldownMultiplier(user);
+    tcgEquipment.outsideAttack(getEquipmentCombatState(user), extra => field181SkillUsed(user, stats, skill.name, extra, Date.now()));
     return '리플레이, ' + target + '\n' + result;
 }
 
@@ -8388,9 +8437,10 @@ function executeParadiseSkillInField(user, skill) {
     paradiseMechanics.onSkill(user, skill.name, stats, extra);
     paradiseFeatures.call('onSkill', user, skill.name, stats, extra);
     const damage = stone ? paradiseStones.cast(user, stats, extra) : skill.prism ? paradisePrism.activeSkill(user, skill, stats, extra) : paradiseMechanics.activeSkill(user, skill, stats, extra);
-    if (stone) commitFieldSkillCooldown(user, synthetic, stats, equipmentSkill, now);
+    if (stone) { equipmentSkill.extra = extra; commitFieldSkillCooldown(user, synthetic, stats, equipmentSkill, now); }
     else {
-        field.skillCooldowns[skill.name] = now + skill.cooldown * getSkillCooldownRate(stats) * paradise.cooldownMultiplier(user);
+        field.skillCooldowns[skill.name] = now + skill.cooldown * getSkillCooldownRate(stats, true) * paradise.cooldownMultiplier(user);
+        field181SkillUsed(user, stats, skill.name, extra, now);
         paradiseFeatures.call('afterCooldown', user, skill.name);
     }
     if (skill.prism && skill.id === 'swordDance') return swordDanceInField(user, context, extra);
@@ -8483,6 +8533,7 @@ function executeSelfDestructInField(user) {
     const gunryeokCleared = !!getGunryeokState(user);
     if (gunryeokCleared) delete user.field.gunryeok;
     const extra = Object.assign({}, equipmentSkill.extra || {}, { mpCost: 0, mpAfter: typeof resources.mp == 'undefined' ? Number(stats.mp || 0) : Number(resources.mp || 0), maxMp: Number(stats.mp || 0), notice: '자폭: 소환수 ' + summonCount + '기 파괴' + (gunryeokCleared ? ' / 건력 상태 해제' : '') });
+    field181SkillUsed(user, stats, syntheticSkill.name, extra, now);
     markTriggeredCombatEffect(extra, 'equipment', '카카오의 계략');
     markTriggeredCombatEffect(extra, 'combat', '소환 해제');
     if (Number(equipmentSkill.shadowDamageRate || 0) > 0) extra.shadowDamageRate = Number(equipmentSkill.shadowDamageRate);
@@ -8516,8 +8567,8 @@ function getUniqueAvatarCutscene(user, skillName) {
         posterUrl: '/rpg-ui?file=' + encodeURIComponent('유니크아바타/전신/' + character.name + '.png'), skillName: ultimate.name, characterName: character.name };
 }
 
-function getSkillCooldownRate(stats) {
-    return Math.max(.2, 1 - (Number(stats && stats.cooldown || 0) - Number(stats?.stormWalkerBonus || 0) + armorExpansion.cooldownBonus(stats || {})));
+function getSkillCooldownRate(stats, normal = false) {
+    return Math.max(.2, 1 - (Number(stats && stats.cooldown || 0) + (normal ? Number(stats?.normalSkillCooldown || 0) : 0) - Number(stats?.stormWalkerBonus || 0) + armorExpansion.cooldownBonus(stats || {})));
 }
 
 function prepareTranscendSkillEffects(user, skill, stats) {
@@ -8674,11 +8725,19 @@ function prepareTranscendSkillEffects(user, skill, stats) {
     return result;
 }
 
+function field181SkillUsed(user, stats, name, extra, now) {
+    if (!stats.equipment181 || (user.field.hell && user.field.phase === 'pillar')) return;
+    const state = getEquipmentCombatState(user);
+    gear181.skillUsed(stats, state, paradise.getResources(user), user.field.skillCooldowns,
+        name, key => isUltimateSkillForUser(user, { name: key }), extra, now);
+    if (state.tcgSources?.length) activateFieldTcg(user, extra);
+}
+
 function commitFieldSkillCooldown(user, skill, stats, equipmentSkill, now) {
     const baseCooldown = equipmentSkill.cooldownOverride != null
         ? Number(equipmentSkill.cooldownOverride)
         : Number(skill.cooltime || 0) + Number(stats.skillCooldown || 0);
-    const cooldownRate = getSkillCooldownRate(stats);
+    const cooldownRate = getSkillCooldownRate(stats, !isUltimateSkillForUser(user, skill));
     let duration = Math.max(0, baseCooldown * cooldownRate * randoCharacters.cooldownMultiplier(stats, skill.name) - Number(equipmentSkill.cooldownFlatReduction || 0));
     if (Number(equipmentSkill.selfCooldownRate || 0) > 0) duration -= Math.min(Number(equipmentSkill.selfCooldownCap || 0), duration * Number(equipmentSkill.selfCooldownRate));
     duration *= paradise.cooldownMultiplier(user);
@@ -8691,6 +8750,7 @@ function commitFieldSkillCooldown(user, skill, stats, equipmentSkill, now) {
         const ultimate = skills.length > 0 && skills[skills.length - 1].skill;
         if (ultimate) user.field.skillCooldowns[ultimate.name] = Math.max(now, Number(user.field.skillCooldowns[ultimate.name] || now) - Number(equipmentSkill.ultimateCooldownReduction));
     }
+    field181SkillUsed(user, stats, skill.name, equipmentSkill.extra, now);
     activateFieldTcg(user, equipmentSkill.extra || {});
     if (!user.field.worldBoss) getFieldCooldowns(user).skillCooldowns = user.field.skillCooldowns;
 }
@@ -9090,6 +9150,10 @@ function dealDamageToWorldBoss(user, boss, rawDamage, opts) {
     randoCharacters.prepareAttack(stats, user.field, extra);
     cardAwakening.prepareAttack(stats, user.field, getWorldBossState(boss.name), extra, extra.awakeningAttackKind || (extra.isBasic ? 'basic' : 'skill'), Date.now());
     extra.finalDamageBonus = Number(extra.finalDamageBonus || 0) + getManaResonanceBonus(user, stats);
+    if (extra.on181Hit && !extra.afterAttackUnit && stats.equipment181?.['TCG의 유산'] >= 4) {
+        const state = getEquipmentCombatState(user);
+        extra.afterAttackUnit = () => ({ additionalDamage: tcgEquipment.finishHit(state, state, extra, post => activateFieldTcg(user, post)) });
+    }
     const defenderStats = getWorldBossDefenderStats(boss);
     let finalDamage = 0;
     let isCritical = false;
@@ -9144,7 +9208,7 @@ function formatWorldBossDamageLines(boss, result, prefix) {
     }
     const damageLabel = Number(result.destinyDamageCount || 0) > 0 ? ' 운명' : (Number(result.trueDamageCount || 0) > 0 ? ' 고정' : '');
     const singleTenthAtk = result.hitResult && result.hitResult.hitDetails && result.hitResult.hitDetails[0] && result.hitResult.hitDetails[0].isTenthAtk;
-    return [(singleTenthAtk ? '✨ ' : '') + head + target + comma(result.damage) + damageLabel + (result.isCritical ? ' 치명타 ' : ' ') + '피해를 입혔습니다!'];
+    return [(singleTenthAtk ? '✨ ' : '') + head + target + combatAmounts.exact(result.damage) + damageLabel + (result.isCritical ? ' 치명타 ' : ' ') + '피해를 입혔습니다!'];
 }
 
 async function useWorldBossChosenSkill(user, skillName) {
@@ -9178,9 +9242,11 @@ async function useWorldBossChosenSkill(user, skillName) {
         Object.assign(stats, calculateUserStats(user));
     } else if (mp < mpCost) return '❌ MP가 부족합니다.';
     user.mp = stats.kino ? 0 : mp - mpCost;
-    const cooltime = Math.max(0, (Number(skill.cooltime || 0) + Number(stats.skillCooldown || 0)) * getSkillCooldownRate(stats));
+    const cooltime = Math.max(0, (Number(skill.cooltime || 0) + Number(stats.skillCooldown || 0)) * getSkillCooldownRate(stats, true));
     user.field.skillCooldowns[skill.name] = now + cooltime;
-    const wbElement = getAttackElement(user, skill);
+    const skillExtra = { isSkill: true, skillName: skill.name, attackElement: getAttackElement(user, skill) };
+    field181SkillUsed(user, stats, skill.name, skillExtra, now);
+    if (stats.equipment181) gear181.prepareAttack(stats, getEquipmentCombatState(user), user, user.field.skillCooldowns, user.main_card?.id, skillExtra, now);
     const lines = [];
     // 건력 상태에서 스킬 사용 시 해제
     if (getGunryeokState(user)) {
@@ -9191,13 +9257,13 @@ async function useWorldBossChosenSkill(user, skillName) {
     let result = null;
     if (skill.name == '빙결') {
         const raw = Math.round(getSkillValue(skill, 0, 0) + Number(stats.atk || 0) * getSkillValue(skill, 1, 0));
-        result = dealDamageToWorldBoss(user, boss, raw, { isSkill: true, attackElement: wbElement });
+        result = dealDamageToWorldBoss(user, boss, raw, skillExtra);
         user.field.bossSkipNext = true;
         formatWorldBossDamageLines(boss, result, '❄️ 빙결! ').forEach(l => lines.push(l));
         dealtSomething = true;
     } else if (skill.name == '피의 맛') {
         const raw = Math.round(getSkillValue(skill, 0, 0) + Number(stats.atk || 0) * getSkillValue(skill, 1, 0));
-        result = dealDamageToWorldBoss(user, boss, raw, { isSkill: true, attackElement: wbElement });
+        result = dealDamageToWorldBoss(user, boss, raw, skillExtra);
         const heal = Number(result.dealt || 0) * getSkillValue(skill, 2, 0);
         formatWorldBossDamageLines(boss, result, '🩸 피의 맛! ').forEach(l => lines.push(l));
         applyFlatSkillRecovery(user, Number(stats.hp || 0), heal, stats, lines);
@@ -9221,12 +9287,12 @@ async function useWorldBossChosenSkill(user, skillName) {
         const critical = Math.random() < critChance;
         const damage = critical ? critFlat : flat;
         result = dealDamageToWorldBoss(user, boss, damage, { trueDamage: true, isSkill: true, forceCritical: critical });
-        lines.push('0️⃣ 000! ' + boss.name + '에게 ' + comma(result.damage) + ' 고정 피해를 입혔습니다!');
+        lines.push('0️⃣ 000! ' + boss.name + '에게 ' + combatAmounts.exact(result.damage) + ' 고정 피해를 입혔습니다!');
         dealtSomething = true;
     } else if (skill.name == '럭키펀치') {
         if (Math.random() < getSkillValue(skill, 0, 0)) {
             const raw = Math.round(getSkillValue(skill, 1, 0) + Number(stats.atk || 0) * getSkillValue(skill, 2, 0));
-            result = dealDamageToWorldBoss(user, boss, raw, { isSkill: true, attackElement: wbElement });
+            result = dealDamageToWorldBoss(user, boss, raw, skillExtra);
             formatWorldBossDamageLines(boss, result, '🍀 럭키펀치 적중! ').forEach(l => lines.push(l));
             dealtSomething = true;
         } else {
@@ -9234,7 +9300,7 @@ async function useWorldBossChosenSkill(user, skillName) {
         }
     } else if (skill.name == '갈취') {
         const raw = Math.round(Number(stats.atk || 0) * getSkillValue(skill, 0, 0));
-        result = dealDamageToWorldBoss(user, boss, raw, { isSkill: true, attackElement: wbElement });
+        result = dealDamageToWorldBoss(user, boss, raw, skillExtra);
         const goldMin = getSkillValue(skill, 1, 0);
         const goldMax = getSkillValue(skill, 2, 0);
         const gained = randomInt(Math.round(goldMin), Math.round(goldMax));
@@ -9249,7 +9315,7 @@ async function useWorldBossChosenSkill(user, skillName) {
         } else {
             result = dealDamageToWorldBoss(user, boss, stack, { trueDamage: true, isSkill: true });
             user.field.karmaStack = 0;
-            lines.push('🌀 카르마! ' + boss.name + '에게 ' + comma(result.damage) + ' 고정 피해를 입혔습니다!');
+            lines.push('🌀 카르마! ' + boss.name + '에게 ' + combatAmounts.exact(result.damage) + ' 고정 피해를 입혔습니다!');
             dealtSomething = true;
         }
     } else {
@@ -9418,7 +9484,7 @@ function resolveBlackCurtainDamageRetaliation(user, boss, result, lines) {
     if (pattern.damageSinceIcham < 5000) return 0;
     pattern.damageSinceIcham -= 5000;
     const damage = applyBlackCurtainFixedDamage(user, 3000);
-    if (lines) lines.push('❗ 피해 누적 반격 · 흑막의 일참! ' + comma(damage) + ' 고정 피해를 입었습니다!');
+    if (lines) lines.push('❗ 피해 누적 반격 · 흑막의 일참! ' + combatAmounts.exact(damage) + ' 고정 피해를 입었습니다!');
     return damage;
 }
 
@@ -9493,7 +9559,7 @@ async function processBlackCurtainDueAttacks(user, boss, now) {
         }
         const event = {
             bossAction: attack.type,
-            message: actionName + '! ' + hits.map(damage => comma(damage)).join(' + ') + ' 피해를 입었습니다.',
+            message: actionName + '! ' + hits.map(damage => combatAmounts.exact(damage)).join(' + ') + ' 피해를 입었습니다.',
             received: total,
             receivedHits: hits.map(damage => ({ damage, critical: false, destiny: attack.type == 'percentSlash', label: actionName })),
             counterDamage,
@@ -9649,7 +9715,7 @@ async function runWorldBossSkillTick(userName, bossName) {
     finalDamage = applyFieldShieldAbsorption(latest, finalDamage, tickLines);
     latest.hp = resolveAwakeningHp(latest.name, userStats, beforeHp, Math.max(0, beforeHp - finalDamage));
     if (latest.hp !== Math.max(0, beforeHp - finalDamage)) finalDamage = Math.max(0, beforeHp - latest.hp);
-    tickLines.unshift('💥 ' + boss.name + '의 ' + skill.name + '! ' + comma(finalDamage) + ' 피해를 입었습니다!');
+    tickLines.unshift('💥 ' + boss.name + '의 ' + skill.name + '! ' + combatAmounts.exact(finalDamage) + ' 피해를 입었습니다!');
     applyDamageTakenSlotRecovery(latest, Number(userStats.hp || 0), finalDamage, slotEffects, userStats, tickLines);
     latest.field.karmaStack = Number(latest.field.karmaStack || 0) + finalDamage * 0.30;
     if (finalDamage > 0) {
@@ -10673,6 +10739,7 @@ function applyAutoPotion(user, stats, lines) {
     if (!selected || !removeInventoryItem(user, selected.id, 1)) return false;
     const result = [];
     for (const func of selected.item.use_func) applyUseFunc(user, func, 1, result);
+    if (stats.cocktailEquipped && cocktail.drink(user, 1)) result.push('[취함] 15초');
     user.autoPotionAt = Date.now() + 3000;
     if (lines) lines.push('🐾 자동 물약: ' + selected.item.name, ...result);
     return true;
@@ -12428,7 +12495,7 @@ function selectOrbChoice(user, numberArg) {
     return '✅ 보주를 선택했습니다.\n[ 획득 결과 ]\n- ' + items[selectedId].name + ' x1\n* 선택 상자로 획득한 보주는 거래할 수 없습니다.';
 }
 
-// 초월 선택 상자: 모든 초월 장비 중 1개 선택 (초월상자 후보와 동일 집합)
+// 초월상자와 초월 선택 상자가 같은 장비 목록을 사용한다.
 function getTranscendChoiceCandidates() {
     const equipments = getDataCache('Equipment', {});
     const candidates = [];
@@ -13616,18 +13683,16 @@ async function useItem(user, itemName, countArg, options = {}) {
     if (useCount < requestedCount) lines.push('- 카드 인벤토리 공간 부족으로 ' + item.name + ' x' + comma(requestedCount - useCount) + '은(는) 사용하지 않았습니다.');
     if (item.type == '소모품') {
         (item.use_func || []).forEach(func => applyUseFunc(user, func, useCount, lines));
+        if (item.use_func?.some(func => cocktail.potionTypes.has(func.type)) && findEquipWithPassiveId(user, cocktail.passiveId) && cocktail.drink(user, useCount)) {
+            lines.push('[취함] 15초');
+        }
     }
     if (item.type == '가챠') {
         const summary = {};
         if (rolledRewards) {
             grantRolledPackRewards(user, rolledRewards, summary);
         } else if (item.use == '초월상자') {
-            const rarity = '초월';
-            const candidates = [];
-            const equipments = getDataCache('Equipment', {});
-            ['weapon', 'hat', 'armor', 'pants', 'shoes', 'accessory', 'support'].forEach(type => {
-                (equipments[type] || []).forEach((data, id) => { if (data && data.rarity == rarity && data.requireLevel !== 181) candidates.push({ type, id, data }); });
-            });
+            const candidates = getTranscendChoiceCandidates();
             if (candidates.length == 0) { addInventoryItem(user, itemId, useCount); return '❌ 초월 장비 데이터가 없어 상자를 반환했습니다.'; }
             for (let i = 0; i < useCount; i++) {
                 const picked = candidates[randomInt(0, candidates.length - 1)];
@@ -16456,6 +16521,22 @@ async function handleRPGCommand(data, channel, context = {}) {
         return user && !user.accountId ? ensureCharacterAccount(user) : user;
     };
 
+    if (gear181.isWord(args.join(' '))) {
+        const seed = await getPlayer();
+        if (seed) await enqueueFieldAction(seed, async () => {
+            const user = await getUserByPrimaryId(seed.id);
+            if (!user) return;
+            let activated = [];
+            if (user.pvp?.battle && user.pvp.battle.phase !== 'ended') activated = require('./pvp').activateGearWord(user, args.join(' '));
+            else if (user.field) {
+                const state = getEquipmentCombatState(user);
+                activated = gear181.chat(args.join(' '), calculateUserStats(user), state, paradise.getResources(user));
+                if (state.tcgSources?.length) tcgEquipment.outsideAttack(state, extra => activateFieldTcg(user, extra));
+            }
+            if (activated.length) { await user.save(); reply(activated.join(' · ') + ' 발동'); }
+        });
+        return true;
+    }
     if (args[0] == '질문') {
         const question = args.slice(1).join(' ').trim();
         if (!question) {
@@ -17691,8 +17772,8 @@ function expandPetShortcut(rawText, senderId) {
 async function onChat(data, channel, context = {}) {
     if (!isRPGChannel(channel)) return false;
     const rawMsg = (data.text || '').trim();
-    let workingText = data.text;
-    if (!rawMsg.startsWith('/')) {
+    let workingText = gear181.isWord(rawMsg) ? '/rpg ' + rawMsg : data.text;
+    if (!workingText.startsWith('/')) {
         const sender = data.getSenderInfo(channel) || data._chat?.sender;
         if (!sender || !sender.userId) return false;
         const senderId = sender.userId + '';
@@ -18117,7 +18198,7 @@ function __setQuestDefs(defs) {
 }
 
 module.exports = {
-    getActiveDispatches, grantHellRewards,
+    getActiveDispatches, grantHellRewards, getTranscendChoiceCandidates, getField181Skills,
     returnMailGifts,
     getLinkedCharacterLevelSum, getCharacterSlots, getCharacterSlotCards, getCardSlotEffectDefinitions, getCardSlotGradeBonus,
     isCharacterNameTaken, calculateTownCombatPower,

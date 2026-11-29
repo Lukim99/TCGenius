@@ -131,6 +131,7 @@ function renderCharacterSelection() {
 <div class="as-toast" id="asToast" role="status" aria-live="polite"></div>
 <div class="as-veil as-veil-on" id="asVeil" aria-hidden="true"></div>
 ${NOSCRIPT}
+<script src="/static/dex-passives.js?v=${VERSION}" defer></script>
 <script src="/static/account-transfer.js?v=${VERSION}" defer></script>
 <script src="${JS}" defer></script>
 </body></html>`;

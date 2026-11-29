@@ -6,10 +6,10 @@ const content = require('../transcend_equipment');
 const allEntries = Object.entries(content.definitions)
     .flatMap(([type, list]) => list.map(data => ({ type, data })));
 
-assert.strictEqual(allEntries.length, 112, '초월·신화 장비는 총 112종이어야 한다.');
-assert.strictEqual(new Set(allEntries.map(entry => entry.data.name)).size, 112, '장비 이름은 중복되면 안 된다.');
-assert.strictEqual(allEntries.filter(entry => entry.data.rarity === '신화').length, 14, '신화 장비는 14종이어야 한다.');
-assert.strictEqual(allEntries.filter(entry => entry.data.rarity === '초월').length, 98, '초월 장비는 98종이어야 한다.');
+assert.strictEqual(allEntries.length, 163, '초월·신화 장비는 총 163종이어야 한다.');
+assert.strictEqual(new Set(allEntries.map(entry => entry.data.name)).size, 163, '장비 이름은 중복되면 안 된다.');
+assert.strictEqual(allEntries.filter(entry => entry.data.rarity === '신화').length, 25, '신화 장비는 25종이어야 한다.');
+assert.strictEqual(allEntries.filter(entry => entry.data.rarity === '초월').length, 138, '초월 장비는 138종이어야 한다.');
 
 for (const { type, data } of allEntries) {
     assert.ok(['초월', '신화'].includes(data.rarity), `${data.name}: 잘못된 등급`);
@@ -20,7 +20,7 @@ for (const { type, data } of allEntries) {
         assert.strictEqual(data.upgrade.length, 15, `${data.name}: 강화 단계는 15개여야 한다.`);
     }
     if (data.set) {
-        assert.ok(data.setEffects && data.setEffects[2] && data.setEffects[4], `${data.name}: 2/4세트 설명이 필요하다.`);
+        assert.ok(data.setEffects && data.setEffects[2] && (data.setEffects[4] || data.requireLevel === 181 && data.setEffects[3]), `${data.name}: 세트 단계별 설명이 필요하다.`);
     }
     const imagePath = path.join(__dirname, '..', 'DB', 'RPGenius', 'itemImage', '장비', `${data.rarity} ${data.name}.png`);
     assert.ok(fs.existsSync(imagePath), `${data.name}: 이미지가 없다.`);

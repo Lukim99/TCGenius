@@ -1,0 +1,27 @@
+[
+  {
+    "category": "ui",
+    "file": "필드/란도랜드2.png",
+    "sha256": "6a3b3df17b8f895346d4ac2ddc9ac923c54382ea38acd5def09f74d6cb823b56"
+  },
+  {
+    "category": "ui",
+    "file": "필드/몬스터/글렀노젠.png",
+    "sha256": "f6741118a9fba27383054067c3c7e79a307d0a7cc3d7fe30386fc9489d72688b"
+  },
+  {
+    "category": "ui",
+    "file": "필드/몬스터/글렀노젠H.png",
+    "sha256": "cc9732a9e5857662aeb6c84305fd8f65d491488a410aee1ba013c6eccf8e15a2"
+  },
+  {
+    "category": "ui",
+    "file": "sfx/란도랜드2H.mp3",
+    "sha256": "b142b3ab012bc2f8f69dd2e34cfae00f79d5ec6e28b1abee522ceda23b708215"
+  },
+  {
+    "category": "itemImage",
+    "file": "장비/고유 야화 시그니처 칵테일.png",
+    "sha256": "99e4a5bc12c43dd191f0ffd57874a65cdfe3c3300edfe87591eae5ac92edf264"
+  }
+]

@@ -9,6 +9,8 @@
             return (base.startsWith('+') && value >= 0 ? '+' : '') + Number(value.toFixed(4));
         };
         return String(text || '')
+            .replace(/([+-]?\d+(?:\.\d+)?%)\(2단계 ([+-]?\d+(?:\.\d+)?%), 3단계 ([+-]?\d+(?:\.\d+)?%)\)/g,
+                (_, first, second, third) => [first, second, third][level - 1])
             .replace(/([+-]?\d+(?:\.\d+)?)(%?)\s*\((?:초월\s*)?(?:단계당\s*)?([+-]\d+(?:\.\d+)?)(%?)(\s*,[^()]*)?\)/g,
                 (_, base, unit, delta, deltaUnit, note) => scale(base, delta) + (unit || deltaUnit) + (note ? ' (' + note.replace(/^\s*,\s*/, '') + ')' : ''))
             .replace(/(^|[.!?]\s+)([^.!?%]*?)([+-]?\d+(?:\.\d+)?)%([^.!?%]*[.!?])\s*초월 단계마다 (?:피해 배율이 )?(\d+(?:\.\d+)?)%p (?:추가로 )?증가(?:합니다|한다)\.?/g,

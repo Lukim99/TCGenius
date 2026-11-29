@@ -92,14 +92,6 @@
       var p = [d.typeLabel, d.transcendStage ? '초월 ' + d.transcendStage + '단계' : d.rarity, '강화 +' + Number(d.level || 0)];
       return p.filter(Boolean).join(' ');
     }
-    // 기존 장비 상세의 dexTranscendStageText와 같은 단계 환산 규칙.
-    function stageDescription(text, stage) {
-      return String(text || '').replace(/([+-]?\d+(?:\.\d+)?)(%?)\s*\((?:초월\s*)?(?:단계당\s*)?([+-]\d+(?:\.\d+)?)(%?)\)/g, function (_, base, unit, delta, deltaUnit) {
-        var value = Number(base) + Number(delta) * (stage - 1);
-        var decimals = Math.max((base.split('.')[1] || '').length, (delta.split('.')[1] || '').length);
-        return (base.charAt(0) === '+' && value >= 0 ? '+' : '') + (decimals ? value.toFixed(decimals).replace(/\.0+$/, '') : String(Math.round(value))) + (unit || deltaUnit);
-      });
-    }
     function lines(v) {
       if (v == null || v === '' || v === false) return [];
       if (Array.isArray(v)) return v.reduce(function (a, x) { return a.concat(lines(x)); }, []);
@@ -360,7 +352,7 @@
       if (d.soul && d.soul.name) sec(body, '영혼', d.soul.name);
       if (pot && (pot.entries || []).length) sec(body, '잠재 ' + (pot.tierLabel || ''), pot.entries.map(function (e) { return (e.gradeLabel ? e.gradeLabel + ' ' : '') + e.text; }));
       else sec(body, '잠재', d.potentialLines);
-      var description = stageDescription(d.description, Number(d.transcendStage) || 1), passive = d.passive;
+      var description = DexPassives.stageText(d.description, Number(d.transcendStage) || 1), passive = d.passive;
       if (description || passive) sec(body, passive && passive.name ? '고유 효과 ' + passive.name : '고유 효과', [description || passive.desc,
         passive && Number(passive.cooltime) > 0 ? '재사용 ' + (passive.cooltime % 60000 === 0 ? passive.cooltime / 60000 + '분' : Math.round(passive.cooltime / 1000) + '초') : '']);
       if (setName) sec(body, setName + ' 세트', set && (set.tiers || []).length ? set.tiers.map(function (t) { return t.tier + '세트 ' + t.description; }) : '세트 장비');

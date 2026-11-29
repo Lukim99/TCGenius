@@ -443,7 +443,7 @@
     }
     function presentHit(event,hit,side,index,chain){
         const shield=hit.type==='absorbed',summon=hit.type==='summonAbsorbed';
-        const tick=side==='target'&&['tick','dot','summon'].includes(event.action),critical=!tick&&!!hit.critical;
+        const tick=side==='target'&&['tick','dot','summon'].includes(event.action),critical=!!hit.critical;
         const avoided=!!hit.avoided,received=side==='actor',amount=Number(hit.damage||0);
         if(amount<=0&&!avoided)return;
         let sub=hit.label||(!index?event.skillName||event.source||(tick?'지속 피해':''):'');

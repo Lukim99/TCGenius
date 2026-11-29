@@ -1338,7 +1338,7 @@
     }
 
     function battleNumber(value) {
-        return Math.max(0, Math.round(Number(value || 0))).toLocaleString();
+        return CombatAmounts.compact(value);
     }
 
     function battleDuration(seconds) {
@@ -1641,14 +1641,15 @@
         const pop = el('div', { class: cls });
         if (!isMe) pop.append(el('span', { class: 'by' }, payload.by));
         const main = document.createElement('span');
-        main.textContent = '-' + Number(payload.damage || 0).toLocaleString();
+        main.textContent = '-' + CombatAmounts.compact(payload.damage);
         pop.append(main);
+        if (payload.crit) pop.append(el('span', { class: 'sub' }, '치명타'));
         if (payload.comboTotal > 1) pop.append(el('span', { class: 'sub combo-label' }, payload.comboIndex + '/' + payload.comboTotal + ' HIT'));
         if (payload.comboLastCrit) pop.append(el('span', { class: 'sub combo-label' }, '최대 연격'));
         if (payload.kills > 1) pop.append(el('span', { class: 'sub' }, '정화 +' + (payload.kills / Math.max(1, payload.target || currentRoom?.killTarget) * 100).toFixed(1) + '%'));
         else if (payload.skill) pop.append(el('span', { class: 'sub' }, payload.skill));
-        if (hasFixed) pop.append(el('span', { class: 'sub fixed-label' }, '고정 ' + Number(payload.fixedDamage || 0).toLocaleString()));
-        if (hasDestiny) pop.append(el('span', { class: 'sub fixed-label' }, '운명 ' + Number(payload.destinyDamage || 0).toLocaleString()));
+        if (hasFixed) pop.append(el('span', { class: 'sub fixed-label' }, '고정 ' + CombatAmounts.compact(payload.fixedDamage)));
+        if (hasDestiny) pop.append(el('span', { class: 'sub fixed-label' }, '운명 ' + CombatAmounts.compact(payload.destinyDamage)));
         const subject = illustHost ? JSON.parse($('#pqBossIllustImg')?.dataset.subject || '[0,0,1,1]') : null;
         const offsetX = subject ? (subject[0] + subject[2] * (.35 + Math.random() * .3)) * 100 : (50 + Math.random() * 30 - 15);
         const offsetY = subject ? (subject[1] + subject[3] * (.25 + Math.random() * .35)) * 100 : null;

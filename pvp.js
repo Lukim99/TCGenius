@@ -5,6 +5,7 @@ const fs = require('fs');
 const tcgEquipment = require('./tcg_equipment_effects');
 const armorExpansion = require('./armor_expansion');
 const transcendEquipment = require('./transcend_equipment');
+const gear181 = require('./equipment_181');
 const path = require('path');
 const rpgenius = require('./rpgenius.js');
 const cardAwakening = require('./card_awakening');
@@ -292,6 +293,7 @@ function buildSideSnapshot(user, deck) {
     return {
         stats,
         slotEffects: rpgenius.calculateCardSlotEffects(clone),
+        cardId: deck.mainCard?.id, ultimateNames: rpgenius.getUltimateSkills(clone).map(entry => entry.skill.name),
         skillIndexes: skills.map(entry => Number(entry.index)),
         elementChain: rpgenius.getEquipmentElementChain(clone),
         equipment: rpgenius.getTranscendEquipmentSnapshot(clone, { includeAllActive: true }),
@@ -332,7 +334,9 @@ function makeSide(user, snapshot, rules) {
 
 function sideSkills(side) {
     const skills = readSkills();
-    return (side.snapshot.skillIndexes || []).map(index => skills[index]).filter(Boolean);
+    const learned = (side.snapshot.skillIndexes || []).map(index => skills[index]).filter(Boolean);
+    const temporary = gear181.bonusSkills(side.snapshot.stats?.equipment181, side.runtime?.equipment);
+    return [...temporary.map(entry => entry.skill).filter(skill => !learned.some(other => other.name === skill.name)), ...learned];
 }
 
 function findSideSkill(side, skillName) {
@@ -350,7 +354,7 @@ function skillMpCost(side, skill, t = now()) {
 
 function skillCooldownMs(side, skill, t = now()) {
     const stats = getLiveEquipmentStats(side, t);
-    return Math.max(0, (Number(skill.cooltime || 0) + Number(stats.skillCooldown || 0)) * rpgenius.getSkillCooldownRate(stats) * randoCharacters.cooldownMultiplier(stats, skill.name));
+    return Math.max(0, (Number(skill.cooltime || 0) + Number(stats.skillCooldown || 0)) * rpgenius.getSkillCooldownRate(stats, !side.snapshot.ultimateNames?.includes(skill.name)) * randoCharacters.cooldownMultiplier(stats, skill.name));
 }
 
 function isDefending(side, t) {
@@ -544,6 +548,7 @@ const attackStats = require('./attack_stats');
 function getLiveEquipmentStats(side, t) {
     const stats = Object.assign({}, side.snapshot.stats || {});
     require('./reggiero').applyBlackWhite(stats, side.enteredAt, t);
+    if (stats.cocktailEquipped) require('./cocktail').applyStats(stats, stats.cocktailUntil, t);
     const state = side.runtime && side.runtime.equipment || {};
     const active = key => state[key] && Number(state[key].until || 0) > t ? state[key] : null;
     const manaAttack = active('manaBurnAttackBuff');
@@ -570,7 +575,13 @@ function getLiveEquipmentStats(side, t) {
     if (liberation && (liberation.choices || []).includes('resist')) stats.allElementRes = Number(stats.allElementRes || 0) + Number(liberation.resistValue || 0);
     ilionCards.applyStats(stats, side.runtime, side.snapshot.slotEffects, t);
     randoCharacters.tickMental(stats, side.runtime, side.snapshot.slotEffects, t);
+    if (stats.equipment181) {
+        stats.block181Recovery = state.ignoreHealingUntil > t;
+        refreshShield(side, t);
+        gear181.shieldCycle(stats, equipmentRuntime(side), side, side.enteredAt, t, side.maxHp);
+    }
     const shield = refreshShield(side, t);
+    gear181.liveStats(stats, state, shield?.amount, t);
     randoCharacters.applyStats(stats, side.runtime, side.snapshot.slotEffects, shield && shield.amount || 0, t, side.enteredAt);
     require('./slot_runtime').applyMissingHp(stats, side.snapshot.slotEffects, side.hp, side.maxHp);
     return transcendEquipment.capPrisonKeyCritical(armorExpansion.applyConditionalStats(stats));
@@ -583,6 +594,7 @@ function activatePvpTcg(actor, target, extra, t) {
     const stats = getLiveEquipmentStats(actor, t);
     return tcgEquipment.activate(tcgEquipment.context({
         mode: 'pvp', state, runtime: actor.runtime, actor, stats, now: t, extra,
+        cardId: actor.snapshot.cardId, isUltimate: key => actor.snapshot.ultimateNames?.includes(key),
         entries: equipment.entries, setCount: equipment.setCounts?.['TCG의 유산'] || 0,
         maxHp: actor.maxHp, maxMp: actor.maxMp, cooldowns: actor.skillCooldowns,
         heal: amount => { if (actor.hp > 0 && t >= Number(state.ignoreHealingUntil || 0)) actor.hp = Math.min(actor.maxHp, actor.hp + amount); },
@@ -606,7 +618,11 @@ function prepareEquipmentAttack(actor, target, extra, t) {
     const stats = extra.combatStats || getLiveEquipmentStats(actor, t);
     const skill = extra.skill || null;
     const actionType = extra.isSkill ? 'skill' : 'basic';
-    const attackElement = attackElementOf(actor, skill);
+    if (stats.equipment181) {
+        gear181.prepareAttack(stats, state, actor, actor.skillCooldowns, actor.snapshot.cardId, extra, t);
+        if (extra.moonCombo) extra.attackUnitCount = 3;
+    }
+    const attackElement = extra.auroraElements?.[0] || attackElementOf(actor, skill);
     extra.attackElement = attackElement;
     const targetHpRatio = target.hp / Math.max(1, target.maxHp);
     const hpRatio = actor.hp / Math.max(1, actor.maxHp);
@@ -1069,7 +1085,8 @@ function dealDamage(attacker, defender, rawDamage, extra, t) {
     const shieldComponents = [];
     if (defender.shield && Number(defender.shield.amount || 0) > 0) {
         components.forEach(component => {
-            const amount = combatShields.absorb(defender, component.damage).absorbed;
+            const result = combatShields.absorb(defender, component.damage), amount = result.absorbed;
+            if (result.broken.length && dStats.equipment181?.['금 간 새벽'] >= 3) equipmentRuntime(defender).dawnBrokenUntil = t + gear181.duration(dStats, 4);
             component.damage -= amount;
             absorbed += amount;
             if (amount > 0) shieldComponents.push({ damage: amount, critical: false, destiny: false, type: 'absorbed', label: component.label ? '보호막 흡수 · ' + component.label : '보호막 흡수' });
@@ -1336,6 +1353,7 @@ function doSkill(battle, actorKey, skill, t) {
     if (stats.kino) Object.assign(stats, getLiveEquipmentStats(actor, t));
     if (name === '느억맘' && equipmentStage(actor, '어머니의 마음')) equipmentSkill.cooldownFlatReduction = Number(equipmentSkill.cooldownFlatReduction || 0) + equipmentStep(actor, '어머니의 마음', 10000, 5000);
     commitEquipmentSkillCooldown(actor, skill, equipmentSkill, t);
+    gear181.skillUsed(stats, actor.runtime.equipment, actor, actor.skillCooldowns, name, key => actor.snapshot.ultimateNames?.includes(key), equipmentSkill.extra, t);
     actor.nextActionAt = t + actionCooldownMs(actor, false, t);
     // 건력 상태에서 다른 스킬을 쓰면 해제된다
     if (name != '건력' && actor.runtime.gunryeok) clearGunryeok(actor);
@@ -1858,6 +1876,16 @@ function playerAttack(user) {
     if (result?.ok === false) return { ok: false, message: result.message, battle: buildBattleView(user, -1) };
     checkKo(user, battle, t);
     return { ok: true, message: '', battle: buildBattleView(user, -1) };
+}
+
+function activateGearWord(user, word) {
+    const t = now(), battle = advanceBattle(user, t);
+    if (battle?.phase !== 'fight' || battle.me.hp <= 0) return [];
+    const side = battle.me;
+    const state = equipmentRuntime(side);
+    const activated = gear181.chat(word, getLiveEquipmentStats(side, t), state, side, t);
+    if (state.tcgSources?.length) tcgEquipment.outsideAttack(state, extra => activatePvpTcg(side, battle.opp, extra, t));
+    return activated;
 }
 
 function playerSkill(user, skillName) {
@@ -2582,7 +2610,7 @@ module.exports = {
     startBattle,
     advanceBattle,
     playerAttack,
-    playerSkill,
+    playerSkill, activateGearWord,
     playerDefend,
     forfeit,
     closeBattle,

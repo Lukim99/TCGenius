@@ -44,10 +44,10 @@ assert.ok(field.includes('infoX=px+ps+9') && field.includes('infoW=infoRight-inf
 assert.ok(field.includes('[0,1].forEach') && server.includes('pillars: phase'), '기둥 두 개를 하나씩 표시해야 합니다.');
 assert.ok(!field.includes('HELL DIFFICULTY') && !field.includes('COMBAT LOG') && !field.includes('LIVE'), '불필요한 HUD 문구가 없어야 합니다.');
 assert.ok(!field.includes('·') && !server.includes('<title>부타게임 [H] ·'), 'H필드에는 가운데점 구분자를 사용하지 않아야 합니다.');
-assert.ok(field.includes("number(state.ticket.count)+'/'+number(state.ticket.cost)") && field.includes('state.ticket.iconUrl'), '입장 버튼 안에 초대장 이미지와 보유량을 표시해야 합니다.');
-assert.ok(field.includes('const bw=narrow?168:184') && field.includes('labelYRatio:.35') && field.includes('iconSize=narrow?28:30') && field.includes('rowW=iconSize+6+c.measureText(countText).width'), '입장 버튼은 좁게 만들고 입장 라벨 아래 큰 초대장을 중앙 배치해야 합니다.');
+assert.ok(field.includes("number(state.ticket.count)+'/'+number(field.ticketCost)") && field.includes('state.ticket.iconUrl'), '입장 버튼 안에 초대장 이미지와 보유량을 표시해야 합니다.');
+assert.ok(field.includes('bw=narrow?168:184') && field.includes('labelYRatio:.35') && field.includes('iconSize=narrow?28:30') && field.includes('rowW=iconSize+6+c.measureText(countText).width'), '입장 버튼은 좁게 만들고 입장 라벨 아래 큰 초대장을 중앙 배치해야 합니다.');
 assert.ok(!field.includes('state.ticket.frameUrl') && !field.includes('transition.ticket.frameUrl'), '입장 버튼과 입장 연출에는 아이템 프레임을 겹치면 안 됩니다.');
-assert.ok(field.includes('Array.from({length:30}') && field.includes('startEntryTransition(ticket)') && field.includes('entryTransitionLayer(w,h)'), '초대장 30장이 화면을 덮고 떨어지는 입장 전환 연출이 필요합니다.');
+assert.ok(field.includes('Array.from({length:ticket.cost}') && field.includes('startEntryTransition(ticket)') && field.includes('entryTransitionLayer(w,h)'), '선택한 필드의 입장료만큼 초대장이 화면을 덮고 떨어지는 입장 전환 연출이 필요합니다.');
 assert.ok(field.includes('hud.inEntryTransition()||!state') && field.includes('if(hud.inEntryTransition())return;'), '입장 전환 중에는 전투와 퇴장 입력을 잠가야 합니다.');
 assert.ok(server.includes('H_FIELD_RECOVERY_TYPES') && server.includes('consumables: inField ? getHFieldRecoveryItems(user) : []'), '필드 상태에 보유 중인 회복 소모품을 제공해야 합니다.');
 assert.ok(server.includes('회복할 HP나 MP가 없습니다.'), '이미 가득 찬 자원에는 회복 소모품을 낭비하지 않아야 합니다.');
@@ -81,9 +81,10 @@ sprites.forEach(file => {
 assert.ok(server.includes("path.join('필드', '캐릭터', mainCard.name + '.png')") && !server.includes("cardType + '__' + skin + '.png'"), 'H필드 캐릭터는 스킨과 전직 여부를 무시하고 캐릭터명으로만 선택해야 합니다.');
 
 const rpg = read('rpgenius.js');
-assert.ok(rpg.includes('const HELL_INVITATION_COST = 30;'));
-assert.ok(rpg.includes("elite.name = '부타';"));
-assert.ok(rpg.includes("name: '부타게임[H]', requireLevel: 141, maxLevel: 300, elite, isHell: true"));
+const hellFields = require('../hell_fields');
+assert.equal(hellFields['부타게임[H]'].cost, 30);
+assert.equal(hellFields['부타게임[H]'].eliteName, '부타');
+assert.equal(hellFields['란도랜드2[H]'].cost, 40);
 assert.ok(rpg.includes('getHellDungeon,') && rpg.includes('HELL_INVITATION_COST,'));
 
 console.log('hfield_web.test.js: OK');

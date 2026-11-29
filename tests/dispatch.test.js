@@ -73,6 +73,33 @@ test('인증, 입장 레벨, 초대장, 진행 중인 콘텐츠를 검증하고 
     assert.match((await request('/api/dispatch/start', bodyFor(user, 'hell'))).data.error, /부족/);
 });
 
+test('란도랜드2 헬 파견은 181레벨에 40장을 소모하고 아드 없이 같은 지역 테이블로 정산한다', async () => {
+    const user = await reset(), id = ticketId('헬 초대장');
+    user.level = 180;
+    await rpg.getCharacterStore().commit([user]);
+    assert.match((await request('/api/dispatch/start', bodyFor(user, 'hell181'))).data.error, /181레벨/);
+    const ready = await rpg.getUserByPrimaryId(user.id);
+    assert.equal(rpg.getInventoryItemCount(ready, id), 100);
+    ready.level = 181;
+    await rpg.getCharacterStore().commit([ready]);
+    const destinations = (await request('/api/dispatch')).data.destinations;
+    assert.deepEqual(destinations.filter(d => d.field).map(d => [d.field, d.cost]), [['부타게임[H]', 30], ['란도랜드2[H]', 40]]);
+    assert.equal((await request('/api/dispatch/start', bodyFor(ready, 'hell181'))).status, 200);
+    const saved = await rpg.getUserByPrimaryId(user.id);
+    assert.equal(rpg.getInventoryItemCount(saved, id), 60);
+    const grant = mock.method(rpg, 'grantHellRewards');
+    try {
+        await dispatch.complete(saved.id, saved.dispatch.endsAt);
+        assert.equal(grant.mock.callCount(), 1);
+        const [, chance, , table] = grant.mock.calls[0].arguments;
+        assert.equal(chance, .10);
+        assert.equal(table, require('../hell_fields')['란도랜드2[H]']);
+    } finally { grant.mock.restore(); }
+    const report = (await request('/api/dispatch')).data.run;
+    assert.equal(report.destination, 'hell181');
+    assert.ok(report.rewardItems.some(item => item.kind === 'equipment'));
+});
+
 test('중복 출발은 한 번만 소모하고 파견 캐릭터의 플레이를 차단한다', async () => {
     const user = await reset(), body = bodyFor(user, 'hell');
     const responses = await Promise.all([request('/api/dispatch/start', body), request('/api/dispatch/start', body)]);

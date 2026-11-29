@@ -2642,5 +2642,154 @@
             "row": 2,
             "rows": 4
         }
+    },
+    {
+        "name": "란도랜드2",
+        "enabled": true,
+        "requireLevel": 181,
+        "reward": {
+            "exp": 23000,
+            "gold": {
+                "min": 10500,
+                "max": 13000
+            }
+        },
+        "dailyDungeon": {
+            "enabled": true,
+            "exp": 100000000,
+            "gold": {
+                "min": 16000000,
+                "max": 18000000
+            },
+            "items": [
+                {
+                    "name": "일반 떡밥",
+                    "count": {
+                        "min": 3500,
+                        "max": 4000
+                    }
+                },
+                {
+                    "name": "강화석",
+                    "count": {
+                        "min": 3500,
+                        "max": 4000
+                    }
+                },
+                {
+                    "name": "상급 강화석",
+                    "count": {
+                        "min": 16,
+                        "max": 25
+                    }
+                }
+            ],
+            "itemChoices": [
+                [
+                    {
+                        "name": "6성 카드팩",
+                        "weight": 2340,
+                        "count": 1
+                    },
+                    {
+                        "name": "6성 전직 카드팩",
+                        "weight": 600,
+                        "count": 1
+                    },
+                    {
+                        "name": "6성 각성 카드팩",
+                        "weight": 60,
+                        "count": 1
+                    },
+                    {
+                        "name": "7성 카드팩",
+                        "weight": 5460,
+                        "count": 1
+                    },
+                    {
+                        "name": "7성 전직 카드팩",
+                        "weight": 1400,
+                        "count": 1
+                    },
+                    {
+                        "name": "7성 각성 카드팩",
+                        "weight": 140,
+                        "count": 1
+                    }
+                ],
+                [
+                    {
+                        "name": "헬 초대장",
+                        "weight": 50,
+                        "count": 200
+                    },
+                    {
+                        "name": "헬 도전장",
+                        "weight": 50,
+                        "count": 160
+                    }
+                ]
+            ]
+        },
+        "atk": 5800,
+        "pnt": 460,
+        "pntPercent": 0,
+        "def": 410,
+        "hp": 16740,
+        "crit": 0.15,
+        "critMul": 1.6,
+        "critDef": 0,
+        "cmb": 0.15,
+        "maxCmb": 0,
+        "elite": {
+            "name": "글렀노젠",
+            "atk": 19600,
+            "pnt": 900,
+            "pntPercent": 0.1,
+            "def": 970,
+            "hp": 222600,
+            "crit": 0.3,
+            "critMul": 1.85,
+            "critDef": 0.1,
+            "cmb": 0.15,
+            "maxCmb": 0,
+            "reward": [
+                {
+                    "type": "경험치",
+                    "count": {
+                        "min": 310000,
+                        "max": 340000
+                    }
+                },
+                {
+                    "type": "골드",
+                    "count": {
+                        "min": 45000,
+                        "max": 65000
+                    }
+                },
+                {
+                    "type": "아이템",
+                    "item_name": "일반 떡밥",
+                    "count": {
+                        "min": 350,
+                        "max": 450
+                    },
+                    "roll": 0.9
+                },
+                {
+                    "type": "장신구",
+                    "accessory_name": "야화 시그니처 칵테일",
+                    "count": 1,
+                    "roll": 0.05
+                }
+            ]
+        },
+        "monsterAtlas": {
+            "file": "란도랜드1.png",
+            "row": 0,
+            "rows": 1
+        },
+        "eliteImage": "글렀노젠.png"
     }
 ]

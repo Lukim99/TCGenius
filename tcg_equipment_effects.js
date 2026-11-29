@@ -160,6 +160,7 @@ function activate(ctx) {
     effect('어머니의 마음', () => { (runtime.ilion || (runtime.ilion = { deck: [], balanceHits: 0 })).motherCritUntil = now + 5000; });
     effect('가면 스위처', () => { damage(value('가면 스위처', .40, .10), extra.attackElement); (runtime.wonyoddi || (runtime.wonyoddi = {})).nextBasicExtra = value('가면 스위처', .20, .10); });
     effect('청심환', () => { const mental = runtime.kino; if (mental && !mental.berserk) { mental.value = 0; mental.berserk = mental.exhausted = true; } });
+    require('./equipment_181').addRepeatEffects(ctx, effect);
     // Legacy equipment passives are attached to their equipped item, too.
     for (const entry of entries) {
         if (entry.passiveId === 0) effect(entry.name, () => add('tcgDestiny', 1));
