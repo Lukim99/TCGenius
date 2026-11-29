@@ -7605,6 +7605,7 @@ function buildUniformEquipmentOutcomes(types, rarity, excludeRaid) {
     types.forEach(type => {
         (equipment[type] || []).forEach((data, id) => {
             if (!data || data.rarity !== rarity) return;
+            if (rarity === '초월' && data.requireLevel === 181) return;
             if (excludeRaid && ['유니크', '레전더리'].includes(rarity) && data.isRaid === true) return;
             candidates.push({ type, id, data });
         });

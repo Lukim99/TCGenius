@@ -7184,7 +7184,7 @@ function grantHellEquipment(user, rarity, lines, rewards) {
     const equipments = getDataCache('Equipment', {});
     const pools = ['weapon', 'hat', 'armor', 'pants', 'shoes', 'accessory', 'support'].map(type => ({
         type,
-        entries: (equipments[type] || []).map((data, id) => ({ type, id, data })).filter(entry => entry.data && entry.data.rarity == rarity && entry.data.isRaid !== true)
+        entries: (equipments[type] || []).map((data, id) => ({ type, id, data })).filter(entry => entry.data && entry.data.rarity == rarity && entry.data.isRaid !== true && (entry.data.requireLevel !== 181 || !['초월', '신화'].includes(rarity)))
     })).filter(pool => pool.entries.length > 0);
     if (pools.length == 0) return;
     const pool = pools[randomInt(0, pools.length - 1)];
@@ -12433,7 +12433,7 @@ function getTranscendChoiceCandidates() {
     const equipments = getDataCache('Equipment', {});
     const candidates = [];
     ['weapon', 'hat', 'armor', 'pants', 'shoes', 'accessory', 'support'].forEach(type => {
-        (equipments[type] || []).forEach((data, id) => { if (data && data.rarity == '초월') candidates.push({ type, id, data }); });
+        (equipments[type] || []).forEach((data, id) => { if (data && data.rarity == '초월' && data.requireLevel !== 181) candidates.push({ type, id, data }); });
     });
     return candidates;
 }
@@ -13340,6 +13340,7 @@ function grantEquipmentBox(user, pack, useCount, summary) {
     ].forEach(group => {
         (equipments[group.key] || []).forEach((equipment, id) => {
             if (['유니크', '레전더리'].includes(rarity) && equipment && equipment.isRaid === true) return;
+            if (rarity === '초월' && equipment?.requireLevel === 181) return;
             if (equipment && equipment.rarity == rarity) candidates.push({ type: group.type, id, equipment });
         });
     });
@@ -13357,6 +13358,7 @@ function grantSupportEquipmentBox(user, pack, useCount, summary) {
     const rarity = String(pack && pack.rarity || '').trim();
     const candidates = [];
     (equipments.support || []).forEach((equipment, id) => {
+        if (rarity === '초월' && equipment?.requireLevel === 181) return;
         if (equipment && equipment.rarity == rarity) candidates.push({ type: 'support', id, equipment });
     });
     if (candidates.length == 0) return false;
@@ -13624,7 +13626,7 @@ async function useItem(user, itemName, countArg, options = {}) {
             const candidates = [];
             const equipments = getDataCache('Equipment', {});
             ['weapon', 'hat', 'armor', 'pants', 'shoes', 'accessory', 'support'].forEach(type => {
-                (equipments[type] || []).forEach((data, id) => { if (data && data.rarity == rarity) candidates.push({ type, id, data }); });
+                (equipments[type] || []).forEach((data, id) => { if (data && data.rarity == rarity && data.requireLevel !== 181) candidates.push({ type, id, data }); });
             });
             if (candidates.length == 0) { addInventoryItem(user, itemId, useCount); return '❌ 초월 장비 데이터가 없어 상자를 반환했습니다.'; }
             for (let i = 0; i < useCount; i++) {
