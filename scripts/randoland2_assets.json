@@ -16,6 +16,11 @@
   },
   {
     "category": "ui",
+    "file": "필드/몬스터/SCG - 503 시계의 주인.png",
+    "sha256": "af764fed83cf8d8b0eef2287618da9c0061aab6377a470abd6c9fa70b6d15b2c"
+  },
+  {
+    "category": "ui",
     "file": "sfx/란도랜드2H.mp3",
     "sha256": "b142b3ab012bc2f8f69dd2e34cfae00f79d5ec6e28b1abee522ceda23b708215"
   },

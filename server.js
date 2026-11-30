@@ -2377,7 +2377,7 @@ function buildHFieldState(user) {
     const resources = require('./paradise').getResources(user);
     const fieldName = user.field?.name || null;
     const inField = Object.hasOwn(hellFields, fieldName);
-    const dungeon = rpgenius.getHellDungeon(inField ? fieldName : H_FIELD_NAME);
+    const dungeon = rpgenius.getEncounterDungeon(rpgenius.getHellDungeon(inField ? fieldName : H_FIELD_NAME), user.field);
     const stats = rpgenius.calculateUserStats(user);
     const maxHp = Number(stats.hp || 0);
     const mainCard = serializeCard(user.main_card, user, { stats, slotEffects: rpgenius.calculateCardSlotEffects(user) });
@@ -2406,8 +2406,8 @@ function buildHFieldState(user) {
             ticketCost: config.cost, locked: !!lockReason, lockReason, canEnter: !fieldName && !lockReason,
             backgroundUrl: getGeneralFieldAssetUrl('필드/' + config.background),
             bgmUrl: config.bgm ? getGeneralFieldAssetUrl('sfx/' + config.bgm) : null,
-            monster: { eliteName: field.elite.name, eliteUrl: getGeneralFieldAssetUrl('필드/' + (config.eliteImage || '몬스터/' + field.eliteImage)) },
-            guaranteed: config.guaranteed, extra: config.extra
+            monster: { eliteName: field.elite.name, eliteUrl: getGeneralFieldAssetUrl('필드/' + field.eliteImage) },
+            guaranteed: config.guaranteed, extra: config.extra, rareElite: config.rareElite
         };
     });
     const selected = fields.find(field => field.name === dungeon.name);
@@ -2804,6 +2804,7 @@ function getGeneralFieldRuntime(user, dailyMode = false) {
     const fieldName = user.field && user.field.name || null;
     const index = dungeons.findIndex(dungeon => dungeon.name == fieldName);
     const inField = index >= 0 && !!user.field && !user.field.hell && !user.field.worldBoss && !!user.field.dailyDungeon === dailyMode;
+    if (inField && !dailyMode) dungeons[index] = rpgenius.getEncounterDungeon(dungeons[index], user.field);
     return { dungeons, fieldName, index, inField, dungeon: inField ? dungeons[index] : null };
 }
 

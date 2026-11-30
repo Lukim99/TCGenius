@@ -96,6 +96,8 @@ const DAILY_DUNGEON_EFFECTS = ['fever', 'punch', 'hit'];
 const REGULAR_HUNT_HP_MULTIPLIER = 0.9;
 const HELL_PILLAR_MAX_HP = 2;
 const hellFields = require('./hell_fields');
+const randolandHell = hellFields['란도랜드2[H]'];
+const clockMaster = randolandHell.rareElite;
 const cocktail = require('./cocktail');
 const HELL_INVITATION_COST = hellFields['부타게임[H]'].cost;
 const EVENT_DICE_DROP_ITEM_NAME = '유생의 주사위';
@@ -300,6 +302,7 @@ function pushFieldTickEvent(userName, source, before, user, damageOverride, mess
         phaseBefore: before.phase, phaseAfter,
         phaseChanged: sameField && before.phase != phaseAfter,
         eliteEncountered: sameField && before.phase == 'normal' && phaseAfter == 'elite',
+        eliteName: sameField && phaseAfter == 'elite' ? user.field.eliteVariant : undefined,
         eliteDefeated: sameField && before.phase == 'elite' && phaseAfter == 'normal',
         cleared: before.phase == 'dailyDungeon' && !sameField && /일일 던전 클리어/.test(String(message)),
         lucky: before.phase == 'dailyDungeon' && /럭키 타임!/.test(String(message)),
@@ -4865,6 +4868,22 @@ function getDailyDungeonDailyState(user, now) {
     return user.dailyDungeonDaily;
 }
 
+function startFieldElite(field, dungeon) {
+    field.elite = { hp: dungeon.elite.hp, encounteredAt: Date.now() };
+    const randoland = dungeon.name === randolandHell.base || dungeon.name === '란도랜드2[H]';
+    if (randoland && !field.dailyDungeon && dungeon.elite.name === '글렀노젠' && Math.random() < clockMaster.chance) {
+        field.eliteVariant = clockMaster.name;
+    }
+    return field.eliteVariant || dungeon.elite.name;
+}
+
+function getEncounterDungeon(dungeon, field) {
+    if (field?.eliteVariant !== clockMaster.name || dungeon?.name !== field.name) return dungeon;
+    const image = clockMaster.name + '.png';
+    return { ...dungeon, eliteImage: dungeon.isHell ? '몬스터/' + image : image,
+        elite: { ...dungeon.elite, name: clockMaster.name, def: Math.round(dungeon.elite.def * clockMaster.defenseMultiplier) } };
+}
+
 function getHellDungeon(name = '부타게임[H]') {
     if (!Object.hasOwn(hellFields, name)) return null;
     const config = hellFields[name];
@@ -4874,7 +4893,7 @@ function getHellDungeon(name = '부타게임[H]') {
     ['atk', 'pnt', 'def', 'hp'].forEach(key => { elite[key] = Math.round(Number(elite[key] || 0) * 1.05); });
     if (config.eliteName) elite.name = config.eliteName;
     elite.reward = [];
-    return { ...base, name, maxLevel: config.maxLevel, elite, isHell: true, ticketCost: config.cost };
+    return { ...base, name, maxLevel: config.maxLevel, elite, eliteImage: config.eliteImage, isHell: true, ticketCost: config.cost };
 }
 
 function applyRegularHuntHpBalance(dungeon) {
@@ -5905,10 +5924,11 @@ async function enterField(user, fieldName, options, channel) {
         user.field = {
             name: dungeon.name, hell: true, phase: 'elite', enteredAt: Date.now(),
             basicUntil: Number(cooldowns.basicUntil || 0), nextActionAt: Number(cooldowns.nextActionAt || 0), skillCooldowns: cooldowns.skillCooldowns,
-            elite: { hp: Number(dungeon.elite.hp || 1) }, killCount: 0
+            killCount: 0
         };
+        const eliteName = startFieldElite(user.field, dungeon);
         ensureFieldEquipmentDotTimer(user, channel);
-        return '✅ ' + dungeon.name + '에 입장했습니다.\n- 헬 초대장 x' + dungeon.ticketCost + ' 소모\n- ' + dungeon.elite.name + ' 등장!\n- HP ' + comma(dungeon.elite.hp);
+        return '✅ ' + dungeon.name + '에 입장했습니다.\n- 헬 초대장 x' + dungeon.ticketCost + ' 소모\n- ' + eliteName + ' 등장!\n- HP ' + comma(dungeon.elite.hp);
     }
     user.field = { name: dungeon.name, enteredAt: Date.now(), basicUntil: Number(cooldowns.basicUntil || 0), nextActionAt: Number(cooldowns.nextActionAt || 0), skillCooldowns: cooldowns.skillCooldowns, killCount: 0, elite: null };
     ensureFieldEquipmentDotTimer(user, channel);
@@ -6575,9 +6595,9 @@ function tryEncounterElite(user, dungeon, lines) {
     if (Math.random() >= ELITE_ENCOUNTER_RATE) return;
     state.owner = user.name;
     persistEliteState();
-    user.field.elite = { hp: Number(dungeon.elite.hp || 0), encounteredAt: Date.now() };
+    const eliteName = startFieldElite(user.field, dungeon);
     lines.push('', '⚠️ 엘리트 몬스터 조우!');
-    lines.push('- ' + dungeon.elite.name + '이(가) 나타났습니다!');
+    lines.push('- ' + eliteName + '이(가) 나타났습니다!');
 }
 
 function applyEliteReward(user, dungeon, slotEffects, extra, lines) {
@@ -6586,7 +6606,9 @@ function applyEliteReward(user, dungeon, slotEffects, extra, lines) {
     const rewardLines = [];
     let levelUps = 0;
     const levelMultiplier = getLevelExpMultiplier(user.level, dungeon.requireLevel);
+    const rare = dungeon.elite.name === clockMaster.name;
     (dungeon.elite.reward || []).forEach(reward => {
+        if (rare && reward.type === '장신구') return;
         const dropMultiplier = reward.type == '장신구' ? 1 : levelMultiplier;
         if (reward.roll != null && Math.random() >= Number(reward.roll || 0) * dropMultiplier) return;
         const count = rollCount(reward.count);
@@ -6616,6 +6638,7 @@ function applyEliteReward(user, dungeon, slotEffects, extra, lines) {
             rewardLines.push('- <' + accessories[id].rarity + '> ' + accessories[id].name + ' x' + comma(count));
         }
     });
+    if (rare) grantHellEquipment(user, pickHellRarity(clockMaster.equipment), rewardLines, null, randolandHell.equipmentLevel);
     lines.push('', '[ 엘리트 처치 보상 ]');
     if (rewardLines.length > 0) rewardLines.forEach(line => lines.push(line));
     else lines.push('- 없음');
@@ -6694,6 +6717,7 @@ function buildEliteHuntResult(user, dungeon, rawDamage, extra) {
             state.defeatedAt = Date.now();
             persistEliteState();
             user.field.elite = null;
+            delete user.field.eliteVariant;
         }
         if (!(extra && extra.isBotAutoAttack)) setNextFieldActionAt(user);
         return lines.join('\n');
@@ -7196,7 +7220,7 @@ function getFieldCombatContext(user) {
         if (!dungeon) return { error: '❌ 현재 일일 던전을 찾을 수 없습니다.' };
         return { type: 'dailyDungeon', dungeon: getDailyDungeonCombatData(dungeon) };
     }
-    if (user.field.hell) return { type: 'hell', dungeon: getHellDungeon(user.field.name), phase: user.field.phase };
+    if (user.field.hell) return { type: 'hell', dungeon: getEncounterDungeon(getHellDungeon(user.field.name), user.field), phase: user.field.phase };
     if (user.field.worldBoss) {
         const boss = findWorldBossByName(user.field.name);
         if (!boss) return { error: '❌ 월드보스 데이터를 찾을 수 없습니다.' };
@@ -7204,7 +7228,7 @@ function getFieldCombatContext(user) {
     }
     const dungeon = findDungeonByName(user.field.name);
     if (!dungeon) return { error: '❌ 현재 필드를 찾을 수 없습니다.' };
-    return { type: user.field.elite ? 'elite' : 'normal', dungeon: dungeon };
+    return { type: user.field.elite ? 'elite' : 'normal', dungeon: getEncounterDungeon(dungeon, user.field) };
 }
 
 function pickHellRarity(table) {
@@ -7247,7 +7271,7 @@ function grantHellRewards(user, extraEquipmentChance = .20, rewards, tables = he
     grantItem('초월 조각', 1, 1, .03);
     lines.push('', '[ 확정 장비 ]');
     grantHellEquipment(user, pickHellRarity(tables.guaranteed), lines, rewards, tables.equipmentLevel);
-    if (Math.random() < extraEquipmentChance) {
+    if (extraEquipmentChance > 0 && Math.random() < extraEquipmentChance) {
         lines.push('', '[ 추가 장비 ]');
         grantHellEquipment(user, pickHellRarity(tables.extra), lines, rewards, tables.equipmentLevel);
     }
@@ -7255,7 +7279,12 @@ function grantHellRewards(user, extraEquipmentChance = .20, rewards, tables = he
 }
 
 function grantHellPillarRewards(user) {
-    const lines = ['🏛️ 기둥을 파괴했습니다!', '', '[ ' + user.field.name + ' 보상 ]', ...grantHellRewards(user, .20, null, hellFields[user.field.name])];
+    const rare = user.field.eliteVariant === clockMaster.name;
+    const tables = hellFields[user.field.name];
+    const rewards = rare
+        ? grantHellRewards(user, 0, null, { ...tables, guaranteed: clockMaster.equipment })
+        : grantHellRewards(user, .20, null, tables);
+    const lines = ['🏛️ 기둥을 파괴했습니다!', '', '[ ' + (rare ? clockMaster.name : user.field.name) + ' 보상 ]', ...rewards];
     saveFieldCooldowns(user);
     clearFieldRuntimeTimers(user.name);
     user.field = null;
@@ -18414,7 +18443,7 @@ module.exports = {
     formatDungeonLevelRange,
     getDungeonRecommendedCP,
     getDungeonCPStatus,
-    getHellDungeon,
+    getHellDungeon, getEncounterDungeon,
     HELL_PILLAR_MAX_HP,
     HELL_INVITATION_COST,
     enterField,

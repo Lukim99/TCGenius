@@ -24,6 +24,49 @@ const itemId = name => rpg.getDataCache('Item', []).findIndex(item => item?.name
 const character = () => rpg.getUserByPrimaryId(sandbox.account.id);
 async function save(user) { await rpg.getCharacterStore().commit([user]); }
 
+test('시계의 주인은 조우 시에만 결정되고 헬에서는 기둥 장비 보상을 한 번 대체한다', async t => {
+    const name = 'SCG - 503 시계의 주인';
+    let user = await character();
+    user.level = 181; user.hp = 1000000; user.statPointStats.atk = 5000;
+    await save(user);
+    let roll = .00999;
+    t.mock.method(Math, 'random', () => roll);
+    for (const [route, fieldName, defense] of [['/api/field', field, 1261], ['/api/hfield', hell, 1325]]) {
+        roll = .00999;
+        user = await character();
+        rpg.addInventoryItem(user, itemId('헬 초대장'), 40);
+        await save(user);
+        assert.ok((await request(route + '/enter', { fieldName, confirmed: true })).ok);
+        if (fieldName === field) {
+            user = await character(); user.field.killCount = 100; user.field.basicUntil = user.field.nextActionAt = 0; await save(user);
+            assert.ok((await request(route + '/attack', {})).event.eliteEncountered);
+        }
+        roll = fieldName === field ? .10 : .99;
+        const resumed = await request(route);
+        assert.equal(resumed.target.name, name);
+        assert.equal(resumed.target.def, defense);
+        assert.equal(new URL(resumed.activeField.monster.eliteUrl, base).searchParams.get('file'), '필드/몬스터/' + name + '.png');
+        user = await character(); user.field.elite.hp = 1; user.field.basicUntil = user.field.nextActionAt = 0; await save(user);
+        let hit = await request(route + '/attack', {});
+        if (fieldName === hell) {
+            assert.equal(hit.event.rewards.filter(r => r.kind === 'equipment').length, 0);
+            assert.equal(hit.state.target.name, name + '의 기둥');
+            for (let i = 0; i < 2; i++) {
+                user = await character(); user.field.basicUntil = user.field.nextActionAt = 0; await save(user);
+                hit = await request(route + '/attack', {});
+            }
+            assert.ok(hit.event.cleared);
+        } else {
+            assert.ok(hit.event.eliteDefeated);
+            assert.ok(!(await character()).field.eliteVariant);
+            await request(route + '/leave', {});
+        }
+        const equipment = hit.event.rewards.filter(r => r.kind === 'equipment');
+        assert.equal(equipment.length, 1);
+        assert.match(equipment[0].rarity, fieldName === field ? /초월/ : /신화/);
+    }
+});
+
 test('일반·일던 입장, 글렀노젠 처치와 고유 드랍, 클리어 보상', async t => {
     let user = await character();
     user.level = 180; user.hp = 1000000; user.statPointStats.atk = 1000000;
@@ -61,7 +104,7 @@ test('일반·일던 입장, 글렀노젠 처치와 고유 드랍, 클리어 보
     assert.ok((await character()).dailyDungeonDaily.clearReward);
 });
 
-test('헬 필드 선택, 서버 입장 검증, 40장 차감, 재접속과 기둥 보상', async () => {
+test('헬 필드 선택, 서버 입장 검증, 40장 차감, 재접속과 기둥 보상', async t => {
     let user = await character();
     user.level = 180; user.hp = 1000000; user.field = null; user.inventory.item = [];
     const id = itemId('헬 초대장'); rpg.addInventoryItem(user, id, 39); await save(user);
@@ -75,7 +118,9 @@ test('헬 필드 선택, 서버 입장 검증, 40장 차감, 재접속과 기둥
     assert.equal((await enter(hell)).ok, false);
     user = await character(); assert.equal(rpg.getInventoryItemCount(user, id), 39);
     rpg.addInventoryItem(user, id, 1); await save(user);
+    const defaultElite = t.mock.method(Math, 'random', () => .01);
     assert.ok((await enter(hell)).ok);
+    defaultElite.mock.restore();
     const active = await request('/api/hfield');
     for (const [url, file, type] of [
         [active.activeField.monster.eliteUrl, '필드/몬스터/글렀노젠H.png', 'image/png'],
