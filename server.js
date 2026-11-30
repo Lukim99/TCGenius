@@ -2406,6 +2406,8 @@ function buildHFieldState(user) {
             ticketCost: config.cost, locked: !!lockReason, lockReason, canEnter: !fieldName && !lockReason,
             backgroundUrl: getGeneralFieldAssetUrl('필드/' + config.background),
             bgmUrl: config.bgm ? getGeneralFieldAssetUrl('sfx/' + config.bgm) : null,
+            pillarUrl: config.pillarImage ? getGeneralFieldAssetUrl('필드/' + config.pillarImage) : null,
+            ...getFieldEncounterMediaUrls(field),
             monster: { eliteName: field.elite.name, eliteUrl: getGeneralFieldAssetUrl('필드/' + field.eliteImage) },
             guaranteed: config.guaranteed, extra: config.extra, rareElite: config.rareElite
         };
@@ -2742,6 +2744,14 @@ function getGeneralFieldAssetUrl(file) {
     return '/rpg-ui?file=' + encodeURIComponent(String(file || '').replace(/\\/g, '/'));
 }
 
+function getFieldEncounterMediaUrls(dungeon) {
+    if (!dungeon.encounterMedia) return {};
+    return {
+        encounterBackgroundUrl: getGeneralFieldAssetUrl('필드/' + dungeon.encounterMedia.background),
+        bgmUrl: getGeneralFieldAssetUrl('sfx/' + dungeon.encounterMedia.bgm)
+    };
+}
+
 function getGeneralFieldAtlas(index) {
     const source = getGeneralFieldDungeons()[index]?.monsterAtlas;
     if (source) return { atlasUrl: getGeneralFieldAssetUrl(path.join('필드', '몬스터', source.file)), row: source.row, rows: source.rows };
@@ -2784,6 +2794,7 @@ function getGeneralFieldDescriptor(dungeon, index, user, entryBlocked, combatPow
         canEnter: levelAvailable && !entryBlocked,
         lockReason: configurationError,
         backgroundUrl: getGeneralFieldAssetUrl(path.join('필드', dungeon.name + '.png')),
+        ...getFieldEncounterMediaUrls(dungeon),
         monster: {
             atlasUrl: spriteBase.atlasUrl,
             row: spriteBase.row,

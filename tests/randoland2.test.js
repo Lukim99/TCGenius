@@ -45,10 +45,15 @@ test('시계의 주인은 조우 시에만 결정되고 헬에서는 기둥 장�
         const resumed = await request(route);
         assert.equal(resumed.target.name, name);
         assert.equal(resumed.target.def, defense);
+        assert.equal(new URL(resumed.activeField.encounterBackgroundUrl, base).searchParams.get('file'), '필드/란도랜드2-시계의 주인.png');
+        assert.equal(new URL(resumed.activeField.bgmUrl, base).searchParams.get('file'), 'sfx/시계의 주인.mp3');
         assert.equal(new URL(resumed.activeField.monster.eliteUrl, base).searchParams.get('file'), '필드/몬스터/' + name + '.png');
         user = await character(); user.field.elite.hp = 1; user.field.basicUntil = user.field.nextActionAt = 0; await save(user);
         let hit = await request(route + '/attack', {});
+        assert.ok(!hit.state.activeField.encounterBackgroundUrl);
         if (fieldName === hell) {
+            assert.equal(new URL(hit.state.activeField.bgmUrl, base).searchParams.get('file'), 'sfx/란도랜드2H.mp3');
+            assert.equal(new URL(hit.state.activeField.pillarUrl, base).searchParams.get('file'), '필드/란도랜드2H-기둥.png');
             assert.equal(hit.event.rewards.filter(r => r.kind === 'equipment').length, 0);
             assert.equal(hit.state.target.name, name + '의 기둥');
             for (let i = 0; i < 2; i++) {
@@ -58,6 +63,7 @@ test('시계의 주인은 조우 시에만 결정되고 헬에서는 기둥 장�
             assert.ok(hit.event.cleared);
         } else {
             assert.ok(hit.event.eliteDefeated);
+            assert.ok(!hit.state.activeField.bgmUrl);
             assert.ok(!(await character()).field.eliteVariant);
             await request(route + '/leave', {});
         }

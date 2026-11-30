@@ -25,6 +25,22 @@
     "sha256": "b142b3ab012bc2f8f69dd2e34cfae00f79d5ec6e28b1abee522ceda23b708215"
   },
   {
+    "category": "ui",
+    "file": "sfx/시계의 주인.mp3",
+    "source": "https://suno.com/song/6484e740-e96d-442d-b84b-261722b92c83",
+    "sha256": "cb6cb8f726293b20041c34f0cda036b588a86ed15994ff3b3ae417846fcfd1fa"
+  },
+  {
+    "category": "ui",
+    "file": "필드/란도랜드2H-기둥.png",
+    "sha256": "b2a42cfc88108201b3d57a9fcc2155fef588fdc59a971d2438161e871acab872"
+  },
+  {
+    "category": "ui",
+    "file": "필드/란도랜드2-시계의 주인.png",
+    "sha256": "ffdb5835c23b4b830a7a6502958278d73a439739f42aacc8b8a3158123864d63"
+  },
+  {
     "category": "itemImage",
     "file": "장비/고유 야화 시그니처 칵테일.png",
     "sha256": "99e4a5bc12c43dd191f0ffd57874a65cdfe3c3300edfe87591eae5ac92edf264"

@@ -177,6 +177,8 @@
             this.impactY = .54;
             this.holdState = null;
             this.backgroundUrl = ASSETS.background;
+            this.encounterOpacity = 0;
+            this.pillarUrl = ASSETS.pillar;
             this.monsterAtlasUrl = '';
             this.mobFlights = [];
             this.mobImpactIndex = 1;
@@ -402,6 +404,17 @@
             const atlasUrl = monster.atlasUrl || field.atlasUrl || '';
             if (backgroundUrl && backgroundUrl !== this.backgroundUrl) {
                 this.backgroundUrl = backgroundUrl; this.loadTexture('background', backgroundUrl);
+                this.encounterOpacity = 0;
+            }
+            this.showEncounterBackground = !!field.encounterBackgroundUrl;
+            if (field.encounterBackgroundUrl && field.encounterBackgroundUrl !== this.encounterBackgroundUrl) {
+                this.encounterBackgroundUrl = field.encounterBackgroundUrl;
+                this.loadTexture('encounterBackground', field.encounterBackgroundUrl);
+            }
+            const pillarUrl = field.pillarUrl || ASSETS.pillar;
+            if (this.pillarUrl !== pillarUrl) {
+                this.pillarUrl = pillarUrl;
+                this.loadTexture('pillar', pillarUrl, true);
             }
             if (atlasUrl && atlasUrl !== this.monsterAtlasUrl) {
                 this.monsterAtlasUrl = atlasUrl; this.loadTexture('monsterAtlas', atlasUrl);
@@ -876,7 +889,19 @@
         }
         render(time) {
             this.resize(); const gl = this.gl, dt = Math.min(.04, Math.max(0, (time-this.last)/1000)); this.last=time;
-            gl.clearColor(.005,.01,.025,1); gl.clear(gl.COLOR_BUFFER_BIT); const bg=this.cover('background');this.draw(this.textures.background,.5,.5,bg.width,bg.height); this.draw(null,.5,.5,1,1,{mode:3,color:[.01,.02,.05,regularMode&&!(this.state&&this.state.inField)?.38:.16]});
+            gl.clearColor(.005,.01,.025,1); gl.clear(gl.COLOR_BUFFER_BIT);
+            const bg = this.cover('background');
+            this.draw(this.textures.background, .5, .5, bg.width, bg.height);
+            if (this.textures.encounterBackground?.ready) {
+                const step = reducedMotion ? 1 : dt / .8;
+                this.encounterOpacity = clamp(this.encounterOpacity + (this.showEncounterBackground ? step : -step), 0, 1);
+                if (this.encounterOpacity > 0) {
+                    const fit = this.cover('encounterBackground');
+                    const alpha = this.encounterOpacity;
+                    this.draw(this.textures.encounterBackground, .5, .5, fit.width, fit.height, {color: [1, 1, 1, alpha * alpha * (3 - 2 * alpha)]});
+                }
+            }
+            this.draw(null,.5,.5,1,1,{mode:3,color:[.01,.02,.05,regularMode&&!(this.state&&this.state.inField)?.38:.16]});
             const display = this.holdState || this.state || {}, narrow = innerWidth < 700, phase = display.phase || 'elite';
             const idle = reducedMotion ? 0 : Math.sin(time/520)*.005, progress=clamp((time-this.attackAt)/(this.attackKind==='skill'?620:430),0,1), lunge=this.attackKind==='buff'?0:progress<1?Math.sin(progress*Math.PI)*.12:0;
             const pm=this.poseOf('me'),pf=this.poseOf('foe');

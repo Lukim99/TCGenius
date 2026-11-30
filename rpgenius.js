@@ -4881,6 +4881,7 @@ function getEncounterDungeon(dungeon, field) {
     if (field?.eliteVariant !== clockMaster.name || dungeon?.name !== field.name) return dungeon;
     const image = clockMaster.name + '.png';
     return { ...dungeon, eliteImage: dungeon.isHell ? '몬스터/' + image : image,
+        encounterMedia: field.phase === 'pillar' ? null : clockMaster.media,
         elite: { ...dungeon.elite, name: clockMaster.name, def: Math.round(dungeon.elite.def * clockMaster.defenseMultiplier) } };
 }
 
