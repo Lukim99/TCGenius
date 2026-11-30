@@ -2932,7 +2932,7 @@ async function loadLockbox() {
     const root = $('#lockboxRoot');
     if (!root) return;
     const title = el('img', { class: 'lockbox-title', src: lockboxUi('글씨.png'), alt: '봉인된 자물쇠' });
-    const item = el('img', { class: 'lockbox-item', src: lockboxUi('이달의 아이템.png') + '&v=202611', alt: '11월 이달의 아이템' });
+    const item = el('img', { class: 'lockbox-item', src: lockboxUi('이달의 아이템.png') + '&v=202612', alt: '12월 이달의 아이템. 헬 초대장 고급 구슬은 600장, 헬 초대장 구슬은 300장을 지급합니다. 두 구슬 모두 교환 가능합니다. 판매가는 각각 6,000만 골드와 3,000만 골드입니다.' });
     const char = el('img', { class: 'lockbox-char', src: lockboxUi('캐릭터.png'), alt: '' });
     const btns = el('div', { class: 'lockbox-btns' });
     btns.appendChild(el('button', { class: 'lockbox-btn', 'aria-label': '1회 열기', style: "background-image:url('" + lockboxUi('1회 열기 버튼.png') + "')", onclick: () => openLockbox(1) }));

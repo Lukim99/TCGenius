@@ -1,0 +1,17 @@
+[
+  {
+    "category": "itemImage",
+    "file": "번들/[12월]헬 초대장 고급 구슬.png",
+    "sha256": "d330268ff5838edf58386c2a7be9adac8ade8b87ebfd02afebcf247ad11e955f"
+  },
+  {
+    "category": "itemImage",
+    "file": "번들/[12월]헬 초대장 구슬.png",
+    "sha256": "465d4c1bdea958db95c343bb7cfc3c2ffd4071b7a777229a3534e0f065cda828"
+  },
+  {
+    "category": "ui",
+    "file": "봉인된 자물쇠/이달의 아이템.png",
+    "sha256": "e5f000b57a6b6c7dc8b120f28fce3afe6bcf4cb0966299d342c750fd6a539d49"
+  }
+]
