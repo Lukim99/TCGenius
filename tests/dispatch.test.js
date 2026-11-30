@@ -136,11 +136,17 @@ test('중복 출발은 한 번만 소모하고 파견 캐릭터의 플레이를 
     assert.deepEqual((await rpg.getUserByPrimaryId(user.id)).inventory.equipment, equipment);
 });
 
-test('확정 장비는 유지하며 두 번째 장비만 20%에서 10%로 줄고 아드 효과를 사용하지 않는다', async () => {
+test('직접 클리어의 추가 장비에 드랍 보너스를 적용하고 파견은 10%로 고정한다', async () => {
     const user = await reset();
+    user.blessings = { rukim: Date.now() + 60000 };
     const normal = structuredClone(user), sent = structuredClone(user);
-    const random = mock.method(Math, 'random', () => .15);
-    try { rpg.grantHellRewards(normal); rpg.grantHellRewards(sent, .10); }
+    let roll = .21;
+    const random = mock.method(Math, 'random', () => roll);
+    try {
+        rpg.grantHellRewards(normal);
+        roll = .105;
+        rpg.grantHellRewards(sent, .10);
+    }
     finally { random.mock.restore(); }
     assert.equal(normal.inventory.equipment.length, 2);
     assert.equal(sent.inventory.equipment.length, 1);

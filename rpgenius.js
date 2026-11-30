@@ -7089,7 +7089,7 @@ function buildHuntResult(user, dungeon, rawDamage, extra) {
         lines.push('- XP ' + comma(expReward));
         lines.push('- 🪙 ' + comma(goldReward));
         if (!noItemDrop) {
-            const dropMultiplier = 1 + Number(slotEffects.itemDropChance || 0) + Number(stats.itemDropChance || 0);
+            const dropMultiplier = getItemDropMultiplier(stats, slotEffects);
             let stoneDropCount = 0;
             for (let i = 0; i < killCount; i++) if (Math.random() < 0.2 * dropMultiplier * levelMultiplier) stoneDropCount++;
             if (stoneDropCount > 0) {
@@ -7111,7 +7111,7 @@ function buildHuntResult(user, dungeon, rawDamage, extra) {
     }
 
     if (killCount > 0 && !noItemDrop) {
-        const dropMultiplier = 1 + Number(slotEffects.itemDropChance || 0) + Number(stats.itemDropChance || 0);
+        const dropMultiplier = getItemDropMultiplier(stats, slotEffects);
         const dropChance = 0.03 * dropMultiplier * levelMultiplier;
         if (Math.random() < dropChance) {
             const items = getDataCache('Item', []);
@@ -7272,7 +7272,15 @@ function grantHellEquipment(user, rarity, lines, rewards, equipmentLevel) {
     if (rewards) rewards.push({ kind: 'equipment', equipment: { type: picked.type, id: picked.id }, name: picked.data.name, rarity: label, count: 1 });
 }
 
-function grantHellRewards(user, extraEquipmentChance = .20, rewards, tables = hellFields['부타게임[H]']) {
+function getItemDropMultiplier(stats, slotEffects) {
+    return 1 + Number(slotEffects.itemDropChance || 0) + Number(stats.itemDropChance || 0);
+}
+
+function getHellExtraEquipmentChance(stats, slotEffects) {
+    return Math.max(0, Math.min(1, .20 * getItemDropMultiplier(stats, slotEffects)));
+}
+
+function grantHellRewards(user, extraEquipmentChance = getHellExtraEquipmentChance(calculateUserStats(user), calculateCardSlotEffects(user)), rewards, tables = hellFields['부타게임[H]']) {
     const lines = [];
     const grantItem = (name, min, max, chance) => {
         if (Math.random() >= chance) return;
@@ -7300,7 +7308,7 @@ function grantHellPillarRewards(user) {
     const tables = hellFields[user.field.name];
     const rewards = rare
         ? grantHellRewards(user, 0, null, { ...tables, guaranteed: clockMaster.equipment })
-        : grantHellRewards(user, .20, null, tables);
+        : grantHellRewards(user, undefined, null, tables);
     const lines = ['🏛️ 기둥을 파괴했습니다!', '', '[ ' + (rare ? clockMaster.name : user.field.name) + ' 보상 ]', ...rewards];
     saveFieldCooldowns(user);
     clearFieldRuntimeTimers(user.name);
@@ -18228,7 +18236,7 @@ function __setQuestDefs(defs) {
 }
 
 module.exports = {
-    getActiveDispatches, grantHellRewards, getTranscendChoiceCandidates, getField181Skills,
+    getActiveDispatches, grantHellRewards, getHellExtraEquipmentChance, getTranscendChoiceCandidates, getField181Skills,
     returnMailGifts,
     getLinkedCharacterLevelSum, getCharacterSlots, getCharacterSlotCards, getCardSlotEffectDefinitions, getCardSlotGradeBonus,
     isCharacterNameTaken, calculateTownCombatPower,

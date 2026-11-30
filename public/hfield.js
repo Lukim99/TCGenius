@@ -1166,7 +1166,8 @@
                 const odds=table=>Object.entries(table).map(([name,weight])=>name+' '+weight/10+'%').join(' / ');
                 showDialog(field.name+' 보상',[
                     '헬 초대장 1~3장 (75%), 헬 도전장 1~2장 (75%), 초월 조각 1개 (3%)',
-                    '확정 장비 (100%)', odds(field.guaranteed), '추가 장비 (20%)', odds(field.extra),
+                    '확정 장비 (100%)', odds(field.guaranteed),
+                    '추가 장비 (기본 20% · 드랍 보너스 적용 ' + number(field.extraEquipmentChance * 100) + '%)', odds(field.extra),
                     ...(field.guaranteed.레전더리 || field.extra.레전더리 ? ['레전더리 보상에서 레이드 장비는 제외됩니다.'] : []),
                     ...(field.rareElite ? [field.rareElite.name + ' 등장 (' + field.rareElite.chance * 100 + '%)',
                         '기둥 파괴 시 기존 장비 보상을 아래 장비 1개로 대체합니다.', odds(field.rareElite.equipment)] : [])

@@ -2380,7 +2380,9 @@ function buildHFieldState(user) {
     const dungeon = rpgenius.getEncounterDungeon(rpgenius.getHellDungeon(inField ? fieldName : H_FIELD_NAME), user.field);
     const stats = rpgenius.calculateUserStats(user);
     const maxHp = Number(stats.hp || 0);
-    const mainCard = serializeCard(user.main_card, user, { stats, slotEffects: rpgenius.calculateCardSlotEffects(user) });
+    const slotEffects = rpgenius.calculateCardSlotEffects(user);
+    const mainCard = serializeCard(user.main_card, user, { stats, slotEffects });
+    const extraEquipmentChance = rpgenius.getHellExtraEquipmentChance(stats, slotEffects);
     const ticket = getHFieldTicketInfo(user, dungeon.ticketCost);
     const phase = inField ? (user.field.phase == 'pillar' ? 'pillar' : 'elite') : 'lobby';
     const bossMaxHp = Number(dungeon.elite && dungeon.elite.hp || 1);
@@ -2409,7 +2411,7 @@ function buildHFieldState(user) {
             pillarUrl: config.pillarImage ? getGeneralFieldAssetUrl('필드/' + config.pillarImage) : null,
             ...getFieldEncounterMediaUrls(field),
             monster: { eliteName: field.elite.name, eliteUrl: getGeneralFieldAssetUrl('필드/' + field.eliteImage) },
-            guaranteed: config.guaranteed, extra: config.extra, rareElite: config.rareElite
+            guaranteed: config.guaranteed, extra: config.extra, extraEquipmentChance, rareElite: config.rareElite
         };
     });
     const selected = fields.find(field => field.name === dungeon.name);
