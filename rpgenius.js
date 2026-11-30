@@ -94,6 +94,7 @@ const DAILY_DUNGEON_EFFECT_DURATION_MS = 10 * 1000;
 const DAILY_DUNGEON_LUCKY_CHANCE = 0.1;
 const DAILY_DUNGEON_EFFECTS = ['fever', 'punch', 'hit'];
 const REGULAR_HUNT_HP_MULTIPLIER = 0.9;
+const REGULAR_MOB_STAT_MULTIPLIER = 0.9;
 const HELL_PILLAR_MAX_HP = 2;
 const hellFields = require('./hell_fields');
 const randolandHell = hellFields['란도랜드2[H]'];
@@ -4814,7 +4815,7 @@ function getAccessibleDungeons(level) {
         if (lvl < Number(dungeon.requireLevel || 1)) return false;
         if (typeof dungeon.maxLevel != 'undefined' && lvl > Number(dungeon.maxLevel)) return false;
         return true;
-    }).map(applyRegularHuntHpBalance);
+    }).map(applyRegularFieldBalance);
     for (const name of Object.keys(hellFields)) {
         const dungeon = getHellDungeon(name);
         if (dungeon && !getDungeonConfigurationError(dungeon) && lvl >= dungeon.requireLevel && (dungeon.maxLevel == null || lvl <= dungeon.maxLevel)) accessible.push(dungeon);
@@ -4910,10 +4911,25 @@ function applyRegularHuntHpBalance(dungeon) {
     return balanced;
 }
 
-function getRegularFieldDungeons() {
+function applyRegularFieldBalance(dungeon) {
+    const balanced = applyRegularHuntHpBalance(dungeon);
+    if (!balanced) return balanced;
+    balanced.hp = Math.round(balanced.hp * REGULAR_MOB_STAT_MULTIPLIER);
+    balanced.def = Math.round(balanced.def * REGULAR_MOB_STAT_MULTIPLIER);
+    return balanced;
+}
+
+function getFieldMonsterTemplates() {
     return readJson(DUNGEON_PATH, [])
-        .filter(dungeon => dungeon && !dungeon.isHell && !dungeon.worldBoss)
-        .map(applyRegularHuntHpBalance);
+        .filter(dungeon => dungeon && !dungeon.isHell && !dungeon.worldBoss);
+}
+
+function getRegularFieldDungeons() {
+    return getFieldMonsterTemplates().map(applyRegularFieldBalance);
+}
+
+function getParadiseFieldTemplates() {
+    return getFieldMonsterTemplates().map(applyRegularHuntHpBalance);
 }
 
 function formatDungeonLevelRange(dungeon) {
@@ -4997,7 +5013,7 @@ function formatTimestampLocal(ts) {
 function findDungeonByName(name) {
     if (Object.hasOwn(hellFields, name)) return getHellDungeon(name);
     const dungeons = readJson(DUNGEON_PATH, []);
-    return applyRegularHuntHpBalance(dungeons.find(dungeon => dungeon.name == name));
+    return applyRegularFieldBalance(dungeons.find(dungeon => dungeon.name == name));
 }
 
 function getDamageAfterDefense(damage, defense, penetration) {
@@ -18441,6 +18457,7 @@ module.exports = {
     getDailyDungeonDailyState,
     enterDailyDungeon,
     getRegularFieldDungeons,
+    getParadiseFieldTemplates,
     formatDungeonLevelRange,
     getDungeonRecommendedCP,
     getDungeonCPStatus,

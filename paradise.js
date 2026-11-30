@@ -418,12 +418,13 @@ function rebalanceEnemy(user) {
     return true;
 }
 function createMonster(user, kind = 'normal', random = Math.random) {
-    const run = user.paradise, fields = rpg().getRegularFieldDungeons().filter(d => d.hp > 0 && d.atk >= 0);
+    const run = user.paradise, templates = rpg().getParadiseFieldTemplates();
+    const fields = templates.filter(d => d.hp > 0 && d.atk >= 0);
     if (!fields.length) throw new Error('재사용할 필드 몬스터가 없습니다.');
     const index = Math.min(fields.length - 1, Math.floor((run.floor - 1) / (run.mode === 'hell' ? 100 : MAX_FLOOR) * fields.length));
     const offset = random() < .5 ? 0 : 1;
     const source = fields[Math.min(fields.length - 1, index + offset)];
-    const sourceIndex = rpg().getRegularFieldDungeons().findIndex(d => d.name === source.name);
+    const sourceIndex = templates.indexOf(source);
     const base = kind === 'normal' ? source : source.elite || source;
     const power = run.mode === 'hell' ? require('./paradise_hell').recommendedPower(run.floor) : recommendedPower(run.floor) * enemyPowerMultiplier(kind);
     // 지옥은 기존 공격·방어 수치를 구한 뒤 HP만 10배로 늘린다. 천상은 자체 전투력으로 보정한다.

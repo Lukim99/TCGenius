@@ -341,7 +341,7 @@ test('란도랜드1 일반·일던은 171레벨부터 입장하며 배경·신�
         assert.equal(entered.ok, true, entered.message);
         assert.equal(entered.state.activeField.monster.eliteName, '심플한 우니');
         const current = await rpg.getRPGUserByName(user.name);
-        assert.equal(rpg.getFieldCombatContext(current).dungeon.hp, route === '/api/field' ? Math.round(9915 * .9) : 9915 / 20);
+        assert.equal(rpg.getFieldCombatContext(current).dungeon.hp, route === '/api/field' ? 8032 : 9915 / 20);
         for (const url of [entered.state.activeField.backgroundUrl, entered.state.activeField.monster.atlasUrl]) {
             assert.match(decodeURIComponent(url), /란도랜드1\.png/);
             const response = await fetch(base + url, { headers: { Cookie: cookie() } });

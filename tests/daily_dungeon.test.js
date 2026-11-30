@@ -75,10 +75,14 @@ function sequence(values, fallback = 0) {
         assert.ok((await rpg.enterField(normalUser, dungeon.name, { confirmed: true })).startsWith('✅'));
         assert.ok(!normalUser.field.dailyDungeon);
         const normalContext = rpg.getFieldCombatContext(normalUser);
-        assert.strictEqual(normalContext.dungeon.hp, Math.round(dungeon.hp * 0.9), dungeon.name + ' 일반 몬스터 체력은 10% 하향되어야 한다.');
+        assert.strictEqual(normalContext.dungeon.hp, Math.round(Math.round(dungeon.hp * 0.9) * 0.9));
+        assert.strictEqual(normalContext.dungeon.atk, dungeon.atk);
+        assert.strictEqual(normalContext.dungeon.def, Math.round(dungeon.def * 0.9));
         normalUser.field.elite = { hp: Math.round(dungeon.elite.hp * 0.9), encounteredAt: Date.now() };
         const eliteContext = rpg.getFieldCombatContext(normalUser);
         assert.strictEqual(eliteContext.dungeon.elite.hp, Math.round(dungeon.elite.hp * 0.9), dungeon.name + ' 엘리트 몬스터 체력은 10% 하향되어야 한다.');
+        assert.strictEqual(eliteContext.dungeon.elite.atk, dungeon.elite.atk);
+        assert.strictEqual(eliteContext.dungeon.elite.def, dungeon.elite.def);
         normalUser.field.elite = null;
         rpg.leaveField(normalUser);
     }
