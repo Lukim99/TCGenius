@@ -129,7 +129,7 @@ test('패키지 7종의 실제 구성품, 계정 한도와 포인트 차감을 �
         assert.equal(after.point, point - product.price.amount);
         if (product === products[3]) {
             assert.deepEqual(after.inventory.card.slice(start.card.length).map(c => [c.type, c.star]),
-                [['각성', 8], ['각성', 8], ['전직', 8], ['전직', 8], ['일반', 8], ['일반', 8], ['일반', 8]]);
+                [['각성', 8], ['각성', 8], ['각성', 8], ['일반', 8], ['일반', 8], ['일반', 8]]);
         }
         for (const reward of content.Bundle[content.Item[product.item_id].pack]) {
             if (reward.type === '캐릭터카드') {

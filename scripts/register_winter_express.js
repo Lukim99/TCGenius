@@ -17,7 +17,7 @@ const packages = [
     pack(1, 330, 3, [card(8, '일반'), hell(100), item('거래권', 5)]),
     pack(2, 550, 3, [card(8, '전직'), card(7, '전직', 3), hell(200), item('8성 보호 카드')]),
     pack(3, 1100, 3, [card(8, '각성', 3), card(7, '각성', 3), hell(300), item('9성 보호 카드'), item('카드 전송기'), item('장비 전송기')]),
-    pack(4, 3300, 2, [card(9, '각성', 2), card(9, '전직', 2), card(9, '일반', 3), item('9성 보호 카드'), item('찬란한 지옥 열쇠'), { type: '가넷', count: 500 }]),
+    pack(4, 3300, 2, [card(9, '각성', 3), card(9, '일반', 3), item('9성 보호 카드'), item('찬란한 지옥 열쇠'), { type: '가넷', count: 500 }]),
     pack(5, 5500, 2, [card(10, '일반', 2), item('거래권', 20), item('카드 전송기', 3)]),
     { name: '부캐육성패키지', price: 110, max: 5, rewards: [item('경험치 획득의 비약 IV', 3), item('익명 지렁이', 200)] },
     { name: '골획패키지', price: 110, max: 5, rewards: [item('골드 획득의 비약', 5), item('황금 주머니', 50)] }
