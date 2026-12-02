@@ -91,11 +91,11 @@ export function mountWinterExpress(root, { el, api, postApi, showConfirm, setHea
             play('select');
             const answer = await scene({
                 tone: offer.tone, title: offer.title, rows: offer.rows, warning: offer.warning,
-                confirmLabel: '구매하기', cancelLabel: '취소',
+                confirmLabel: offer.confirmLabel || '구매하기', cancelLabel: '취소',
             });
             if (answer !== undefined) return answer;
         }
-        return showConfirm(offer.question + (offer.warning ? ' ' + offer.warning : ''), '구매하기');
+        return showConfirm(offer.question + (offer.warning ? ' ' + offer.warning : ''), offer.confirmLabel || '구매하기');
     }
 
     async function act(path, payload, offer, success) {
@@ -188,19 +188,19 @@ export function mountWinterExpress(root, { el, api, postApi, showConfirm, setHea
             controls.append(
                 el('div', { class: 'wx-register' },
                     el('label', { class: 'wx-character' }, el('small', null, '참여 캐릭터 지정'), select),
-                    el('p', { class: 'wx-rulenote' }, '계정당 한 번만 지정할 수 있으며 구매 후 변경할 수 없습니다.')),
+                    el('p', { class: 'wx-rulenote' }, '계정당 한 번만 지정할 수 있으며 등록 후 변경할 수 없습니다.')),
                 el('div', { class: 'wx-offer' },
                     el('button', { type: 'button', class: 'wx-buy' + (pending === 'express' ? ' wx-pending' : ''), disabled: busy || !members.length, 'data-wx-action': 'express', onclick: () => {
                         const member = members.find(c => String(c.id) === select.value);
                         if (!member) return;
                         act('purchase', { track: 'express', characterId: member.id }, {
                             tone: 'express',
-                            title: '익스프레스 구매',
-                            question: member.name + ' 캐릭터를 지정하고 ' + state.prices.express + 'P로 익스프레스를 구매할까요?',
-                            warning: '계정당 한 번만 지정할 수 있으며 구매 후 변경할 수 없습니다.',
-                            rows: [['지정 캐릭터', member.name + '  ' + member.level + '레벨'], ['가격', amount(state.prices.express)], ['보유', amount(state.point)]],
+                            title: '익스프레스 무료 등록', confirmLabel: '무료 등록',
+                            question: member.name + ' 캐릭터로 익스프레스에 무료로 등록할까요?',
+                            warning: '계정당 한 번만 지정할 수 있으며 등록 후 변경할 수 없습니다.',
+                            rows: [['지정 캐릭터', member.name + '  ' + member.level + '레벨']],
                         }, '익스프레스에 참가했습니다.');
-                    } }, el('span', null, '익스프레스 구매'), el('b', null, state.prices.express + 'P')),
+                    } }, el('span', null, '익스프레스 등록'), el('b', null, '무료')),
                     el('small', null, '하이퍼 추가 구매 ' + state.prices.hyper + 'P')));
         } else {
             controls.append(el('div', { class: 'wx-character' }, el('small', null, '지정 캐릭터'), el('strong', null, assigned.name), el('span', null, assigned.level + '레벨')));

@@ -2918,7 +2918,7 @@ if ($('#pointLogFilter')) $('#pointLogFilter').addEventListener('input', e => { 
 TAB_LOADERS.pointlog = loadPointLog;
 
 // 포인트 사용 통계: 집계는 조회 조건 전체 기준이고, 상세 내역만 50건씩 가져온다.
-const PU_CATEGORIES = { shop: '상점', personal_draw: '퍼스널뽑기', blessing: '축복', preset: '프리셋', admin: '관리자 회수', charge_cancel: '충전 취소', unclassified: '미분류 차감' };
+const PU_CATEGORIES = { shop: '상점', winter_express: '알피짓 익스프레스', character: '캐릭터 관리', personal_draw: '퍼스널뽑기', blessing: '축복', preset: '프리셋', admin: '관리자 회수', charge_cancel: '충전 취소', unclassified: '미분류 차감' };
 const PU_KINDS = { consumption: '소비', adjustment: '회수', reversal: '취소 복구' };
 const PU_TOTAL_LABELS = { consumption: '총 소비', adjustment: '총 회수', reversal: '총 취소 복구', all: '전체 기록 합계' };
 const PU_PAGE_SIZE = 50, PU_TOP = 10;

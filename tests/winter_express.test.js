@@ -4,6 +4,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const sandbox = require('../scripts/paradise-lab/sandbox');
+const pointUsage = require('../point_usage');
 const { prepare } = require('../scripts/register_winter_express');
 const catalog = require('../shop_catalog');
 const { rpg } = sandbox;
@@ -30,7 +31,7 @@ before(async () => {
     for (const key of ['Item', 'Bundle', 'WinterExpress']) await rpg.saveRpgeniusDataEntry(key, content[key]);
     await rpg.saveRpgeniusDataEntry('Shop', content.Shop, { revision: catalog.shopCatalogRevision(originalShop) });
     const first = await user();
-    first.point = 500; first.level = 100; first.exp = 3; await first.save();
+    first.point = 0; first.level = 100; first.exp = 3; await first.save();
     assert.equal((await request('/api/login', { name: sandbox.account.name, code: 'LAB' })).status, 200);
     const created = await request('/api/characters/create', { name: '겨울부캐', cardId: 1, requestId: randomUUID() });
     assert.equal(created.status, 200); second = created.data.id;
@@ -45,10 +46,13 @@ test('재등록은 기존 상품 가격과 빈 꾸러미 및 운영 보상을 �
     assert.deepEqual(prepare(edited), edited);
 });
 
-test('한 계정의 지정 캐릭터, 결제와 레벨별 수령을 함께 보호한다', async () => {
+test('한 계정의 지정 캐릭터, 결제와 레벨별 수령을 함께 보호한다', async t => {
+    const usage = [];
+    t.mock.method(pointUsage, 'publish', async events => { usage.push(...events); });
     const id = sandbox.account.id;
     const buy = (track, characterId = id) => event('purchase', { track, characterId });
     const claim = (level, track = 'express') => event('claim', { track, level });
+    assert.deepEqual((await event()).data.prices, { express: 0, hyper: 900 });
     assert.equal((await buy('express', 'other-account')).status, 409);
     assert.equal((await buy('hyper')).status, 409);
     assert.equal((await select(second)).status, 200);
@@ -102,9 +106,16 @@ test('한 계정의 지정 캐릭터, 결제와 레벨별 수령을 함께 보�
     for (const name of ['유생', '신성한 유생', '루킴']) assert.equal(rpg.getInventoryItemCount(final, itemId(name + '의 축복 사용권 (30일)')), 1);
     assert.equal(rpg.getInventoryItemCount(final, itemId('64000000경험치비약')), 2);
     assert.equal((await user(second)).winterExpress.claimed.length, 16);
+    await rpg.flushPointUsageOutboxes();
+    assert.deepEqual(usage.map(e => [e.category, e.product_name, e.amount, e.balance_before, e.balance_after]), [
+        ['winter_express', '하이퍼 익스프레스', 900, 900, 0]
+    ]);
+    assert.ok(usage.every(e => e.kind === 'consumption' && e.source === 'web' && e.user_id === id && e.details.designatedCharacterId === id));
 });
 
-test('패키지 7종의 실제 구성품, 계정 한도와 포인트 차감을 확인한다', async () => {
+test('패키지 7종의 실제 구성품, 계정 한도와 포인트 차감을 확인한다', async t => {
+    const usage = [];
+    t.mock.method(pointUsage, 'publish', async events => { usage.push(...events); });
     const products = content.Shop.패키지;
     assert.deepEqual(products.map(p => [p.price.amount, p.limits.max, p.purchaseScope]), [
         [330,3,'account'], [550,3,'account'], [1100,3,'account'], [3300,2,'account'], [5500,2,'account'], [110,5,'account'], [110,5,'account']
@@ -135,4 +146,7 @@ test('패키지 7종의 실제 구성품, 계정 한도와 포인트 차감을 �
     const full = await user(second); full.maxCardLimit = full.inventory.card.length; await full.save();
     assert.match(await rpg.purchaseShopItem(full, '패키지', products[0].shopId, 1), /공간이 부족/);
     assert.equal((await user(second)).point, full.point);
+    await rpg.flushPointUsageOutboxes();
+    assert.deepEqual(usage.map(e => [e.category, e.product_id, e.product_name, e.amount, e.quantity]),
+        products.map(p => ['shop', p.shopId, content.Item[p.item_id].name, p.price.amount, 1]));
 });

@@ -1,8 +1,7 @@
 'use strict';
 
 const pointUsage = require('./point_usage');
-const prices = { express: 500, hyper: 900 };
-const labels = { express: '익스프레스', hyper: '하이퍼 익스프레스' };
+const prices = { express: 0, hyper: 900 };
 
 function registerWinterExpress(server, { rpg, requireUser, getItemIconUrl, getEquipmentIconUrl }) {
     function resolveReward(entry) {
@@ -55,20 +54,21 @@ function registerWinterExpress(server, { rpg, requireUser, getItemIconUrl, getEq
         const { track, characterId } = body;
         const event = user.winterExpress;
         if (track === 'express') {
-            if (event) fail('이미 익스프레스를 구매한 계정입니다.');
+            if (event) fail('이미 익스프레스에 등록한 계정입니다.');
             if (!state.members.some(member => member.id === characterId)) fail('같은 계정의 캐릭터를 지정해주세요.');
-        } else if (track === 'hyper') {
-            if (!event || characterId !== event.characterId) fail('익스프레스 지정 캐릭터를 확인해주세요.');
-            if (event.hyper) fail('이미 하이퍼 익스프레스를 구매했습니다.');
-        } else fail('구매할 상품을 선택해주세요.');
-        const amount = prices[track];
+            user.winterExpress = { characterId, hyper: false, claimed: [] };
+            return;
+        }
+        if (track !== 'hyper') fail('구매할 상품을 선택해주세요.');
+        if (!event || characterId !== event.characterId) fail('익스프레스 지정 캐릭터를 확인해주세요.');
+        if (event.hyper) fail('이미 하이퍼 익스프레스를 구매했습니다.');
+        const amount = prices.hyper;
         if (state.point < amount) fail('포인트가 부족합니다. 필요한 포인트는 ' + amount + 'P입니다.');
         user.point -= amount;
         rpg.addPointSpendMileage(user, amount);
         pointUsage.record(user, { category: 'winter_express', action: 'purchase', productId: track,
-            productName: labels[track], amount, details: { designatedCharacterId: characterId } });
-        if (track === 'hyper') event.hyper = true;
-        else user.winterExpress = { characterId, hyper: false, claimed: [] };
+            productName: '하이퍼 익스프레스', amount, details: { designatedCharacterId: characterId } });
+        event.hyper = true;
     }
 
     function claim(user, body, config) {

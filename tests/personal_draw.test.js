@@ -14,6 +14,8 @@ const autoPotion = require('../pet_auto_potion');
 // 실제 게임/HTTP 서버를 사용하며 AWS 경계만 격리한다. 환경 파일/운영 DB 쓰기 없음.
 const seed = { id: 'personal-draw-test', name: '퍼스널테스트', code: 'DRAW-TEST-ONLY', _get: 1, avatarMigrated: true, logged_in: [], logged_in_agent: [], need_character_card_select: false };
 let failWrites = false, writes = [];
+const delivered = [];
+require('../point_usage').publish = async events => { delivered.push(...events); };
 AWS.S3.prototype.makeRequest = operation => {
     if (operation === 'listObjectsV2') return { promise: async () => ({ Contents: [] }) };
     throw new Error('Unexpected isolated S3 operation: ' + operation);
@@ -27,7 +29,9 @@ DynamoDBDocumentClient.prototype.send = async command => {
     }
     if (command.constructor.name === 'ScanCommand') return { Items: input.TableName === 'rpgenius_user' ? [structuredClone(seed)] : [] };
     if (['UpdateCommand', 'PutCommand', 'TransactWriteCommand'].includes(command.constructor.name)) {
-        if (failWrites && input.TableName === 'rpgenius_user') throw new Error('isolated personal draw save failure');
+        if (failWrites && (input.TableName === 'rpgenius_user' || input.TransactItems?.some(op => op.Update?.TableName === 'rpgenius_user'))) {
+            throw new Error('isolated personal draw save failure');
+        }
         writes.push(structuredClone(input)); return {};
     }
     throw new Error('Unexpected isolated DB command: ' + command.constructor.name);
@@ -38,8 +42,10 @@ const startServer = require('../server');
 let server, base, cookie;
 const petId = name => rpg.getDataCache('Pet').findIndex(pet => pet?.name === '유의게임X ' + name);
 const itemId = name => rpg.getDataCache('Item').findIndex(item => item?.name === name);
-const usageFor = requestId => [...new Map(writes.flatMap(write => Object.values(write.ExpressionAttributeValues?.[':v_pointUsageOutbox'] || {}))
-    .filter(event => event.details.requestId === requestId).map(event => [event.id, event])).values()];
+async function usageFor(requestId) {
+    await rpg.flushPointUsageOutboxes();
+    return delivered.filter(event => event.details.requestId === requestId);
+}
 const body = (revision, expectedCost = 300, extra = {}) => ({ revision, expectedCost, requestId: crypto.randomUUID(), ...extra });
 async function request(action = '', data, authenticated = true, prefix = '/api/personal-draw') {
     const response = await fetch(base + prefix + (action ? '/' + action : ''), { method: data ? 'POST' : 'GET', headers: { ...(authenticated ? { Cookie: cookie } : {}), ...(data ? { 'Content-Type': 'application/json' } : {}) }, body: data ? JSON.stringify(data) : undefined });
@@ -99,8 +105,9 @@ test('단일 개봉 300P, 거래 가능한 재료 지급, 요청 재전송/오�
     assert.equal((await request('single', body(1, 300, { index: 0 }))).status, 400);
     const user = await rpg.getRPGUserByName(seed.name); assert.equal(rpg.getInventoryItemCount(user, itemId('유리사의 잔상')), 1);
     assert.equal(rpg.getBoundItemCount(user, itemId('유리사의 잔상')), 0);
-    const [usage] = usageFor(input.requestId);
-    assert.equal(usageFor(input.requestId).length, 1, '재전송은 새 사용 내역을 만들지 않는다');
+    const records = await usageFor(input.requestId);
+    assert.equal(records.length, 1, '재전송은 새 사용 내역을 만들지 않는다');
+    const [usage] = records;
     assert.equal(usage.amount, 300); assert.equal(usage.action, 'single'); assert.equal(usage.details.selectedIndex, 0);
     assert.equal(usage.details.rewards[0].name, '유리사의 잔상'); assert.equal(usage.details.cells, undefined);
 });
@@ -120,7 +127,7 @@ test('5칸 1500P와 무제한 추가 추첨, 정확한 전체 지급량, 기존 
     result = await fixedRandom(0, () => request('shake', body(0, 1500)));
     assert.equal(result.status, 200); assert.equal(result.data.remaining, 0); assert.equal(result.data.lastAction.results.length, 100);
     assert.equal(result.data.lastAction.results.filter(r => r.bonus).length, 95);
-    const [usage] = usageFor(result.data.lastAction.requestId);
+    const [usage] = await usageFor(result.data.lastAction.requestId);
     assert.equal(usage.amount, 1500); assert.equal(usage.action, 'shake'); assert.equal(usage.details.bonusCount, 95);
     assert.equal(usage.details.rewards.length, 100);
     assert.equal(result.data.rewards.every(r => r.remaining === 0), true);
@@ -133,7 +140,7 @@ test('무료 새로고침은 보상/포인트를 보존하고 재고 100칸만 �
     await request('single', body(0, 300, { index: 0 }));
     const beforeUser = await rpg.getRPGUserByName(seed.name), before = structuredClone(beforeUser.inventory);
     const result = await request('refresh', body(1, 0)); assert.equal(result.status, 200); assert.equal(result.data.remaining, 100); assert.equal(result.data.point, 49700);
-    const [usage] = usageFor(result.data.lastAction.requestId);
+    const [usage] = await usageFor(result.data.lastAction.requestId);
     assert.equal(usage.amount, 0); assert.equal(usage.action, 'refresh'); assert.deepEqual(usage.details.rewards, []);
     assert.deepEqual((await rpg.getRPGUserByName(seed.name)).inventory, before);
     assert.equal((await request('single', body(1, 300, { index: 1 }))).status, 409);
@@ -142,9 +149,11 @@ test('저장 실패 후 같은 요청을 재시도해도 차감/보상은 한 �
     const input = body(0, 300, { index: 0 }); failWrites = true;
     const failed = await request('single', input); assert.equal(failed.status, 503); assert.equal(failed.data.retry, true);
     failWrites = false;
-    const replay = await request('single', input); assert.equal(replay.status, 200); assert.equal(replay.data.replayed, true);
+    assert.equal((await usageFor(input.requestId)).length, 0);
+    const replay = await request('single', input); assert.equal(replay.status, 200);
     assert.equal(replay.data.point, 49700); assert.equal(replay.data.remaining, 99);
-    assert.equal(usageFor(input.requestId).length, 1);
+    assert.equal((await request('single', input)).data.replayed, true);
+    assert.equal((await usageFor(input.requestId)).length, 1);
 });
 test('현재 판은 운영 설정 변경에도 보존되고 다음 판부터 새 설정을 사용한다', async () => {
     await request('single', body(0, 300, { index: 0 }));
@@ -259,6 +268,9 @@ test('레이드 자동 물약은 가져간 물약만 소비하고 봉인/회복�
     runtime.sealRemain = 0; runtime.equipmentState.ignoreHealingUntil = Date.now() + 10000; party.__test.stepRoom(room); assert.equal(member.potions[0].count, 2);
     runtime.equipmentState.ignoreHealingUntil = 0; runtime.autoPotionExpireAt = 1; party.__test.stepRoom(room); assert.equal(member.potions[0].count, 2);
     assert.equal((await request('', user.autoPotion, true, '/api/pet/auto-potion')).status, 409);
+    party.leaveRoom(seed.name);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(rpg.getInventoryItemCount(await rpg.getRPGUserByName(seed.name), hpId), 4);
 });
 
 test('잔여 3칸 흔들기는 1500P로 3칸만 열고 소진 후 추가 차감은 없다', async () => {

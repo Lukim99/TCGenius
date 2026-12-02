@@ -4,6 +4,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const sandbox = require('../scripts/paradise-lab/sandbox');
+const pointUsage = require('../point_usage');
 const { rpg } = sandbox;
 let base, cookie, oldCookie, secondId, cardTicket, transferTicket;
 async function request(path, body, options = {}) {
@@ -191,7 +192,9 @@ test('변경권 사용을 확인한 뒤 보유 수량이 달라지면 포인트�
     assert.equal((await request('/api/characters')).body.wallet.point, 5000);
 });
 
-test('닉네임을 바꿔도 계정 로그인 이름과 원래 캐릭터 주소는 유지한다', async () => {
+test('닉네임을 바꿔도 계정 로그인 이름과 원래 캐릭터 주소는 유지한다', async t => {
+    const usage = [];
+    t.mock.method(pointUsage, 'publish', async events => { usage.push(...events); });
     const changed = await action('rename', { id: secondId, name: '두번째새이름', payment: 'point' });
     assert.equal(changed.status, 200, JSON.stringify(changed.body));
     assert.equal((await request('/api/characters')).body.wallet.point, 4700);
@@ -199,6 +202,8 @@ test('닉네임을 바꿔도 계정 로그인 이름과 원래 캐릭터 주소�
     assert.equal(await rpg.getAccountUserByLogin('두번째새이름'), null);
     assert.equal((await rpg.getRPGUserByName('두번째')).id, secondId);
     assert.equal((await request('/api/me')).body.name, '두번째새이름');
+    await rpg.flushPointUsageOutboxes();
+    assert.deepEqual(usage.map(e => [e.category, e.product_name, e.amount]), [['character', '닉네임 변경권', 300]]);
 });
 
 test('이름 변경 전 월드보스 기여도와 수령 기록은 같은 캐릭터로 합치고 다시 합산하지 않는다', () => {
@@ -249,13 +254,17 @@ test('카드 전송기는 1개만 소모하고 거래권 없이 카드 속성을
     assert.equal(rpg.getInventoryItemCount(target, cardTicket), rpg.getInventoryItemCount(targetBefore, cardTicket));
 });
 
-test('슬롯 확장 재전송으로 포인트를 중복 차감하지 않는다', async () => {
+test('슬롯 확장 재전송으로 포인트를 중복 차감하지 않는다', async t => {
+    const usage = [];
+    t.mock.method(pointUsage, 'publish', async events => { usage.push(...events); });
     const requestId = crypto.randomUUID();
     assert.equal((await action('expand', { payment: 'point' }, requestId)).status, 200);
     assert.equal((await action('expand', { payment: 'point' }, requestId)).status, 200);
     const view = (await request('/api/characters')).body;
     assert.equal(view.capacity, 7);
     assert.equal(view.wallet.point, 3900);
+    await rpg.flushPointUsageOutboxes();
+    assert.deepEqual(usage.map(e => [e.category, e.product_name, e.amount]), [['character', '캐릭터 슬롯 확장', 800]]);
 });
 
 test('오래된 전송 목록의 인덱스가 다른 카드로 바뀌면 전송기와 카드를 보존한다', async () => {
