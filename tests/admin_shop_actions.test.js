@@ -91,13 +91,14 @@ rpg.getCharacterStore = () => ({ accountFor: () => ({ id: 'isolated-account', ac
         const repeated = await reset({ scope: 'items', shopType: '일반', shopIds: [first.shopId] });
         assert.equal((await repeated.json()).userUpdated, 0);
 
-        const body = { name: '테스트 패키지', rewards: [{ type: '골드', count: 20 }], shopType: '일반', price: { goods: 'garnet', amount: 100 }, withImage: true };
+        const body = { name: '테스트 패키지', rewards: [{ type: '골드', count: 20 }], shopType: '일반', price: { goods: 'garnet', amount: 100 }, purchaseScope: 'character', withImage: true };
         const created = await post('/api/admin/package/create', body);
         assert.equal(created.status, 200);
         const result = await created.json();
         assert.equal(data.Item[result.itemIndex].name, body.name);
         assert.equal(data.Item[result.itemIndex].pack, result.bundleIndex);
         assert.equal(data.Shop.일반[result.shopIndex].shopId, result.shopId);
+        assert.equal(data.Shop.일반[result.shopIndex].purchaseScope, 'character');
         assert.equal((await post('/api/admin/package/create', body)).status, 409, '중복 등록으로 기존 아이템 이미지를 덮어쓰지 않는다');
         images.set('itemImage/번들/기존 이미지.png', Buffer.from('existing'));
         assert.equal((await post('/api/admin/package/create', { ...body, name: '기존 이미지' })).status, 409);

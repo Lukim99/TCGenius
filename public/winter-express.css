@@ -1,0 +1,489 @@
+@font-face {
+    font-family: 'Hahmlet';
+    src: url('/static/assets/account-stage/as-serif.woff2') format('woff2');
+    font-weight: 100 900;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Pretendard Variable';
+    src: url('/static/fonts/pretendard/PretendardVariable.woff2') format('woff2');
+    font-weight: 45 920;
+    font-display: swap;
+}
+
+/* ───────── Tokens ───────── */
+.wx, dialog.wx-dialog {
+    --wx-night: #050b18;
+    --wx-deep: #0b1730;
+    --wx-plate: #0f1e3a;
+    --wx-rule: #2d4764;
+    --wx-rule-soft: #1c304b;
+    --wx-steel: #93adc2;
+    --wx-silver: #dbe9f3;
+    --wx-white: #f4fafe;
+    --wx-cyan: #74e0ff;
+    --wx-cyan-deep: #1fa5d2;
+    --wx-warm: #ffc680;
+    --wx-warm-deep: #dd8c3a;
+    --wx-serif: 'Hahmlet', 'Noto Serif KR', 'Batang', serif;
+    --wx-sans: 'Pretendard Variable', Pretendard, -apple-system, 'Malgun Gothic', sans-serif;
+    color-scheme: dark;
+    color: var(--wx-silver);
+    font-family: var(--wx-sans);
+    font-size: 14px;
+    line-height: 1.45;
+    letter-spacing: 0;
+    word-break: keep-all;
+    -webkit-font-smoothing: antialiased;
+}
+.wx *, .wx *::before, .wx *::after,
+dialog.wx-dialog *, dialog.wx-dialog *::before, dialog.wx-dialog *::after { box-sizing: border-box; }
+.wx h1, .wx h2, .wx p, .wx ul, .wx small, .wx strong,
+dialog.wx-dialog h2, dialog.wx-dialog p, dialog.wx-dialog ul, dialog.wx-dialog dl, dialog.wx-dialog dt, dialog.wx-dialog dd {
+    margin: 0; padding: 0; font-family: inherit; letter-spacing: inherit; text-shadow: none;
+}
+.wx button, .wx select, dialog.wx-dialog button {
+    margin: 0; min-width: 0; font: inherit; letter-spacing: 0; text-transform: none; text-shadow: none;
+    border-radius: 0; box-shadow: none; -webkit-tap-highlight-color: transparent;
+}
+.wx :focus-visible, dialog.wx-dialog :focus-visible { outline: 2px solid var(--wx-white); outline-offset: 3px; }
+.wx .wx-message:focus { outline: none; }
+.wx .wx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ───────── Shell ───────── */
+.wx {
+    position: relative;
+    max-width: 1120px;
+    margin: 0 auto 24px;
+    background: var(--wx-deep);
+    border: 1px solid var(--wx-rule);
+    border-radius: 3px;
+    overflow: hidden;
+    box-shadow: 0 18px 48px rgba(2, 8, 20, .5);
+}
+.wx::after {
+    content: ''; position: absolute; inset: 5px; z-index: 3; pointer-events: none;
+    border: 1px solid rgba(147, 173, 194, .16);
+}
+
+/* ───────── Hero ───────── */
+.wx .wx-hero { position: relative; aspect-ratio: 3 / 1; min-height: 250px; }
+.wx .wx-hero-art {
+    position: absolute; inset: 0;
+    background:
+        linear-gradient(90deg, rgba(5, 11, 24, .5), transparent 52%),
+        url('/static/assets/winter-express/aurora.webp') center / cover no-repeat;
+    -webkit-mask-image: linear-gradient(#000 64%, transparent);
+    mask-image: linear-gradient(#000 64%, transparent);
+}
+.wx .wx-heading {
+    position: absolute;
+    left: clamp(18px, 5vw, 56px); right: clamp(18px, 5vw, 56px);
+    bottom: clamp(70px, 9.5vw, 108px);
+}
+.wx .wx-heading h1 {
+    color: var(--wx-white);
+    font: 600 clamp(30px, 6.2vw, 70px)/1.12 var(--wx-serif);
+    letter-spacing: -.035em;
+    text-shadow: 0 1px 0 rgba(31, 165, 210, .55), 0 6px 28px rgba(3, 9, 22, .9);
+}
+.wx .wx-rule {
+    position: relative; display: block; width: min(380px, 72%); height: 9px; margin-top: clamp(10px, 1.6vw, 18px);
+    background:
+        linear-gradient(90deg, var(--wx-silver), rgba(219, 233, 243, 0)) 16px 4px / 100% 1px no-repeat,
+        linear-gradient(90deg, rgba(116, 224, 255, .7), rgba(116, 224, 255, 0)) 16px 7px / 38% 1px no-repeat;
+}
+.wx .wx-rule::before {
+    content: ''; position: absolute; left: 1px; top: 1px; width: 7px; height: 7px;
+    background: var(--wx-cyan); transform: rotate(45deg);
+}
+.wx .wx-sound {
+    position: absolute; top: 16px; right: 16px; z-index: 2;
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 7px 11px; color: var(--wx-silver); font-size: 12px; font-weight: 500; line-height: 1;
+    background: rgba(5, 11, 24, .72); border: 1px solid rgba(147, 173, 194, .55); cursor: pointer;
+}
+.wx .wx-sound:hover { border-color: var(--wx-silver); color: var(--wx-white); }
+.wx .wx-bars {
+    width: 12px; height: 10px; color: var(--wx-cyan);
+    background:
+        linear-gradient(currentColor 0 0) 0 100% / 2px 40% no-repeat,
+        linear-gradient(currentColor 0 0) 5px 100% / 2px 100% no-repeat,
+        linear-gradient(currentColor 0 0) 10px 100% / 2px 70% no-repeat;
+}
+.wx .wx-sound[aria-pressed="false"] { color: var(--wx-steel); }
+.wx .wx-sound[aria-pressed="false"] .wx-bars {
+    color: var(--wx-steel);
+    background:
+        linear-gradient(currentColor 0 0) 0 100% / 2px 2px no-repeat,
+        linear-gradient(currentColor 0 0) 5px 100% / 2px 2px no-repeat,
+        linear-gradient(currentColor 0 0) 10px 100% / 2px 2px no-repeat;
+}
+
+/* ───────── Console: registration, purchase, progress ───────── */
+.wx .wx-console {
+    position: relative; z-index: 1;
+    margin: -52px clamp(10px, 3vw, 36px) 0;
+    background: linear-gradient(180deg, rgba(17, 34, 64, .9), rgba(10, 21, 42, .96));
+    border: 1px solid var(--wx-rule);
+    box-shadow: inset 0 1px 0 rgba(219, 233, 243, .22), 0 14px 30px rgba(2, 8, 20, .45);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.wx .wx-console::before, .wx .wx-finale .wx-lanes::before, dialog.wx-dialog .wx-scene::before {
+    content: ''; position: absolute; inset: -1px; z-index: 2; pointer-events: none;
+    --k: var(--wx-silver);
+    background:
+        linear-gradient(var(--k) 0 0) 0 0 / 16px 1px, linear-gradient(var(--k) 0 0) 0 0 / 1px 16px,
+        linear-gradient(var(--k) 0 0) 100% 0 / 16px 1px, linear-gradient(var(--k) 0 0) 100% 0 / 1px 16px,
+        linear-gradient(var(--k) 0 0) 0 100% / 16px 1px, linear-gradient(var(--k) 0 0) 0 100% / 1px 16px,
+        linear-gradient(var(--k) 0 0) 100% 100% / 16px 1px, linear-gradient(var(--k) 0 0) 100% 100% / 1px 16px;
+    background-repeat: no-repeat;
+}
+.wx .wx-controls { display: flex; align-items: center; gap: 18px; padding: 18px 22px; }
+.wx .wx-seal { flex: none; width: 76px; height: 58px; object-fit: contain; filter: drop-shadow(0 4px 10px rgba(3, 9, 22, .7)); }
+.wx .wx-register { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.wx .wx-character { flex: 1; min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
+.wx .wx-register .wx-character { align-items: center; }
+.wx .wx-character small { flex-basis: 100%; color: var(--wx-steel); font-size: 12px; font-weight: 500; }
+.wx .wx-register .wx-character small { flex-basis: auto; }
+.wx .wx-character strong { color: var(--wx-white); font-size: 20px; font-weight: 650; overflow-wrap: anywhere; }
+.wx .wx-character span { color: var(--wx-cyan); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.wx .wx-character select {
+    -webkit-appearance: none; appearance: none;
+    min-width: min(240px, 100%); max-width: 100%; height: 42px; padding: 0 38px 0 13px;
+    color: var(--wx-white); font-size: 15px; font-weight: 550;
+    border: 1px solid var(--wx-steel);
+    background:
+        linear-gradient(45deg, transparent 50%, var(--wx-cyan) 50%) calc(100% - 19px) 18px / 6px 6px no-repeat,
+        linear-gradient(-45deg, transparent 50%, var(--wx-cyan) 50%) calc(100% - 13px) 18px / 6px 6px no-repeat,
+        #081325;
+    cursor: pointer;
+}
+.wx .wx-character select:disabled { opacity: .6; cursor: progress; }
+.wx .wx-rulenote { color: var(--wx-warm); font-size: 12px; line-height: 1.5; }
+.wx .wx-offer { flex: none; display: grid; gap: 7px; justify-items: end; }
+.wx .wx-offer small { color: var(--wx-steel); font-size: 12px; font-variant-numeric: tabular-nums; }
+.wx .wx-premium {
+    flex: none; display: inline-flex; align-items: center; gap: 10px;
+    color: var(--wx-warm); font-size: 14px; font-weight: 650;
+}
+.wx .wx-premium::before { content: ''; width: 7px; height: 7px; background: var(--wx-warm); transform: rotate(45deg); }
+
+/* Chamfered metal buttons: the cut lives on pseudo layers so focus rings stay whole. */
+.wx .wx-buy, .wx .wx-claim, :where(dialog.wx-dialog .wx-scene-actions) button {
+    position: relative; isolation: isolate;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 0; background: none; cursor: pointer;
+    --c: 9px; --edge: var(--wx-rule); --fill: #0a1629;
+}
+.wx .wx-buy::before, .wx .wx-buy::after, .wx .wx-claim::before, .wx .wx-claim::after,
+dialog.wx-dialog .wx-scene-actions button::before, dialog.wx-dialog .wx-scene-actions button::after,
+.wx .wx-medal::before, .wx .wx-medal::after, .wx .wx-medal-rule, .wx .wx-medal-rule::before {
+    content: ''; position: absolute; inset: 0;
+    clip-path: polygon(var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c));
+}
+.wx .wx-buy::before, .wx .wx-claim::before, dialog.wx-dialog .wx-scene-actions button::before { z-index: -2; background: var(--edge); }
+.wx .wx-buy::after, .wx .wx-claim::after, dialog.wx-dialog .wx-scene-actions button::after { z-index: -1; inset: 1px; background: var(--fill); }
+.wx button:disabled, dialog.wx-dialog button:disabled { cursor: default; }
+.wx .wx-pending { cursor: progress; }
+
+.wx .wx-buy {
+    gap: 14px; height: 50px; padding: 0 8px 0 20px;
+    color: #eafaff; font-size: 15px; font-weight: 700; white-space: nowrap;
+    --edge: linear-gradient(180deg, #d3f5ff, #2a8fba);
+    --fill: linear-gradient(180deg, #17405d, #0b2137);
+}
+.wx .wx-buy b {
+    padding: 7px 11px; color: #04222f; background: var(--wx-cyan);
+    font-weight: 800; font-variant-numeric: tabular-nums;
+}
+.wx .wx-buy[data-wx-action="hyper"] {
+    color: #fff1dc;
+    --edge: linear-gradient(180deg, #ffe6c2, #b26b27);
+    --fill: linear-gradient(180deg, #46301d, #21160f);
+}
+.wx .wx-buy[data-wx-action="hyper"] b { color: #2b1704; background: var(--wx-warm); }
+.wx .wx-buy:enabled:hover, .wx .wx-ready:enabled:hover, dialog.wx-dialog .wx-scene-confirm:hover { filter: brightness(1.12); }
+.wx .wx-buy:enabled:active, .wx .wx-ready:enabled:active, dialog.wx-dialog .wx-scene-actions button:active { transform: translateY(1px); }
+
+.wx .wx-status {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px;
+    padding: 12px 22px; border-top: 1px solid var(--wx-rule-soft);
+    color: var(--wx-steel); font-size: 13px;
+}
+.wx .wx-count, .wx .wx-point { display: flex; align-items: baseline; gap: 9px; white-space: nowrap; }
+.wx .wx-status b { color: var(--wx-white); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.wx .wx-count b { color: var(--wx-cyan); }
+.wx .wx-gauge { position: relative; height: 8px; }
+.wx .wx-gauge.wx-ruled::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(90deg, transparent 0, transparent calc(100% / var(--wx-n) - 1px), #0b1730 calc(100% / var(--wx-n) - 1px), #0b1730 calc(100% / var(--wx-n)));
+}
+.wx .wx-gauge progress {
+    -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 8px;
+    border: 0; background: #060e1d; color: var(--wx-cyan);
+}
+.wx .wx-gauge progress::-webkit-progress-bar { background: #060e1d; }
+.wx .wx-gauge progress::-webkit-progress-value { background: linear-gradient(90deg, var(--wx-cyan-deep), var(--wx-cyan)); }
+.wx .wx-gauge progress::-moz-progress-bar { background: linear-gradient(90deg, var(--wx-cyan-deep), var(--wx-cyan)); }
+
+/* ───────── Status plate and collection receipt ───────── */
+.wx .wx-message { display: none; }
+.wx .wx-message.wx-message-on {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    min-height: 46px; margin: 12px clamp(10px, 3vw, 36px) 0; padding: 8px 16px;
+    color: var(--wx-white); font-size: 14px; font-weight: 550;
+    background: linear-gradient(90deg, rgba(116, 224, 255, .12), rgba(116, 224, 255, 0) 70%);
+    border-left: 2px solid var(--wx-cyan);
+}
+.wx .wx-message.wx-message-error {
+    color: #ffd9cf; border-left-color: #ff9d86;
+    background: linear-gradient(90deg, rgba(255, 157, 134, .13), rgba(255, 157, 134, 0) 70%);
+}
+.wx .wx-receipt { flex: none; display: flex; gap: 4px; list-style: none; }
+.wx .wx-receipt li { width: 34px; height: 30px; overflow: hidden; }
+.wx .wx-receipt img { width: 100%; height: 100%; object-fit: contain; transform: scale(1.5); }
+
+/* ───────── Reward ladder ───────── */
+.wx .wx-stages { display: grid; gap: 12px; padding: 18px clamp(10px, 3vw, 36px) clamp(16px, 3vw, 34px); }
+.wx .wx-stage {
+    --wx-med: 84px;
+    position: relative; display: grid; grid-template-columns: var(--wx-med) minmax(0, 1fr); align-items: stretch;
+}
+.wx .wx-stage::before {
+    content: ''; position: absolute; left: calc(var(--wx-med) / 2); top: -12px; bottom: 0; width: 1px;
+    background: var(--wx-rule);
+}
+.wx .wx-stage:first-child::before { top: 50%; }
+.wx .wx-stage:last-child::before { bottom: 50%; }
+.wx .wx-stage.wx-reached::before { background: var(--wx-cyan-deep); }
+
+.wx .wx-medal {
+    --c: 16px;
+    position: relative; z-index: 1; isolation: isolate; align-self: center;
+    width: var(--wx-med); height: var(--wx-med); margin-right: -1px;
+    display: grid; place-content: center; justify-items: center; gap: 3px;
+    color: var(--wx-steel); text-align: center;
+}
+.wx .wx-medal::before {
+    z-index: -3;
+    background: conic-gradient(from 205deg, #f4fafe, #5f7d97 17%, #d5e5ef 33%, #364f67 51%, #e8f3fa 68%, #516d86 84%, #f4fafe);
+}
+.wx .wx-medal::after { z-index: -2; inset: 3px; --c: 15px; background: radial-gradient(circle at 50% 22%, #1b3657, #091426 72%); }
+.wx .wx-medal-rule { z-index: -1; inset: 7px; --c: 13px; background: rgba(147, 173, 194, .42); }
+.wx .wx-medal-rule::before { inset: 1px; background: radial-gradient(circle at 50% 18%, #183150, #091426 74%); }
+.wx .wx-medal small { font-size: 10px; font-weight: 600; line-height: 1; }
+.wx .wx-medal strong { font: 600 25px/1 var(--wx-serif); letter-spacing: -.02em; font-variant-numeric: lining-nums; }
+.wx .wx-reached .wx-medal { color: var(--wx-cyan); }
+.wx .wx-reached .wx-medal strong { color: var(--wx-white); text-shadow: 0 0 14px rgba(116, 224, 255, .7); }
+.wx .wx-reached .wx-medal::before {
+    background: conic-gradient(from 205deg, #f4fafe, #1fa5d2 17%, #c9f3ff 33%, #176f92 51%, #e8f9ff 68%, #2bb4e0 84%, #f4fafe);
+}
+.wx .wx-reached .wx-medal-rule { background: rgba(116, 224, 255, .6); }
+
+.wx .wx-lanes { position: relative; min-width: 0; display: grid; border: 1px solid var(--wx-rule); background: var(--wx-plate); }
+.wx .wx-lane {
+    position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 132px; align-items: center; gap: 16px;
+    min-height: 96px; padding: 10px 16px 10px 0;
+    --tone: var(--wx-cyan);
+    background: linear-gradient(90deg, rgba(116, 224, 255, .1), rgba(116, 224, 255, 0) 46%);
+}
+.wx .wx-lane::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--tone); }
+.wx .wx-hyper, .wx .wx-complete {
+    --tone: var(--wx-warm);
+    background: linear-gradient(90deg, rgba(255, 198, 128, .12), rgba(255, 198, 128, 0) 46%), #141a2c;
+}
+.wx .wx-hyper { border-top: 1px solid var(--wx-rule-soft); }
+.wx .wx-rewards { min-width: 0; display: flex; align-items: center; }
+.wx .wx-rewards > small {
+    flex: none; width: 96px; padding: 0 8px; text-align: center;
+    color: var(--tone); font-size: 13px; font-weight: 700;
+}
+.wx .wx-loot, dialog.wx-dialog .wx-loot { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 8px 6px; list-style: none; }
+.wx .wx-loot li, dialog.wx-dialog .wx-loot li {
+    width: 98px; display: grid; justify-items: center; align-content: start; gap: 3px; padding: 2px;
+    color: var(--wx-silver); font-size: 12px; font-weight: 550; line-height: 1.3; text-align: center; overflow-wrap: anywhere;
+}
+.wx .wx-icon, dialog.wx-dialog .wx-icon { position: relative; width: 72px; height: 52px; overflow: hidden; }
+.wx .wx-icon img, dialog.wx-dialog .wx-icon img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transform: scale(1.5); }
+.wx .wx-loot b, dialog.wx-dialog .wx-loot b { color: var(--tone, var(--wx-warm)); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wx .wx-no-reward {
+    flex: 1; height: 1px;
+    background: repeating-linear-gradient(90deg, var(--wx-rule) 0, var(--wx-rule) 5px, transparent 5px, transparent 11px);
+}
+.wx .wx-locked .wx-icon img { filter: saturate(.55) brightness(.85); }
+.wx .wx-taken .wx-icon img { filter: saturate(.45) brightness(.7); }
+.wx .wx-taken .wx-loot li { color: var(--wx-steel); }
+
+.wx .wx-claim {
+    width: 100%; min-height: 40px; gap: 8px; padding: 6px 10px;
+    color: var(--wx-steel); font-size: 13px; font-weight: 650; line-height: 1.2;
+}
+.wx .wx-claim.wx-ready {
+    color: #04222f; font-weight: 800;
+    --edge: #e6faff; --fill: linear-gradient(180deg, #a5edff, #4bc3ea);
+}
+.wx .wx-hyper .wx-claim.wx-ready, .wx .wx-complete .wx-claim.wx-ready {
+    color: #2b1704;
+    --edge: #fff2dd; --fill: linear-gradient(180deg, #ffdcab, #eea24c);
+}
+.wx .wx-claim.wx-done { color: #bfeefc; --edge: rgba(116, 224, 255, .5); --fill: #0b1c33; }
+.wx .wx-hyper .wx-claim.wx-done, .wx .wx-complete .wx-claim.wx-done { color: #ffe0b5; --edge: rgba(255, 198, 128, .5); --fill: #1a1826; }
+.wx .wx-check { width: 6px; height: 11px; margin-top: -3px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.wx .wx-collected { box-shadow: inset 0 0 0 1px var(--tone); }
+
+/* Completion gate */
+.wx .wx-finale .wx-medal::before {
+    background: conic-gradient(from 205deg, #fff6e6, #b26b27 17%, #ffe2b8 33%, #7c4a1c 51%, #fff0d6 68%, #c9853a 84%, #fff6e6);
+}
+.wx .wx-finale .wx-medal-rule { background: rgba(255, 198, 128, .5); }
+.wx .wx-finale .wx-medal img { width: 66px; height: 52px; object-fit: contain; }
+.wx .wx-finale .wx-lanes {
+    border-color: #6d5a45;
+    background:
+        linear-gradient(90deg, rgba(11, 23, 48, .96) 34%, rgba(11, 23, 48, .5)),
+        url('/static/assets/winter-express/aurora.webp') 88% 34% / 1100px auto no-repeat, var(--wx-plate);
+}
+.wx .wx-finale .wx-lanes::before { --k: var(--wx-warm); }
+.wx .wx-finale .wx-complete { background: linear-gradient(90deg, rgba(255, 198, 128, .13), rgba(255, 198, 128, 0) 46%); }
+.wx .wx-finale p {
+    padding: 10px 16px 11px 18px; border-top: 1px solid rgba(255, 198, 128, .22);
+    color: #f1d6ae; font-size: 12px; background: rgba(8, 16, 32, .6);
+}
+
+/* ───────── Scenes: purchase confirmation and completion ───────── */
+dialog.wx-dialog {
+    width: min(440px, calc(100vw - 20px)); max-width: none; max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px);
+    margin: auto; padding: 60px 0 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: auto;
+    --tone: var(--wx-cyan);
+}
+dialog.wx-dialog::backdrop { background: rgba(3, 7, 16, .8); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+dialog.wx-dialog-hyper, dialog.wx-dialog-complete { --tone: var(--wx-warm); }
+dialog.wx-dialog .wx-scene {
+    position: relative; background: var(--wx-deep); border: 1px solid var(--wx-rule);
+    box-shadow: 0 24px 60px rgba(2, 6, 16, .7);
+}
+dialog.wx-dialog .wx-scene::before { --k: var(--tone); }
+dialog.wx-dialog .wx-scene-art {
+    position: absolute; inset: 0 0 auto; height: 150px;
+    background:
+        linear-gradient(rgba(11, 23, 48, .2), rgba(11, 23, 48, .2)),
+        url('/static/assets/winter-express/aurora.webp') 84% 22% / 860px auto no-repeat;
+    -webkit-mask-image: linear-gradient(#000 30%, transparent); mask-image: linear-gradient(#000 30%, transparent);
+}
+dialog.wx-dialog .wx-scene-seal {
+    position: absolute; top: -56px; left: 0; right: 0; margin: 0 auto; width: 150px; height: 112px; object-fit: contain;
+    filter: drop-shadow(0 8px 18px rgba(2, 6, 16, .8));
+}
+dialog.wx-dialog .wx-scene-body { position: relative; display: grid; gap: 14px; padding: 70px 24px 24px; text-align: center; }
+dialog.wx-dialog .wx-scene-title { color: var(--wx-white); font: 600 25px/1.25 var(--wx-serif); letter-spacing: -.03em; }
+dialog.wx-dialog .wx-scene-rows { border-top: 1px solid var(--wx-rule); font-size: 14px; }
+dialog.wx-dialog .wx-scene-rows div {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+    padding: 9px 2px; border-bottom: 1px solid var(--wx-rule-soft);
+}
+dialog.wx-dialog .wx-scene-rows dt { flex: none; color: var(--wx-steel); }
+dialog.wx-dialog .wx-scene-rows dd { color: var(--wx-white); font-weight: 650; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+dialog.wx-dialog .wx-scene-rows div:nth-child(2) dd { color: var(--tone); font-size: 17px; font-weight: 800; }
+dialog.wx-dialog .wx-scene-warning {
+    padding: 10px 12px; text-align: left; color: #ffdcae; font-size: 13px; font-weight: 550; line-height: 1.55;
+    background: rgba(255, 198, 128, .09); border-left: 2px solid var(--wx-warm);
+}
+dialog.wx-dialog .wx-loot { justify-content: center; padding: 6px 0; border-block: 1px solid var(--wx-rule-soft); }
+dialog.wx-dialog .wx-scene-actions { display: flex; gap: 10px; margin-top: 4px; }
+dialog.wx-dialog .wx-scene-actions button { flex: 1; min-height: 46px; padding: 8px 12px; font-size: 15px; font-weight: 700; }
+dialog.wx-dialog .wx-scene-cancel { color: var(--wx-silver); --edge: var(--wx-steel); --fill: #0a1629; }
+dialog.wx-dialog .wx-scene-cancel:hover { color: var(--wx-white); --edge: var(--wx-silver); }
+dialog.wx-dialog .wx-scene-confirm { color: #04222f; --edge: #e6faff; --fill: linear-gradient(180deg, #a5edff, #4bc3ea); }
+dialog.wx-dialog-hyper .wx-scene-confirm, dialog.wx-dialog-complete .wx-scene-confirm {
+    color: #2b1704; --edge: #fff2dd; --fill: linear-gradient(180deg, #ffdcab, #eea24c);
+}
+dialog.wx-dialog-hyper .wx-scene, dialog.wx-dialog-complete .wx-scene { border-color: #6d5a45; }
+dialog.wx-dialog-complete .wx-scene-title { font-size: 30px; color: #fff1dc; }
+
+/* ───────── Motion ───────── */
+@media (prefers-reduced-motion: no-preference) {
+    .wx .wx-sound, .wx .wx-character select { transition: border-color .15s, color .15s; }
+    .wx .wx-pending { animation: wx-wait .9s ease-in-out infinite alternate; }
+    .wx .wx-collected::after {
+        content: ''; position: absolute; inset: 0; pointer-events: none;
+        background: linear-gradient(100deg, transparent 35%, var(--tone) 50%, transparent 65%) 0 0 / 300% 100% no-repeat;
+        opacity: 0; animation: wx-sweep .9s cubic-bezier(.2, .7, .2, 1);
+    }
+    .wx .wx-collected .wx-loot li { animation: wx-lift .5s cubic-bezier(.2, .8, .2, 1) backwards; }
+    .wx .wx-collected .wx-loot li:nth-child(2) { animation-delay: .05s; }
+    .wx .wx-collected .wx-loot li:nth-child(3) { animation-delay: .1s; }
+    .wx .wx-collected .wx-loot li:nth-child(n+4) { animation-delay: .15s; }
+    .wx .wx-collected .wx-check { animation: wx-stamp .35s .15s cubic-bezier(.2, 1.4, .4, 1) backwards; }
+    .wx .wx-stage-collected .wx-medal { animation: wx-medal .7s ease-out; }
+    .wx .wx-message.wx-message-on { animation: wx-rise .3s cubic-bezier(.2, .8, .2, 1); }
+    dialog.wx-dialog[open] .wx-scene { animation: wx-rise .32s cubic-bezier(.2, .8, .2, 1); }
+    dialog.wx-dialog[open]::backdrop { animation: wx-fade .25s ease-out; }
+    dialog.wx-dialog[open] .wx-scene-seal { animation: wx-seal .55s cubic-bezier(.2, .9, .25, 1) backwards; }
+    dialog.wx-dialog-complete[open] .wx-scene-seal { animation-duration: .9s; }
+    dialog.wx-dialog-complete[open] .wx-loot li { animation: wx-lift .5s .25s cubic-bezier(.2, .8, .2, 1) backwards; }
+    @keyframes wx-wait { from { opacity: 1; } to { opacity: .55; } }
+    @keyframes wx-sweep { 0% { background-position: 100% 0; opacity: .5; } 100% { background-position: 0 0; opacity: 0; } }
+    @keyframes wx-lift { from { opacity: 0; transform: translateY(8px); } }
+    @keyframes wx-stamp { from { opacity: 0; transform: rotate(45deg) scale(2.2); } }
+    @keyframes wx-medal { 0% { filter: brightness(1.9); } 100% { filter: brightness(1); } }
+    @keyframes wx-rise { from { opacity: 0; transform: translateY(12px); } }
+    @keyframes wx-fade { from { opacity: 0; } }
+    @keyframes wx-seal { from { opacity: 0; transform: scale(.6) rotate(-30deg); } }
+}
+
+/* ───────── Compact ───────── */
+@media (max-width: 760px) {
+    .wx .wx-lane { grid-template-columns: minmax(0, 1fr) 116px; gap: 10px; }
+    .wx .wx-rewards > small { width: 78px; }
+    .wx .wx-loot li { width: 86px; }
+}
+@media (max-width: 640px) {
+    .wx .wx-hero { aspect-ratio: auto; height: 236px; min-height: 0; }
+    .wx .wx-hero-art {
+        background:
+            linear-gradient(0deg, rgba(5, 11, 24, .6), transparent 70%),
+            url('/static/assets/winter-express/aurora.webp') 80% center / cover no-repeat;
+    }
+    .wx .wx-heading { left: 16px; right: 16px; bottom: 62px; }
+    .wx .wx-sound { top: 12px; right: 12px; }
+    .wx .wx-console { margin: -44px 8px 0; }
+    .wx .wx-controls { flex-wrap: wrap; gap: 12px; padding: 14px; }
+    .wx .wx-seal { width: 52px; height: 40px; }
+    .wx .wx-register, .wx .wx-character { flex: 1 1 0; }
+    .wx .wx-register .wx-character small { flex-basis: 100%; }
+    .wx .wx-character select { width: 100%; min-width: 0; }
+    .wx .wx-character strong { font-size: 17px; }
+    .wx .wx-offer { flex: 1 1 100%; justify-items: stretch; }
+    .wx .wx-offer small { text-align: right; }
+    .wx .wx-buy { width: 100%; justify-content: space-between; height: 46px; padding-left: 16px; font-size: 14px; }
+    .wx .wx-premium { flex: 1 1 100%; font-size: 13px; }
+    .wx .wx-status { grid-template-columns: minmax(0, 1fr) auto; gap: 9px 12px; padding: 11px 14px 13px; font-size: 12px; }
+    .wx .wx-status b { font-size: 14px; }
+    .wx .wx-gauge { grid-column: 1 / -1; grid-row: 2; }
+    .wx .wx-message.wx-message-on { margin: 10px 8px 0; padding: 8px 12px; font-size: 13px; }
+    .wx .wx-receipt li:nth-child(n+4) { display: none; }
+    .wx .wx-stages { gap: 10px; padding: 14px 8px 16px; }
+    .wx .wx-stage { --wx-med: 46px; }
+    .wx .wx-stage::before { top: -10px; }
+    .wx .wx-stage:first-child::before { top: 50%; }
+    .wx .wx-medal { --c: 9px; }
+    .wx .wx-medal::after { inset: 2px; --c: 8px; }
+    .wx .wx-medal-rule { inset: 5px; --c: 7px; }
+    .wx .wx-medal small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .wx .wx-medal strong { font-size: 16px; }
+    .wx .wx-finale .wx-medal img { width: 36px; height: 28px; }
+    .wx .wx-lane { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 10px; min-height: 0; padding: 10px 10px 10px 12px; }
+    .wx .wx-rewards { display: contents; }
+    .wx .wx-rewards > small { width: auto; padding: 0; text-align: left; font-size: 12px; }
+    .wx .wx-claim { grid-column: 2; grid-row: 1; width: auto; min-width: 96px; min-height: 34px; padding: 5px 12px; font-size: 12px; }
+    .wx .wx-loot { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 8px 2px; }
+    .wx .wx-loot li { width: auto; font-size: 11px; }
+    .wx .wx-icon { width: 60px; height: 44px; }
+    .wx .wx-no-reward { grid-column: 1 / -1; }
+    .wx .wx-finale p { padding: 9px 10px 10px 12px; font-size: 11px; }
+    dialog.wx-dialog .wx-scene-body { padding: 66px 16px 16px; }
+    dialog.wx-dialog .wx-scene-title { font-size: 22px; }
+    dialog.wx-dialog-complete .wx-scene-title { font-size: 26px; }
+    dialog.wx-dialog .wx-loot li { width: 84px; font-size: 11px; }
+}

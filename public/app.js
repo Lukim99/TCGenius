@@ -197,7 +197,7 @@ const GROUPS = [
     { id: 'chat',      label: '채팅',     iconSvg: ICONS.chat,      pages: ['chat'] },
     { id: 'me',        label: '캐릭터',   iconSvg: ICONS.me,        pages: ['info', 'inventory', 'mail', 'preset'] },
     { id: 'content',   label: '콘텐츠',   iconSvg: ICONS.content,   pages: ['퀘스트', '사냥', 'dispatch', '낚시', 'pvp', 'combine', 'jobcombine', 'awakeningcombine', 'orb-fusion', 'equipment-synthesis', 'dex', '레벨보상'] },
-    { id: 'events',    label: '이벤트',   iconSvg: ICONS.event,     pages: ['포인트 광산', '퍼스널뽑기', '자물쇠', ...(EVENT_DICE_ENDED ? [] : ['event'])] },
+    { id: 'events',    label: '이벤트',   iconSvg: ICONS.event,     pages: ['포인트 광산', '익스프레스', '퍼스널뽑기', '자물쇠', ...(EVENT_DICE_ENDED ? [] : ['event'])] },
     { id: 'market',    label: '거래',     iconSvg: ICONS.market,    pages: ['shop', 'auction', 'buyorder', 'directtrade'] },
     { id: 'community', label: '커뮤니티', iconSvg: ICONS.community, pages: ['ranking', 'patchnotes'] },
 ];
@@ -282,6 +282,7 @@ function navigatePage(pageId) {
     if (pageId === 'preset') window.PresetStageUI?.open({ onProfile: renderProfile }); else window.PresetStageUI?.close();
     if (pageId === 'pvp') loadPvp();
     if (pageId === 'event') loadEventDice();
+    if (pageId === '익스프레스') loadWinterExpress();
     if (pageId === '포인트 광산') loadPointMine();
     if (pageId === '퍼스널뽑기') loadPersonalDraw();
     if (pageId === '자물쇠') loadLockbox();
@@ -2800,6 +2801,18 @@ if ($('#inventorySearchClear')) $('#inventorySearchClear').onclick = () => {
     if (currentInventoryData) renderInventoryData(currentInventoryKind, currentInventoryData);
 };
 
+let winterExpress;
+async function loadWinterExpress() {
+    const root = $('#winterExpressRoot');
+    try {
+        const { mountWinterExpress } = await import('/static/winter-express.js');
+        winterExpress ||= mountWinterExpress(root, { el, api, postApi, showConfirm, setHeaderPoint });
+        await winterExpress.refresh();
+    } catch (error) {
+        root.replaceChildren(el('div', { class: 'empty err' }, error.message, el('button', { onclick: loadWinterExpress }, '다시 불러오기')));
+    }
+}
+
 async function loadPointMine() {
     const root = $('#pointMineRoot');
     if (!root) return;
@@ -4879,12 +4892,12 @@ function buildLimitRows(limitInfo) {
     if (!limitInfo) return [];
     const { limits, rec, globalCount } = limitInfo;
     const rows = [];
-    if (typeof limits.max === 'number')     rows.push({ label: '전체',  used: rec.max,    limit: limits.max    });
+    if (typeof limits.max === 'number')     rows.push({ label: '누적',  used: rec.max,    limit: limits.max    });
     if (typeof limits.daily === 'number')   rows.push({ label: '일일',  used: rec.daily,   limit: limits.daily  });
     if (typeof limits.weekly === 'number')  rows.push({ label: '주간',  used: rec.weekly,  limit: limits.weekly });
     if (typeof limits.monthly === 'number') rows.push({ label: '월간',  used: rec.monthly, limit: limits.monthly });
     if (typeof limits.global === 'number')  rows.push({ label: '선착순', used: globalCount, limit: limits.global, isGlobal: true });
-    return rows;
+    return rows.map(row => row.isGlobal ? row : { ...row, label: (limitInfo.purchaseScope === 'character' ? '캐릭터당 ' : '계정당 ') + row.label });
 }
 
 function buildLimitDetail(limitInfo) {

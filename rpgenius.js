@@ -44,7 +44,7 @@ const BLESSING_DEFINITIONS = Object.freeze({
     rukim: Object.freeze({ key: 'rukim', name: '루킴의 축복', price: 990, durationMs: BLESSING_DURATION_MS })
 });
 const DATA_TABLE_NAME = 'rpgenius_data';
-const RPGENIUS_DATA_KEYS = ['Bundle', 'Coupon', 'Equipment', 'Item', 'Pack', 'Recipe', 'Shop', 'EliteState', 'Ices', 'Fashion', 'Auction', 'BuyOrder', 'Bait', 'ShopState', 'TradeLog', 'Patchnote', 'WorldBossState', 'VoteState', 'Pet', 'HotDealOverride', 'Logs', 'Ceil', 'Prob', 'PunchRank', 'PunchState', 'PointLogs', 'NameMatch', 'Banner', 'Capsule100', 'Quest', 'PointMine', 'Paradise', 'PersonalDraw', 'PeperoEvent'];
+const RPGENIUS_DATA_KEYS = ['Bundle', 'Coupon', 'Equipment', 'Item', 'Pack', 'Recipe', 'Shop', 'EliteState', 'Ices', 'Fashion', 'Auction', 'BuyOrder', 'Bait', 'ShopState', 'TradeLog', 'Patchnote', 'WorldBossState', 'VoteState', 'Pet', 'HotDealOverride', 'Logs', 'Ceil', 'Prob', 'PunchRank', 'PunchState', 'PointLogs', 'NameMatch', 'Banner', 'Capsule100', 'Quest', 'PointMine', 'Paradise', 'PersonalDraw', 'PeperoEvent', 'WinterExpress'];
 const VIEWMORE = '\u200e'.repeat(500);
 const pendingChecks = {};
 const CHARACTER_CARDS_PATH = path.join(__dirname, 'DB', 'RPGenius', 'CharacterCards.json');
@@ -11866,6 +11866,7 @@ function addEquipmentInventory(user, type, id) {
         if (data) entry.rolled = rollSupportEquipmentStats(data);
     }
     user.inventory.equipment.push(entry);
+    return entry;
 }
 
 function grantArtifact(user, rarity) {
@@ -13660,6 +13661,7 @@ async function useItem(user, itemName, countArg, options = {}) {
         }
     }
     if (item.type == '사용') {
+        if (item.use === '101레벨점핑' && useCount !== 1) return '❌ 점핑권은 한 번에 1개만 사용할 수 있습니다.';
         if (item.use == '축복사용권' && useCount != 1) return '❌ 한 번에 1개만 사용할 수 있습니다.';
         if (item.use == '축복사용권' && (!BLESSING_DEFINITIONS[item.blessing] || ![1, 7, 30].includes(Number(item.durationDays)))) return '❌ 축복 사용권 정보가 올바르지 않습니다.';
         if (item.use == '변환' && useCount != 1) return '❌ 한 번에 1개만 사용할 수 있습니다.';
@@ -13699,7 +13701,7 @@ async function useItem(user, itemName, countArg, options = {}) {
             const cards = user.inventory && Array.isArray(user.inventory.card) ? user.inventory.card : [];
             if (!cards.some(card => Number(card.id) != charId)) return '❌ 변환 가능한 캐릭터 카드가 없습니다.';
         }
-        if (item.use != '축복사용권' && item.use != '변환' && item.use != '캐릭터변환' && item.use != '만능캐릭터변환' && item.use != '전직캐릭터변환' && item.use != '각성캐릭터변환' && item.use != '전직프레스티지' && item.use != '스탯초기화' && item.use != '장신구선택권' && item.use != '보조장비리롤' && item.use != '아티팩트옵션변경' && item.use != '잠재능력부여' && item.use != '장비강화권' && item.use != '영혼석' && item.use != '보주' && item.use != '보주선택' && item.use != '스펙터' && item.use != '가위' && item.use != '생명수' && item.use != '초월업그레이드' && item.use != '초월선택' && item.use != '아이템선택' && itemId != EQUIPMENT_UPGRADER_ITEM_ID && item.name != '프레스티지 증표') return '❌ 사용할 수 없는 아이템입니다.';
+        if (item.use != '101레벨점핑' && item.use != '축복사용권' && item.use != '변환' && item.use != '캐릭터변환' && item.use != '만능캐릭터변환' && item.use != '전직캐릭터변환' && item.use != '각성캐릭터변환' && item.use != '전직프레스티지' && item.use != '스탯초기화' && item.use != '장신구선택권' && item.use != '보조장비리롤' && item.use != '아티팩트옵션변경' && item.use != '잠재능력부여' && item.use != '장비강화권' && item.use != '영혼석' && item.use != '보주' && item.use != '보주선택' && item.use != '스펙터' && item.use != '가위' && item.use != '생명수' && item.use != '초월업그레이드' && item.use != '초월선택' && item.use != '아이템선택' && itemId != EQUIPMENT_UPGRADER_ITEM_ID && item.name != '프레스티지 증표') return '❌ 사용할 수 없는 아이템입니다.';
     }
     if (item.type == '소모품') {
         for (const func of (item.use_func || [])) {
@@ -13767,6 +13769,19 @@ async function useItem(user, itemName, countArg, options = {}) {
         Object.keys(summary).forEach(key => lines.push(formatRewardSummaryEntry(key, summary[key])));
     }
     if (item.type == '사용') {
+        if (item.use === '101레벨점핑') {
+            if (user.level >= 101) {
+                user.garnet = Number(user.garnet || 0) + 100;
+                lines.push('- 100가넷 획득');
+            } else {
+                let needed = -Number(user.exp || 0);
+                for (let level = user.level || 1; level < 101; level++) needed += getMaxExpForLevel(level);
+                addExperience(user, needed);
+                lines.push('- 101레벨 달성!');
+            }
+            await commitProtectedUserChange(user, ['inventory', 'level', 'exp', 'statPoint', 'equipments', 'hp', 'mp', 'paradise', 'garnet', 'titles', 'titleProgress']);
+            return lines.join('\n');
+        }
         if (item.use == '축복사용권') {
             const days = Number(item.durationDays);
             const applied = extendBlessing(user, item.blessing, days * BLESSING_DAY_MS);
@@ -14303,6 +14318,10 @@ async function purchaseShopItem(user, shopType, indexArg, countArg, _out) {
                 instantPacks.set(reward, { pack, num: Number(gacha.num || 1) });
             }
             const cardRewards = bundleData.filter(reward => reward.type === '캐릭터카드');
+            if (shopItem.contentKey === 'winter-2026') {
+                const needed = cardRewards.reduce((sum, reward) => sum + Number(reward.count?.max ?? reward.count ?? 1), 0) * count * Number(shopItem.count || 1);
+                if (getRemainingCardInventorySpace(user) < needed) return '❌ 캐릭터 카드 인벤토리 공간이 부족합니다. (필요 ' + comma(needed) + '칸)';
+            }
             if (cardRewards.some(reward => !buildCharacterCardReward(reward))) return '❌ 처리할 수 없는 캐릭터 카드 보상입니다.';
         }
     }
@@ -14375,7 +14394,7 @@ async function purchaseShopItem(user, shopType, indexArg, countArg, _out) {
     if (typeof limits.weekly == 'number') rec.weekly = Number(rec.weekly || 0) + count;
     if (typeof limits.monthly == 'number') rec.monthly = Number(rec.monthly || 0) + count;
 
-    if (shopType === '레이드' || ['artifact-package', 'rando-release-package', '2026-autumn-release-package', '2026-pepero-package'].includes(shopItem.contentKey)) {
+    if (shopType === '레이드' || ['artifact-package', 'rando-release-package', '2026-autumn-release-package', '2026-pepero-package', 'winter-2026'].includes(shopItem.contentKey)) {
         try { await commitProtectedUserChange(user, ['inventory', 'boundItems', 'gold', 'garnet', 'point', 'mileage', 'shopPurchases', 'characterShopPurchases']); }
         catch (error) { console.error('[raid shop] purchase:', error.name); return '❌ 보유 정보가 변경되었거나 저장하지 못했습니다. 상점을 다시 불러와주세요.'; }
     } else {
@@ -18251,7 +18270,7 @@ module.exports = {
     getDungeonConfigurationError,
     buildCharacterCardReward,
     getRaidUnlockError,
-    getArtifactView, grantArtifact, rerollArtifactForUser, commitProtectedUserChange,
+    addEquipmentInventory, getArtifactView, grantArtifact, rerollArtifactForUser, commitProtectedUserChange,
     tickTrainingCombat,
     getCardSaleSelection,
     getDisassemblePreviewData,

@@ -1077,8 +1077,8 @@ function shopEntryRow(entry, displayIndex, onDelete) {
     limitRow.appendChild(el('span', { class: 'lab shop-limit-title' }, '구매 제한 · 0은 무제한'));
     const purchaseScope = el('select', { class: 'nf' });
     purchaseScope.appendChild(el('option', { value: '' }, '기본값'));
-    purchaseScope.appendChild(el('option', { value: 'account' }, '계정 공용'));
-    purchaseScope.appendChild(el('option', { value: 'character' }, '캐릭터별'));
+    purchaseScope.appendChild(el('option', { value: 'account' }, '계정당'));
+    purchaseScope.appendChild(el('option', { value: 'character' }, '캐릭터당'));
     purchaseScope.value = entry.purchaseScope || '';
     purchaseScope.onchange = () => { if (purchaseScope.value) entry.purchaseScope = purchaseScope.value; else delete entry.purchaseScope; };
     limitRow.appendChild(el('label', { class: 'shop-field' }, '구매 제한 단위', purchaseScope));
@@ -3932,6 +3932,7 @@ if ($('#pkgCreate')) {
             rewards: pkgRewards,
             shopType,
             price: { goods: $('#pkgGoods').value, amount },
+            purchaseScope: $('#pkgPurchaseScope').value,
             withImage: !!$('#pkgImage').files[0],
             limits
         };

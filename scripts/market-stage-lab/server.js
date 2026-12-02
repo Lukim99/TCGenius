@@ -5,6 +5,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { randomCardPreview } = require('../../shop_catalog');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PUBLIC = path.join(ROOT, 'public');
@@ -84,9 +85,11 @@ function bundleContents(item) {
         if (entry.type === '골드' || entry.type === '가넷') return { type: entry.type, name: entry.type, count, imgUrl: CURR[entry.type === '골드' ? 'gold' : 'garnet'] };
         if (entry.type === '캐릭터카드') {
             const id = Number(entry.card_id ?? entry.id ?? -1), data = CARDS[id], cardType = entry.card_type || '일반';
-            const star = entry.star && typeof entry.star === 'object' ? Number(entry.star.min || 1) - 1 : Number(entry.star || 0);
-            const starText = entry.star && typeof entry.star === 'object' && entry.star.min !== entry.star.max ? entry.star.min + '~' + entry.star.max + '성' : (star + 1) + '성';
-            if (!data) return { type: '캐릭터카드', cardType, name: starText + ' ' + (cardType === '일반' ? '' : cardType + ' ') + '랜덤 캐릭터 카드', count, label: '🃏' };
+            const range = typeof entry.star === 'object' ? entry.star : entry.range;
+            const displayStar = entry.display_star ?? entry.star_display;
+            const star = displayStar != null ? Number(displayStar) - 1 : range ? Number(range.min || 1) - 1 : Number(entry.star || 0);
+            const starText = displayStar == null && range?.max != null && range.min !== range.max ? range.min + '~' + range.max + '성' : (star + 1) + '성';
+            if (!data) return randomCardPreview(starText, cardType, count, itemImageUrl);
             return { type: '캐릭터카드', cardType, name: (cardType !== '일반' ? '[' + cardType + '] ' : '') + data.name + ' ' + starText, count, iconUrl: cardImageUrl({ id, star, type: cardType }), frameUrl: null };
         }
         return { type: entry.type, name: entry.type, count, label: '?' };

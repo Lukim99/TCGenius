@@ -496,6 +496,7 @@ details.collapsible .body{padding:12px}
       <div><label>가격</label><input id="pkgAmount" type="number" min="1" placeholder="4900"></div>
     </div>
     <div class="entry" style="margin-top:10px">
+      <label for="pkgPurchaseScope">구매 제한 단위</label><select id="pkgPurchaseScope" class="nf"><option value="account">계정당</option><option value="character">캐릭터당</option></select>
       <span class="lab">구매 제한 (0=무제한)</span>
       <span class="lab">누적</span><input class="nf" id="pkgLimitMax" type="number" min="0" value="1" style="width:80px;flex:0 0 auto">
       <span class="lab">일일</span><input class="nf" id="pkgLimitDaily" type="number" min="0" value="0" style="width:80px;flex:0 0 auto">

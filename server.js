@@ -101,6 +101,7 @@ const BANNER_TARGET_TABS = [
     { value: 'equipment-synthesis', label: '콘텐츠 · 장비합성' },
     { value: 'dex', label: '콘텐츠 · 도감' },
     { value: '레벨보상', label: '콘텐츠 · 레벨보상' },
+    { value: '익스프레스', label: '이벤트 / 알피짓 익스프레스' },
     { value: '포인트 광산', label: '이벤트 · 포인트 광산' },
     { value: '퍼스널뽑기', label: '이벤트 / 퍼스널뽑기' },
     { value: '자물쇠', label: '이벤트 · 자물쇠' },
@@ -1647,6 +1648,7 @@ server.get('/api/inventory/:kind/:name', requireUser, async (req, res) => {
 
 const EVENT_DICE_ITEM_NAME = '유생의 주사위';
 registerYutRoutes(server, { rpgenius, requireUser, getItemDisplayAssets });
+require('./winter_express').registerWinterExpress(server, { rpg: rpgenius, requireUser, getItemIconUrl, getEquipmentIconUrl });
 registerPointMineRoutes(server, { rpgenius, requireUser, getItemDisplayAssets, serializeItemUse });
 registerPersonalDrawRoutes(server, { rpgenius, requireUser, getItemDisplayAssets, getPetIconUrl, serializeItemUse });
 server.get('/api/pet/auto-potion', requireUser, async (req, res) => {
@@ -5909,7 +5911,8 @@ server.post('/api/admin/package/create', requireAdmin, async (req, res) => {
         items.push(newItem);
         const itemIndex = items.length - 1;
 
-        const shopEntry = { shopId: shopCatalog.newShopItemId(), type: '아이템', item_id: itemIndex, count: 1, price: { goods, amount } };
+        if (b.purchaseScope !== undefined && !['account', 'character'].includes(b.purchaseScope)) return res.status(400).json({ error: '구매 제한 단위를 확인해주세요.' });
+        const shopEntry = { shopId: shopCatalog.newShopItemId(), ...(b.purchaseScope ? { purchaseScope: b.purchaseScope } : {}), type: '아이템', item_id: itemIndex, count: 1, price: { goods, amount } };
         const limits = {};
         ['max', 'daily', 'weekly', 'monthly', 'global'].forEach(k => {
             const v = Math.floor(Number(b.limits && b.limits[k]));
@@ -6650,7 +6653,7 @@ function serializeCard(card, user, context) {
 }
 
 const WEB_ITEM_USE_KEYS = new Set([
-    '축복사용권', '아티팩트옵션변경', '바인드큐브',
+    '101레벨점핑', '축복사용권', '아티팩트옵션변경', '바인드큐브',
     '변환', '캐릭터변환', '만능캐릭터변환', '전직캐릭터변환', '각성캐릭터변환', '전직프레스티지',
     '스탯초기화', '장신구선택권',
     '보조장비리롤', '잠재능력부여', '장비강화권', '영혼석', '보주', '보주선택',
@@ -6668,7 +6671,7 @@ function isUsableInventoryItem(item) {
 const WEB_ITEM_USE_RESULT_KINDS = {
     '변환': 'transform', '캐릭터변환': 'transform', '만능캐릭터변환': 'transform', '전직캐릭터변환': 'transform', '각성캐릭터변환': 'transform',
     '장신구선택권': 'open', '아이템선택': 'open',
-    '축복사용권': 'effect', '스탯초기화': 'effect', '전직프레스티지': 'effect',
+    '101레벨점핑': 'effect', '축복사용권': 'effect', '스탯초기화': 'effect', '전직프레스티지': 'effect',
     '아티팩트옵션변경': 'modify', '보조장비리롤': 'modify', '잠재능력부여': 'modify', '장비강화권': 'modify', '영혼석': 'modify',
     '보주': 'modify', '보주선택': 'modify', '가위': 'modify', '생명수': 'modify',
     '초월업그레이드': 'modify', '초월선택': 'modify', '스펙터': 'modify'
@@ -7532,7 +7535,8 @@ function buildBundleContents(data) {
                 starForImg = Math.max(0, Number(entry.star || 0)); starText = (starForImg + 1) + '성';
             }
             const cardType = entry.card_type || entry.cardType || '일반';
-            if (!cardData) return { type: '캐릭터카드', cardType, name: starText + ' ' + (cardType === '일반' ? '' : cardType + ' ') + '랜덤 캐릭터 카드', count: countStr, label: '🃏' };
+            if (exactStar && starForImg === 9) starText = '제타';
+            if (!cardData) return shopCatalog.randomCardPreview(starText, cardType, countStr, getItemImageUrl);
             const iconUrl = getCardIconUrl({ id: cardId, star: starForImg, type: cardType, skin: entry.skin ? String(entry.skin) : '' }, { prestige: false });
             const name = exactStar ? rpgenius.formatUserCard({ id: cardId, star: starForImg, type: cardType, skin: entry.skin ? String(entry.skin) : '' }) : '[' + starText + '] ' + (cardType === '일반' ? '' : cardType + ' ') + cardData.name;
             return { type: '캐릭터카드', cardType, star: starForImg, name, count: countStr, iconUrl, frameUrl: null, label: iconUrl ? null : '🃏' };
@@ -8174,7 +8178,7 @@ function buildShopData(user) {
                 priceItemCount,
                 soldOut,
                 owned,
-                limitInfo: hasLimits ? { limits, rec, globalCount, remaining } : null,
+                limitInfo: hasLimits ? { limits, rec, globalCount, remaining, purchaseScope: shopCatalog.purchaseScope(item, rpgenius.getDataCache('Item', [])) } : null,
             };
         });
     }
@@ -9901,6 +9905,7 @@ function renderUserDashboard(sess, opts) {
   <div class="page" data-page="event">
     <section class="event-dice-panel"><div id="eventDiceRoot"></div></section>
   </div>
+  <div class="page" data-page="익스프레스"><section id="winterExpressRoot" aria-label="알피짓 익스프레스"></section></div>
   <div class="page" data-page="포인트 광산"><div id="pointMineRoot"></div></div>
   <div class="page" data-page="퍼스널뽑기"><div id="personalDrawRoot"></div></div>
   <div class="page" data-page="pvp">

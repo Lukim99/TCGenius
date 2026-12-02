@@ -78,4 +78,13 @@ function resetShopRecords(records, shopIds) {
     return changed;
 }
 
-module.exports = { purchaseScope, newShopItemId, legacyShopItemId, shopRecordAddress, readShopCatalog, validateShopCatalog, shopCatalogRevision, resetShopRecords };
+function randomCardPreview(starText, cardType, count, imageUrl) {
+    const grade = { '10성': '제타', '11성': '시그마', '12성': '오메가' }[starText] || starText;
+    const prefix = grade + (cardType === '일반' ? '' : ' ' + cardType);
+    const pack = ['일반', '전직', '각성'].includes(cardType)
+        && imageUrl(cardType === '각성' ? '번들' : '가챠', prefix + ' 카드팩.png');
+    return { type: '캐릭터카드', cardType, name: prefix + ' 랜덤 캐릭터 카드', count,
+        iconUrl: pack || imageUrl('가챠', '카드팩 상자.png') };
+}
+
+module.exports = { purchaseScope, newShopItemId, legacyShopItemId, shopRecordAddress, readShopCatalog, validateShopCatalog, shopCatalogRevision, resetShopRecords, randomCardPreview };

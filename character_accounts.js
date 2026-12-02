@@ -6,7 +6,7 @@ const SHARED_FIELDS = new Set([
     'gold', 'garnet', 'point', 'total_point', 'mileage', 'pointUsageOutbox',
     'usedCoupons', 'shopPurchases', 'lastAttendanceDate', 'blessings', 'prestige', 'jobPrestige',
     'unlockedTitles', 'titles', 'titleProgress', 'chuseok2026', 'personalDraw', 'pointMine', 'yut', 'yutEvent',
-    'eventDiceDropDaily', 'songpyeonDropDaily', 'pointMineDropDaily', 'peperoDropDaily', 'peperoEvent', 'huntingGold'
+    'eventDiceDropDaily', 'songpyeonDropDaily', 'pointMineDropDaily', 'peperoDropDaily', 'peperoEvent', 'winterExpress', 'huntingGold'
 ]);
 // 기존 사용자 저장 및 __loaded 스냅샷과 같은 JSON 표현으로 중첩 undefined를 정리한다.
 const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
