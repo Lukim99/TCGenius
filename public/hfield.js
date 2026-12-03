@@ -95,13 +95,13 @@
 
     class FieldAudio {
         constructor() {
-            this.storageKey = regularMode ? 'field-muted' : 'hfield-muted';
-            try { this.muted = localStorage.getItem(this.storageKey) === '1'; } catch (_) { this.muted = false; }
             this.context = null;
             this.bgm = new Audio();
             this.bgm.loop = true;
             this.bgm.volume = .2;
         }
+        // 소리 크기와 끄기는 계정 메뉴의 '전체 효과음', '전체 배경음'(sound-settings.js)이 정한다.
+        get muted() { return !!window.SoundSettings?.muted('sfx'); }
         unlock() {
             if (this.muted) return;
             const Context = window.AudioContext || window.webkitAudioContext;
@@ -116,17 +116,12 @@
         }
         hit() { this.play('hit' + Math.floor(Math.random() * 3), .48); }
         playBgm() {
-            if (this.muted || !state?.inField) return;
+            if (window.SoundSettings?.muted('bgm') || !state?.inField) return;
             const src = state.activeField?.bgmUrl || SOUNDS.bgm;
             if (this.bgm.getAttribute('src') !== src) this.bgm.src = src;
             this.bgm.play().catch(() => {});
         }
         stopBgm() { this.bgm.pause(); }
-        toggle() {
-            this.muted = !this.muted;
-            try { localStorage.setItem(this.storageKey, this.muted ? '1' : '0'); } catch (_) {}
-            if (this.muted) this.stopBgm(); else { this.unlock(); this.playBgm(); this.play('count', .32); }
-        }
         fanfare(tier) {
             if (this.muted) return;
             this.unlock();
@@ -815,6 +810,8 @@
             const flight = embedded && event.skillName === '돌 던지기' && !reducedMotion ? 280 : 0;
             const skillAudience = event.action === 'skill' && effectCatalog && effectCatalog.skillTarget ? effectCatalog.skillTarget(event) : event.action === 'skill' ? 'target' : null;
             const player = this.playerEffectPoint('actor');
+            // 광폭: 컷인이 도는 동안 시전자에게 점화 장면을 먼저 낸다. 스킬 장면은 그 뒤(fxAfter)에 시작한다.
+            if (this.fx && cut > 0 && event.berserkCutscene) { const after = this.fxAfter; this.fxAfter = 0; this.playFx(player.x, player.y, ['berserk:ignite'], { role: 'actor', event: Object.assign({}, event, { cutMs: cut }) }); this.fxAfter = after; }
             this.attackAt = now; this.attackKind = skillAudience === 'actor' ? 'buff' : event.action || 'attack';
             const outgoingHits = Array.isArray(event.hits) ? event.hits.filter(hit => Number(hit && hit.damage || 0) > 0) : [];
             const receivedHits = Array.isArray(event.receivedHits) ? event.receivedHits.filter(hit => Number(hit && hit.damage || 0) > 0) : [];
@@ -960,7 +957,8 @@
         actionButton(x,y,w,h,opts){
             const c=this.ctx,o=opts||{},kind=o.kind||'skill',disabled=!!o.disabled;
             this.cutPath(x,y,w,h,kind==='attack'?12:7);const g=c.createLinearGradient(x,y,x,y+h);
-            if(kind==='attack'){g.addColorStop(0,disabled?'#3d3233':'#dd5a4e');g.addColorStop(.55,disabled?'#282327':'#9e241e');g.addColorStop(1,'#42100d');}
+            if(kind==='rage'){g.addColorStop(0,'#cb511e');g.addColorStop(1,'#682017');}
+            else if(kind==='attack'){g.addColorStop(0,disabled?'#3d3233':'#dd5a4e');g.addColorStop(.55,disabled?'#282327':'#9e241e');g.addColorStop(1,'#42100d');}
             else if(kind==='gold'){g.addColorStop(0,disabled?'#34312c':'#f0c56e');g.addColorStop(1,disabled?'#1b1b1d':'#a85f12');}
             else{g.addColorStop(0,disabled?'#272b32':'#252b36');g.addColorStop(1,disabled?'#15171c':'#11151d');}
             c.fillStyle=g;c.fill();c.strokeStyle=disabled?'rgba(100,105,115,.48)':kind==='attack'?'rgba(255,170,155,.85)':kind==='gold'?'rgba(255,225,154,.9)':'rgba(232,176,75,.58)';c.lineWidth=1;c.stroke();
@@ -969,12 +967,15 @@
             // 다른 카드에서 빌려 온 스킬(천상 두 가지 정체성)은 그 카드 이름을 오른쪽 위에 작게 붙인다.
             if(o.tag)this.text(o.tag,x+w-6,y+9,8,800,'right',disabled?'#6f6880':'#c9a8ff',w-22);
             const labelX=x+w*(Number(o.labelRatio)||.5),labelY=y+h*(Number(o.labelYRatio)||(o.sub?.42:.51)),labelSize=kind==='gold'?19:kind==='attack'?18:Math.min(13,Math.max(10,w*.16)),labelColor=disabled?'#747982':kind==='gold'?'#261704':'#f4f1e8';
-            if(kind==='gold'||kind==='attack')this.gameText(o.label,labelX,labelY,labelSize,'center',labelColor,w-12);else this.text(o.label,labelX,labelY,labelSize,900,'center',labelColor,w-12);
-            if(o.sub)this.text(o.sub,labelX,y+h*.72,9,700,'center',disabled?'#626771':kind==='gold'?'#3e290c':'#9da5b3',w-10);
+            // 광폭 버튼: 글자 대신 원형 충전 계기를 그리고, 스킬 이름은 그 아래에 작게 둔다.
+            const dialR=Math.min(w*.34,h*.33),dial=o.rage&&effectCatalog&&effectCatalog.drawRageDial?effectCatalog.drawRageDial(c,x+w/2,y+h*.44,dialR,o.rage,o.now,{wait:o.wait,dim:disabled&&!(o.rage.activeUntil>o.now)}):null;
+            if(dial){this.gameText(effectCatalog.rageDialText(dial),x+w/2,y+h*.44+1,dial.ready?dialR*.6:dialR*.74,'center',dial.active?'#fff3c4':dial.ready?'#ffe9a8':'#f4f1e8',dialR*1.5);this.text(o.label,x+w/2,y+h-8,9,800,'center',disabled&&!dial.active?'#8f949e':'#f4f1e8',w-8);}
+            else if(kind==='gold'||kind==='attack')this.gameText(o.label,labelX,labelY,labelSize,'center',labelColor,w-12);else this.text(o.label,labelX,labelY,labelSize,900,'center',labelColor,w-12);
+            if(o.sub&&!dial)this.text(o.sub,labelX,y+h*.72,9,700,'center',disabled?'#626771':kind==='gold'?'#3e290c':'#9da5b3',w-10);
             if(o.cooldown>0){this.cutPath(x,y,w,h,kind==='attack'?12:7);c.fillStyle='rgba(0,0,0,.64)';c.fill();this.gameText(o.cooldown<10?o.cooldown.toFixed(1):Math.ceil(o.cooldown),x+w/2,y+h/2,16,'center','#ffe28a');}
             if(!disabled)this.region(x,y,w,h,o.action,o.label);
         }
-        topControls(w){const p=w<650?12:22,bw=42,bh=34;this.panel(p,p,bw,bh,'rgba(170,180,194,.45)');this.line(p+25,p+9,p+15,p+17,'#e4e8ed',2);this.line(p+15,p+17,p+25,p+25,'#e4e8ed',2);this.region(p,p,bw,bh,()=>backOrLeave());const x=w-p-bw;this.panel(x,p,bw,bh,'rgba(170,180,194,.45)');const sx=x+20;this.line(sx-7,p+14,sx-2,p+14,'#e4e8ed',2);this.line(sx-2,p+14,sx+4,p+9,'#e4e8ed',2);this.line(sx+4,p+9,sx+4,p+25,'#e4e8ed',2);if(!audio.muted){this.ctx.beginPath();this.ctx.arc(sx+5,p+17,8,-.8,.8);this.ctx.strokeStyle='#e4e8ed';this.ctx.stroke();}else this.line(sx-7,p+9,sx+10,p+26,'#e0655c',2);this.region(x,p,bw,bh,()=>audio.toggle());}
+        topControls(w){const p=w<650?12:22,bw=42,bh=34;this.panel(p,p,bw,bh,'rgba(170,180,194,.45)');this.line(p+25,p+9,p+15,p+17,'#e4e8ed',2);this.line(p+15,p+17,p+25,p+25,'#e4e8ed',2);this.region(p,p,bw,bh,()=>backOrLeave());}
         bossHud(w){
             if(!state||!state.inField)return;
             const narrow=w<650,bw=Math.min(narrow?w-120:720,w*.72),x=(w-bw)/2,y=embedded?(state.paradiseRelics&&w>=700?120:78):narrow?13:16;
@@ -1008,14 +1009,14 @@
         actions(w,h){
             if(!state||!state.inField)return;
             const narrow=w<650,now=Date.now()+clockOffset,actionLeft=Math.max(0,Number(state.nextActionAt||0)-now)/1000;
-            const all=state.skills||[],limit=narrow?4:7,pages=embedded?Math.max(1,Math.ceil(all.length/limit)):1;
+            const all=state.skills||[],limit=narrow?4:7,pages=Math.max(1,Math.ceil(all.length/limit));
             this.skillPage=clamp(this.skillPage||0,0,pages-1);
             const skills=all.slice(this.skillPage*limit,(this.skillPage+1)*limit),gap=narrow?5:7,maxW=Math.min(narrow?w-24:780,w-40),y=h-(narrow?82:76)-(embedded?50:0),ah=narrow?68:62,attackW=narrow?86:122,sw=skills.length?Math.min(narrow?62:94,(maxW-attackW-gap*skills.length)/skills.length):0,usedW=skills.length*sw+gap*skills.length+attackW,x=(w-usedW)/2;
             if(pages>1)this.actionButton(w/2-65,y-33,130,27,{label:'스킬 '+(this.skillPage+1)+' / '+pages+'  ›',sub:'',key:'',disabled:busy,action:()=>{this.skillPage=(this.skillPage+1)%pages;}});
             skills.forEach((skill,index)=>{
-                const left=Math.max(actionLeft,(Number(skill.cooldownEnd||0)-now)/1000),mpLow=Number(state.player.resource??state.player.mp)<Number(skill.mpCost||0),disabled=busy||left>0||mpLow||state.player.incapacitated||!!skill.disabledReason;
-                const sub=skill.disabledReason?(skill.disabledReason.includes('봉인')?'봉인':skill.disabledReason):skill.hpCost?'HP '+number(skill.hpCost):Number(skill.mpCost||0)+' '+(skill.resourceLabel||state.player.resourceLabel||'MP');
-                this.actionButton(x+index*(sw+gap),y,sw,ah,{label:skill.name.slice(0,6),sub,key:String(index+1),tag:skill.sourceCard||'',disabled,cooldown:Math.max(0,left),action:()=>useSkill(skill.name)});
+                const left=Math.max(actionLeft,(Number(skill.cooldownEnd||0)-now)/1000),mpLow=Number(state.player.resource??state.player.mp)<Number(skill.mpCost||0),disabled=busy||left>0||mpLow||state.player.incapacitated||!!skill.disabledReason||skill.rage?.readyAt>now;
+                const sub=skill.rage?'':skill.disabledReason?(skill.disabledReason.includes('봉인')?'봉인':skill.disabledReason):skill.hpCost?'HP '+number(skill.hpCost):Number(skill.mpCost||0)+' '+(skill.resourceLabel||state.player.resourceLabel||'MP');
+                this.actionButton(x+index*(sw+gap),y,sw,ah,{label:skill.name.slice(0,6),sub,kind:skill.rage&&(skill.rage.activeUntil>now||skill.rage.readyAt<=now&&!(Number(skill.cooldownEnd||0)>now))?'rage':'skill',key:String(index+1),tag:skill.sourceCard||'',disabled,cooldown:skill.rage?0:Math.max(0,left),rage:skill.rage,now,wait:(Number(skill.cooldownEnd||0)-now)/1000,action:()=>useSkill(skill.name)});
             });
             const ax=x+usedW-attackW;
             this.actionButton(ax,y,attackW,ah,{label:'공격',sub:narrow?'J':'SPACE / J',key:'J',kind:'attack',disabled:busy||actionLeft>0||state.player.incapacitated||now<Number(state.player.basicUntil||0),cooldown:Math.max(actionLeft,(Number(state.player.basicUntil||0)-now)/1000),action:()=>attack()});
@@ -1274,7 +1275,7 @@
     }
 
     const audio = embedded ? {
-        // 연출 엔진의 효과음도 낙원의 소리 끄기 설정을 따른다.
+        // 연출 엔진의 효과음도 낙원과 같은 전체 효과음 설정을 따른다.
         get muted() { return !!window.ParadiseAudio?.muted; },
         play(name, volume) { if (SOUNDS[name]) window.ParadiseAudio.playUrl(SOUNDS[name], volume); },
         hit() { this.play('hit' + Math.floor(Math.random() * 3), .48); }
@@ -1290,7 +1291,7 @@
             onAction: null,
             // 마지막으로 그린 내 정보 카드와 적 체력 막대의 자리(화면 좌표). 낙원 화면이 증강 상태를 그 곁에 놓는다.
             hudRects() { return { player: hud.playerRect || null, target: hud.bossRect || null }; },
-            prepare(card) { if (['전직', '각성'].includes(card?.type)) ultimateCutscene?.prepare(card.classInfo?.skills, card.name); },
+            prepare(card) { if (['전직', '각성', '광폭'].includes(card?.type)) ultimateCutscene?.prepare(card.classInfo?.skills, card.name); },
             update(next, events, id, quiet = false) {
                 const previous = state;
                 if (runId !== id) { seen.clear(); initialized = false; runId = id; hud.skillPage = 0; ultimateCutscene?.reset(); }
@@ -1466,7 +1467,7 @@
     function showTickEvents(events,previous){(events||[]).forEach((event,index)=>{const damage=Number(event.damage||0),kills=Number(event.killedCount||0);if(!(damage>0||kills>0||event.phaseChanged||event.cleared||event.defeated||event.source==='무한홀덤덱'))return;setTimeout(()=>{if(event.source==='무한홀덤덱'&&renderer)renderer.animate(event,previous);const lead=(damage>0||kills>0)&&renderer&&event.source!=='무한홀덤덱'&&typeof renderer.tickHit==='function'?renderer.tickHit(previous,event)||0:0,land=()=>{hud.addDamage(Object.assign({},event,{skillName:event.skillName||event.source||'',damage,killedCount:kills}),previous);if(damage>0||kills>0){hud.impact(!!event.criticalCount);audio.hit();if(event.criticalCount)audio.play('crit',.82);}};if(lead>0)setTimeout(land,lead);else land();if(regularMode&&event.eliteEncountered){if(renderer)renderer.startEliteIntro(kills);hud.showBanner('엘리트 조우',event.eliteName||'잡몹들을 밀어내며 등장합니다');audio.play('start',.82);hud.impact(true);}else if(regularMode&&event.eliteDefeated){if(renderer)renderer.startMobReturn();hud.showBanner('엘리트 처치','잡몹들이 다시 몰려듭니다');audio.play('clear',.82);hud.impact(true);if((event.rewards||[]).length)setTimeout(()=>showRewards(event.rewards),1450);}else if(!regularMode&&event.phaseChanged){hud.showBanner('결계 발동','기둥 두 개를 파괴하세요');audio.play('start',.68);hud.impact(true);}if(event.cleared&&(!dailyMode||lastDailyClearKey!==state.daily.date+':'+state.daily.finishedAt)){if(dailyMode)lastDailyClearKey=state.daily.date+':'+state.daily.finishedAt;showRewards(event.rewards||[],event);}if(event.defeated){hud.showBanner('전투 패배');audio.play('fail',.72);}},index*140);addLog(event.source==='무한홀덤덱'?event.message:(event.source||'소환수')+' → '+(damage>0?CombatAmounts.compact(damage)+(event.criticalCount?' 치명타 피해':' 피해'):'')+(kills>0?' · '+number(kills)+'마리 처치':''));});}
     async function sync(quiet){if(busy||syncing)return;syncing=true;const version=requestVersion;try{const previous=state,next=await request(apiBase);if(busy||version!==requestVersion)return;applyState(next,{deferBgm:hud.inEntryTransition()});if(previous&&previous.inField&&!hud.inEntryTransition()){showTickEvents(next.events,previous);if(regularMode&&next.inField&&previous.phase!==next.phase&&!(next.events||[]).some(event=>event&&(event.eliteEncountered||event.eliteDefeated))){const event={action:'tick',eliteEncountered:previous.phase==='normal'&&next.phase==='elite',eliteDefeated:previous.phase==='elite'&&next.phase==='normal'};if(renderer)renderer.animate(event,previous);hud.showBanner(event.eliteEncountered?'엘리트 조우':'엘리트 처치',event.eliteEncountered?'잡몹들을 밀어내며 등장합니다':'잡몹들이 다시 몰려듭니다');}}recoverDailyClear(next);if(quiet&&previous&&previous.inField&&!next.inField){addLog('전투가 종료되었습니다.');audio.stopBgm();}}catch(error){if(!quiet)addLog(error.message,'bad');}finally{syncing=false;}}
 
-    document.addEventListener('keydown',event=>{if(trainingEditor){event.preventDefault();if(trainingEditor.edit)trainingNumberKey(event.key);else if(event.key==='Escape')trainingEditor=null;return;}if(event.repeat)return;audio.unlock();const key=event.key.toLowerCase();if(hud.inConsumableMenu()){event.preventDefault();if(key==='escape'||event.code==='KeyP'){hud.closeConsumables();return;}if(key==='arrowleft'){hud.changeConsumablePage(-1,innerWidth,innerHeight);return;}if(key==='arrowright'){hud.changeConsumablePage(1,innerWidth,innerHeight);return;}if(/^[0-9]$/.test(key)){hud.useConsumableAt(key==='0'?9:Number(key)-1,innerWidth,innerHeight);}return;}if(event.code==='KeyP'&&state&&state.inField&&!trainingMode){event.preventDefault();hud.toggleConsumables();return;}if(trainingMode&&key==='s'){event.preventDefault();openTrainingEditor();return;}if(key===' '||key==='j'){event.preventDefault();attack();return;}if(key==='e'&&state&&!state.inField){enter(false);return;}if(key==='escape'){event.preventDefault();backOrLeave();return;}if(/^[1-9]$/.test(key)&&state&&state.inField){const skill=state.skills[Number(key)-1];if(skill)useSkill(skill.name);}});
+    document.addEventListener('keydown',event=>{if(trainingEditor){event.preventDefault();if(trainingEditor.edit)trainingNumberKey(event.key);else if(event.key==='Escape')trainingEditor=null;return;}if(event.repeat)return;audio.unlock();const key=event.key.toLowerCase();if(hud.inConsumableMenu()){event.preventDefault();if(key==='escape'||event.code==='KeyP'){hud.closeConsumables();return;}if(key==='arrowleft'){hud.changeConsumablePage(-1,innerWidth,innerHeight);return;}if(key==='arrowright'){hud.changeConsumablePage(1,innerWidth,innerHeight);return;}if(/^[0-9]$/.test(key)){hud.useConsumableAt(key==='0'?9:Number(key)-1,innerWidth,innerHeight);}return;}if(event.code==='KeyP'&&state&&state.inField&&!trainingMode){event.preventDefault();hud.toggleConsumables();return;}if(trainingMode&&key==='s'){event.preventDefault();openTrainingEditor();return;}if(key===' '||key==='j'){event.preventDefault();attack();return;}if(key==='e'&&state&&!state.inField){enter(false);return;}if(key==='escape'){event.preventDefault();backOrLeave();return;}if(/^[1-9]$/.test(key)&&state&&state.inField){const skill=state.skills[(hud.skillPage||0)*(innerWidth<650?4:7)+Number(key)-1];if(skill)useSkill(skill.name);}});
     document.addEventListener('visibilitychange',()=>{if(document.hidden)audio.stopBgm();else{sync(true);if(!hud.inEntryTransition())audio.playBgm();}});
     window.addEventListener('beforeunload',()=>audio.stopBgm());
 

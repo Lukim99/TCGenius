@@ -456,12 +456,11 @@
             }
             const bw = mobile ? 104 : 150; bar(64, 45, bw, 5, run.distortion, 100, run.distortion >= 75 ? '#e0646b' : '#a07ad6'); text(ctx, `뒤틀림 ${run.distortion}`, 72 + bw, 48, 12, run.distortion >= 75 ? '#f0a0a4' : '#b4bcc4', 'left', 600);
         } else text(ctx, '낙원', 64, 34, 22, '#f2e6c8', 'left', 800);
-        const rankW = mobile ? 56 : 88, rankX = w - 60 - rankW;
+        const rankW = mobile ? 56 : 88, rankX = w - 16 - rankW;
         if (!hell) {
         if (!mobile) { text(ctx, `주간 최고 ${state.weekly.bestFloor ? state.weekly.bestFloor + '층' : '—'}`, rankX - 14, 26, 13, '#e4d09c', 'right', 600); text(ctx, `전투력 ${fmt(p.combatPower)}`, rankX - 14, 44, 12, '#a3b2b8', 'right'); }
         hitButton(rankX, 16, rankW, 36, '주간 순위', () => { overlay = 'ranking'; overlayPage = 0; fetchRanking(); }, { glyph: mobile ? '순위' : '주간 순위' });
         }
-        hitButton(w - 52, 16, 36, 36, audio.muted ? '소리 켜기' : '소리 끄기', () => audio.toggle(), { glyph: '♪', strike: audio.muted, size: 15 });
         if (run?.status === 'active' && run.timer) {
             const ms = Math.max(0, run.timer.remainingMs - (run.timer.paused ? 0 : now() - state.serverTime)), seconds = Math.ceil(ms / 1000);
             const label = `${run.timer.paused ? 'Ⅱ  ' : ''}${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;

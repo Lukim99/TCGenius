@@ -10,7 +10,7 @@ const ABILITIES = {
 };
 const TYPES = ['mainStar', 'slotStar', 'element', 'equipmentRarity', 'character', 'cardType'];
 const RARITIES = ['일반', '레어', '유니크', '레전더리', '초월', '신화', '고유'];
-const FORMS = ['일반', '전직', '각성'];
+const FORMS = ['일반', '전직', '각성', '광폭'];
 const BONUSES = [
     { threshold: 10, key: 'finalDamage', value: .08, label: '최종 피해 +8%' },
     { threshold: 15, key: 'atk', value: .12, label: '공격력 +12%' },

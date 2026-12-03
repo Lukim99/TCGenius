@@ -42,15 +42,10 @@ html:has(.dispatch-screen){overflow:hidden}
 
 /* 위쪽 띠 */
 .dispatch-top{position:absolute;z-index:3;left:0;right:0;top:0;min-height:calc(var(--bar) + env(safe-area-inset-top));display:flex;align-items:center;gap:clamp(8px,1.6vw,20px);padding:env(safe-area-inset-top) calc(var(--pad) + env(safe-area-inset-right)) 0 calc(var(--pad) + env(safe-area-inset-left));background:linear-gradient(180deg,rgba(7,9,13,.92),rgba(7,9,13,.55) 70%,transparent)}
-.dispatch-exit,.dispatch-mute,.dispatch-switch{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 13px;border:1px solid var(--line);background:rgba(10,13,18,.72);font-size:13px;flex:none;transition:background .15s,border-color .15s}
+.dispatch-exit,.dispatch-switch{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 13px;border:1px solid var(--line);background:rgba(10,13,18,.72);font-size:13px;flex:none;transition:background .15s,border-color .15s}
 .dispatch-exit{padding-left:8px}
-.dispatch-mute{width:40px;padding:0}
 .dispatch-screen .dispatch-top button:hover{background:rgba(44,38,24,.9);border-color:var(--gold)}
 .dispatch-top svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.dispatch-mute .cut{display:none}
-.dispatch-mute[aria-pressed=false]{color:#9099a6}
-.dispatch-mute[aria-pressed=false] .wave{display:none}
-.dispatch-mute[aria-pressed=false] .cut{display:inline}
 .dispatch-title{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 14px;min-width:0;flex:1}
 .dispatch-title h1{font-size:clamp(19px,2.4vw,26px);font-weight:800;letter-spacing:.14em}
 .dispatch-who-line{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;font-size:13px;min-width:0}

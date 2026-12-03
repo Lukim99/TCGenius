@@ -197,11 +197,10 @@ function createThrowScene(host) {
 }
 
 export function mountYut(root) {
-    let state = null, busy = false, pending = null, scene = null, paused = false, sound = true, audio = null;
+    let state = null, busy = false, pending = null, scene = null, paused = false, audio = null;
     const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches || paused;
     root.innerHTML = `<section class="yut-game">
-        <div class="yut-header"><h1><img class="yut-title-art" src="/rpg-ui?file=%EC%9C%B7%EB%86%80%EC%9D%B4%2Ftitle.png" alt="윷놀이 이벤트" width="2172" height="724"></h1><div class="yut-header-tools"><span class="yut-laps">완주 <strong class="yut-lap-count">0회</strong></span>
-        <button type="button" class="yut-sound" aria-pressed="true">소리 켜짐</button></div></div>
+        <div class="yut-header"><h1><img class="yut-title-art" src="/rpg-ui?file=%EC%9C%B7%EB%86%80%EC%9D%B4%2Ftitle.png" alt="윷놀이 이벤트" width="2172" height="724"></h1><div class="yut-header-tools"><span class="yut-laps">완주 <strong class="yut-lap-count">0회</strong></span></div></div>
         <div class="yut-arena"><div class="yut-board-column"><div class="yut-board">
         <img class="yut-board-art" src="/rpg-ui?file=%EC%9C%B7%EB%86%80%EC%9D%B4%2Fboard-simple.png" alt="나무에 바깥길과 대각선 지름길이 새겨진 윷판">
         <span class="yut-start-label">출발</span><div class="yut-token" role="img" aria-label="내 말, 출발 대기"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="currentColor"><ellipse cx="16" cy="9" rx="4.5" ry="7"/><ellipse cx="16" cy="9" rx="4.5" ry="7" transform="rotate(72 16 16)"/><ellipse cx="16" cy="9" rx="4.5" ry="7" transform="rotate(144 16 16)"/><ellipse cx="16" cy="9" rx="4.5" ry="7" transform="rotate(216 16 16)"/><ellipse cx="16" cy="9" rx="4.5" ry="7" transform="rotate(288 16 16)"/></g><circle cx="16" cy="16" r="3" fill="#c288aa"/></svg></div>
@@ -225,14 +224,14 @@ export function mountYut(root) {
     }
     for (let i = 0; i < 4; i++) q('.yut-idle-sticks').append(image('/item-image?dir=%EC%9D%B4%EB%B2%A4%ED%8A%B8&file=%EC%9C%B7.png', '', ''));
     function tone(frequency, duration = 0.1, type = 'sine', volume = 0.06) {
-        if (!sound || !audio || paused) return;
+        if (window.SoundSettings?.muted('sfx') || !audio || paused) return;
         const oscillator = audio.createOscillator(), gain = audio.createGain();
         oscillator.type = type; oscillator.frequency.setValueAtTime(frequency, audio.currentTime);
         gain.gain.setValueAtTime(volume, audio.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + duration);
         oscillator.connect(gain); gain.connect(audio.destination); oscillator.start(); oscillator.stop(audio.currentTime + duration);
     }
     function throwSound(kind, strength) {
-        if (!sound || !audio || paused) return;
+        if (window.SoundSettings?.muted('sfx') || !audio || paused) return;
         const release = kind === 'release', duration = release ? 0.24 : 0.065;
         const buffer = audio.createBuffer(1, Math.ceil(audio.sampleRate * duration), audio.sampleRate);
         const samples = buffer.getChannelData(0);
@@ -248,16 +247,10 @@ export function mountYut(root) {
         if (!release) tone(190 + Math.random() * 100, 0.07, 'triangle', 0.035 * strength);
     }
     async function prepareAudio() {
-        if (sound) {
-            try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); await audio.resume(); }
-            catch (_) { sound = false; }
-        }
-        q('.yut-sound').textContent = sound ? '소리 켜짐' : '소리 꺼짐';
-        q('.yut-sound').setAttribute('aria-pressed', String(sound));
+        if (window.SoundSettings?.muted('sfx')) return;
+        try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); await audio.resume(); }
+        catch (_) { audio = null; }
     }
-    q('.yut-sound').onclick = async () => {
-        sound = !sound; await prepareAudio(); tone(660);
-    };
     function place(position) {
         const [x, y] = POINTS[position];
         token.style.left = x + '%'; token.style.top = y + '%';

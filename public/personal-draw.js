@@ -23,13 +23,12 @@ async function request(action = '', body) {
 }
 
 export function mountPersonalDraw(root, onPoints = () => {}) {
-    let state, phase = 'idle', paused = false, pending = null, charge, frame, audio, muted = false;
+    let state, phase = 'idle', paused = false, pending = null, charge, frame, audio;
     let generation = 0, dialog;
     const popSheet = new Image(); popSheet.src = asset('fx/cover_pop_crown_atlas.png');
     const popReady = popSheet.decode().catch(() => null);
-    try { muted = localStorage.getItem('personal-draw-muted') === 'true'; } catch (_) {}
     root.innerHTML = `<section class="pd-shell" aria-label="퍼스널뽑기">
-      <div class="pd-topline"><span>RPGENIUS</span><div><button type="button" class="pd-help">이용 안내</button><button type="button" class="pd-crafting">제작식</button><button type="button" class="pd-sound" aria-label="효과음 설정"></button></div></div>
+      <div class="pd-topline"><span>RPGENIUS</span><div><button type="button" class="pd-help">이용 안내</button><button type="button" class="pd-crafting">제작식</button></div></div>
       <div class="pd-layout">
         <header class="pd-hero"><div><h1>퍼스널<span>뽑기</span></h1></div><img src="${asset('scene/capsule.png')}" alt="별빛이 담긴 캡슐"></header>
         <div class="pd-board-column">
@@ -68,13 +67,13 @@ export function mountPersonalDraw(root, onPoints = () => {}) {
         $('.pd-retry').hidden = !pending || value !== 'idle';
     }
     function unlockAudio() {
-        if (muted) return;
+        if (window.SoundSettings?.muted('sfx')) return;
         const Context = window.AudioContext || window.webkitAudioContext;
         if (!Context) return;
         audio ||= new Context(); audio.resume().catch(() => {});
     }
     function tone(frequency, duration = .1, offset = 0, type = 'sine', volume = .06, end = frequency) {
-        if (!audio || muted || paused) return;
+        if (!audio || window.SoundSettings?.muted('sfx') || paused) return;
         const time = audio.currentTime + offset, oscillator = audio.createOscillator(), gain = audio.createGain();
         oscillator.type = type; oscillator.frequency.setValueAtTime(frequency, time); oscillator.frequency.exponentialRampToValueAtTime(Math.max(30, end), time + duration);
         gain.gain.setValueAtTime(.001, time); gain.gain.exponentialRampToValueAtTime(volume, time + .012); gain.gain.exponentialRampToValueAtTime(.001, time + duration);
@@ -88,10 +87,6 @@ export function mountPersonalDraw(root, onPoints = () => {}) {
         if (kind === 'first') [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => tone(f, .7, i * .12, 'sine', .07));
         if (kind === 'refresh') { tone(180, .5, 0, 'triangle', .04, 1200); tone(1046, .6, .3, 'sine', .035); }
     }
-    const soundButton = $('.pd-sound');
-    function soundLabel() { soundButton.textContent = muted ? '소리 꺼짐' : '소리 켜짐'; soundButton.setAttribute('aria-pressed', String(!muted)); }
-    soundLabel();
-    soundButton.onclick = () => { muted = !muted; try { localStorage.setItem('personal-draw-muted', String(muted)); } catch (_) {} soundLabel(); if (muted) audio?.suspend(); else unlockAudio(); };
     function rewardImage(url, fallback = asset('scene/capsule.png')) {
         const image = node('img'); image.src = url || fallback; image.alt = '';
         image.onerror = () => { image.onerror = null; image.src = fallback; };

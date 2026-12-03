@@ -5,15 +5,14 @@ export function mountWinterExpress(root, { el, api, postApi, showConfirm, setHea
     if (!alreadyLinked) document.head.append(el('link', { rel: 'stylesheet', href: STYLE }));
     root.classList.add('wx');
 
-    let state, busy = false, revision = 0, selectedId, muted = false;
+    let state, busy = false, revision = 0, selectedId;
     let message = '', failed = false, collected = '', pending = '', receipt = [];
     let frame = null, sceneCount = 0;
-    try { muted = localStorage.getItem('winter-express-muted') === '1'; } catch {}
 
     // Recorded effects only: select, purchase, claim, complete.
     const sounds = {};
     function play(name) {
-        if (muted) return;
+        if (window.SoundSettings?.muted('sfx')) return;
         try {
             const audio = sounds[name] ||= new Audio(ASSET + name + '.ogg');
             audio.volume = 0.4;
@@ -148,20 +147,11 @@ export function mountWinterExpress(root, { el, api, postApi, showConfirm, setHea
         else frame.note.focus({ preventScroll: true });
     }
 
-    // The frame is built once so the live region, hero art and sound toggle survive every update.
+    // The frame is built once so the live region and hero art survive every update.
     function build() {
-        const soundLabel = el('span', null, muted ? '소리 꺼짐' : '소리 켜짐');
-        const sound = el('button', { type: 'button', class: 'wx-sound', 'aria-pressed': String(!muted), onclick: () => {
-            muted = !muted;
-            try { localStorage.setItem('winter-express-muted', muted ? '1' : '0'); } catch {}
-            if (muted) Object.values(sounds).forEach(audio => audio.pause()); else play('select');
-            soundLabel.textContent = muted ? '소리 꺼짐' : '소리 켜짐';
-            sound.setAttribute('aria-pressed', String(!muted));
-        } }, el('span', { class: 'wx-bars', 'aria-hidden': 'true' }), soundLabel);
         const hero = el('div', { class: 'wx-hero' },
             el('div', { class: 'wx-hero-art', 'aria-hidden': 'true' }),
-            el('div', { class: 'wx-heading' }, el('h1', null, '알피짓 익스프레스'), el('span', { class: 'wx-rule', 'aria-hidden': 'true' })),
-            sound);
+            el('div', { class: 'wx-heading' }, el('h1', null, '알피짓 익스프레스'), el('span', { class: 'wx-rule', 'aria-hidden': 'true' })));
         const consoleBox = el('section', { class: 'wx-console', 'aria-label': '참여 정보' });
         const note = el('div', { class: 'wx-message', role: 'status' });
         note.tabIndex = -1;

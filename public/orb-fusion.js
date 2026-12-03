@@ -2,7 +2,6 @@
 (() => {
     'use strict';
     const ASSETS = '/static/assets/orb-fusion/';
-    const SOUND_KEY = 'orbFusionSound';
     const SOUND_FILES = { charge: 'charge-v2', reveal: 'reveal-v2' };
     const VOLUME = { select: .3, charge: .42, reveal: .5, cancel: .26 };
     const MIN_CHARGE = 1100, RELEASE = 1300, REVEAL_AT = .18;
@@ -22,8 +21,6 @@
         return result;
     }
     const ICONS = {
-        sound: 'M11 5 6 9H3v6h3l5 4V5m4 3a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14',
-        muted: 'M11 5 6 9H3v6h3l5 4V5m5 4 5 6m0-6-5 6',
         refresh: 'M20 7v5h-5M4 17v-5h5M6.1 7a7 7 0 0 1 11.6-1L20 9M4 15l2.3 3A7 7 0 0 0 18 17',
         help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18m-2.6-11.5a2.7 2.7 0 0 1 5.2 1c0 1.8-2.6 2.3-2.6 4m0 2.6h.01',
         clear: 'M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13',
@@ -134,7 +131,7 @@
     const picked = (ctx, id) => ctx.slots.filter(slot => slot === id).length;
     const locked = ctx => ctx.busy || !!ctx.pending || ctx.phase === 'release';
     function play(ctx, name) {
-        if (!ctx.sound || !ctx.gestured || ctx.disposed || document.hidden) return;
+        if (window.SoundSettings?.muted('sfx') || !ctx.gestured || ctx.disposed || document.hidden) return;
         try {
             const audio = ctx.audio[name] ||= new Audio(ASSETS + (SOUND_FILES[name] || name) + '.ogg');
             audio.volume = VOLUME[name]; audio.currentTime = 0;
@@ -432,7 +429,6 @@
             reduced: matchMedia('(prefers-reduced-motion: reduce)')
         };
         const signal = ctx.abort.signal;
-        try { ctx.sound = localStorage.getItem(SOUND_KEY) !== 'off'; } catch { ctx.sound = true; }
         root.classList.add('orb-fusion-root'); root.replaceChildren(); root.dataset.gl = 'pending';
 
         // 무대
@@ -448,17 +444,8 @@
         const help = toolButton('help', '합성 규칙', () => setRules(rules.hidden));
         help.setAttribute('aria-controls', rules.id); help.setAttribute('aria-expanded', 'false');
         const setRules = open => { rules.hidden = !open; help.setAttribute('aria-expanded', String(open)); help.classList.toggle('is-active', open); };
-        const sound = toolButton('sound', '', () => {
-            ctx.sound = !ctx.sound; try { localStorage.setItem(SOUND_KEY, ctx.sound ? 'on' : 'off'); } catch {}
-            updateSound(); if (ctx.sound) play(ctx, 'select'); else silence(ctx);
-        });
-        const updateSound = () => {
-            sound.replaceChildren(icon(ctx.sound ? 'sound' : 'muted'));
-            const label = ctx.sound ? '효과음 끄기' : '효과음 켜기'; sound.setAttribute('aria-label', label); sound.title = label; sound.setAttribute('aria-pressed', String(ctx.sound));
-        };
-        updateSound();
         ctx.refreshButton = toolButton('refresh', '새로고침', () => refresh(ctx));
-        tools.append(help, sound, ctx.refreshButton); head.append(title, tools, rules);
+        tools.append(help, ctx.refreshButton); head.append(title, tools, rules);
 
         const altarWrap = node('div', 'of-altar-wrap'), altar = node('div', 'of-altar');
         const ring = node('img', 'of-ring'); ring.src = ASSETS + 'ritual-ring.webp'; ring.alt = ''; ring.setAttribute('aria-hidden', 'true'); ring.draggable = false;

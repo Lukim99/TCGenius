@@ -7,11 +7,12 @@
         if (text) node.textContent = text;
         return node;
     };
-    let context, output, muted = false;
-    try { muted = localStorage.getItem('fusion-muted') === '1'; } catch (_) {}
+    let context, output;
+    // 크기와 끄기는 계정 메뉴의 '전체 효과음'(sound-settings.js)이 정한다.
+    const muted = () => !!window.SoundSettings?.muted('sfx');
 
     function updateVolume() {
-        if (output) output.gain.value = muted || document.hidden ? 0 : .32;
+        if (output) output.gain.value = document.hidden ? 0 : .32;
     }
     document.addEventListener('visibilitychange', updateVolume);
 
@@ -29,7 +30,7 @@
     }
 
     function sound(kind) {
-        if (!context || !output || muted || document.hidden || context.state !== 'running') return;
+        if (!context || !output || muted() || document.hidden || context.state !== 'running') return;
         const notes = {
             gather: [130.81, 196, 261.63, 392], seal: [196, 293.66, 392],
             lucky: [659.25, 830.61, 987.77, 1318.51], protect: [196, 293.66, 587.33],
@@ -51,28 +52,6 @@
                 osc.onended = () => { osc.disconnect(); gain.disconnect(); };
             });
         } catch (_) {}
-    }
-
-    function soundControl(awakening = false) {
-        const button = make('button', 'fusion-sound');
-        button.type = 'button';
-        const update = () => {
-            button.textContent = muted ? '♪ 효과음 꺼짐' : '♫ 효과음 켜짐';
-            button.setAttribute('aria-label', '조합 효과음');
-            button.setAttribute('aria-pressed', String(!muted));
-        };
-        update();
-        button.onclick = () => {
-            muted = !muted;
-            try { localStorage.setItem('fusion-muted', muted ? '1' : '0'); } catch (_) {}
-            unlockAudio();
-            document.querySelectorAll('.fusion-sound').forEach(node => {
-                node.textContent = muted ? '♪ 효과음 꺼짐' : '♫ 효과음 켜짐';
-                node.setAttribute('aria-pressed', String(!muted));
-            });
-            if (!muted && !awakening) sound('protect');
-        };
-        return button;
     }
 
     function begin(source, options = {}) {
@@ -134,7 +113,7 @@
         const done = make('button', 'fusion-cinema-done', '결과 확인');
         done.type = 'button';
         done.disabled = true;
-        dialog.append(soundControl(options.awakening), heading, status, stage, badge, details, done);
+        dialog.append(heading, status, stage, badge, details, done);
         document.body.append(dialog);
         const previousOverflow = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
@@ -263,5 +242,5 @@
         return { ready, reveal, close };
     }
 
-    window.FusionEffects = { begin, soundControl };
+    window.FusionEffects = { begin };
 })();

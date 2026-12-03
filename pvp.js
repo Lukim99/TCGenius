@@ -8,6 +8,7 @@ const transcendEquipment = require('./transcend_equipment');
 const gear181 = require('./equipment_181');
 const path = require('path');
 const rpgenius = require('./rpgenius.js');
+const berserk = require('./berserk');
 const cardAwakening = require('./card_awakening');
 const ilionCards = require('./ilion_cards');
 const randoCharacters = require('./rando_characters');
@@ -294,7 +295,7 @@ function buildSideSnapshot(user, deck) {
         stats,
         slotEffects: rpgenius.calculateCardSlotEffects(clone),
         cardId: deck.mainCard?.id, ultimateNames: rpgenius.getUltimateSkills(clone).map(entry => entry.skill.name),
-        skillIndexes: skills.map(entry => Number(entry.index)),
+        skillIndexes: skills.filter(entry => entry.index !== 'berserk').map(entry => Number(entry.index)),
         elementChain: rpgenius.getEquipmentElementChain(clone),
         equipment: rpgenius.getTranscendEquipmentSnapshot(clone, { includeAllActive: true }),
         passiveIds: Array.from(rpgenius.getEquippedPassiveIds(clone)),
@@ -335,8 +336,12 @@ function makeSide(user, snapshot, rules) {
 function sideSkills(side) {
     const skills = readSkills();
     const learned = (side.snapshot.skillIndexes || []).map(index => skills[index]).filter(Boolean);
+    const rage = berserk.definition(side.snapshot.stats?.berserkCard);
     const temporary = gear181.bonusSkills(side.snapshot.stats?.equipment181, side.runtime?.equipment);
-    return [...temporary.map(entry => entry.skill).filter(skill => !learned.some(other => other.name === skill.name)), ...learned];
+    const list = [...temporary.map(entry => entry.skill).filter(skill => !learned.some(other => other.name === skill.name)), ...learned];
+    // 광폭 스킬은 세 번째 칸에 둔다.
+    if (rage) list.splice(Math.min(2, list.length), 0, rage);
+    return list;
 }
 
 function findSideSkill(side, skillName) {
@@ -348,6 +353,7 @@ function findSideSkill(side, skillName) {
 function skillMpCost(side, skill, t = now()) {
     const stats = side.snapshot.stats;
     const slotEffects = side.snapshot.slotEffects;
+    if (skill === berserk.definition(stats.berserkCard)) return stats.kino ? randoCharacters.mentalState(stats, side.runtime, t).value * .60 : 0;
     if (stats.kino) return randoCharacters.mentalCost(stats, skill);
     return Math.max(0, Math.round(Number(skill.mp_cost || 0) * (1 - Math.min(1, Number(slotEffects.mpCostReduction || 0))) * (1 + Number(stats.mpReduce || 0)) * ilionCards.mpMultiplier(stats, side.runtime, skill.name, t)));
 }
@@ -380,6 +386,7 @@ function minimumSkillMpCost(side, skill, t) {
 }
 
 function skillUsable(side, skill, t) {
+    if (skill === berserk.definition(side.snapshot.stats.berserkCard) && berserk.castError(side.snapshot.stats, side.runtime, side.enteredAt, t, side.runtime.summon?.until > t)) return false;
     if (Number(side.skillCooldowns[skill.name] || 0) > t) return false;
     if (side.snapshot.stats.kino) {
         getLiveEquipmentStats(side, t);
@@ -442,7 +449,7 @@ function pushEvent(battle, event) {
 
 function actionCooldownMs(side, isBasic, t) {
     if (isBasic && side.runtime.sivalon && Number(side.runtime.sivalon.until || 0) > t) return SIVALON_BASIC_COOLDOWN_MS;
-    return Math.max(500, randomInt(2000, 3000) - ilionCards.actionReduction(side.snapshot.stats, side.runtime, t) - Number(side.snapshot.slotEffects.actionCooldownFlat || 0) * 1000);
+    return Math.max(500, randomInt(2000, 3000) - ilionCards.actionReduction(side.snapshot.stats, side.runtime, t) - Number(side.snapshot.slotEffects.actionCooldownFlat || 0) * 1000) * berserk.actionRate(side.runtime, t);
 }
 
 // 만료 처리는 지연 평가한다. 항상 처리 시각 t를 넘겨 캐치업 순서가 어긋나지 않게 한다.
@@ -582,6 +589,7 @@ function getLiveEquipmentStats(side, t) {
     }
     const shield = refreshShield(side, t);
     gear181.liveStats(stats, state, shield?.amount, t);
+    berserk.liveStats(stats, side.runtime, t);
     randoCharacters.applyStats(stats, side.runtime, side.snapshot.slotEffects, shield && shield.amount || 0, t, side.enteredAt);
     require('./slot_runtime').applyMissingHp(stats, side.snapshot.slotEffects, side.hp, side.maxHp);
     return transcendEquipment.capPrisonKeyCritical(armorExpansion.applyConditionalStats(stats));
@@ -1020,7 +1028,7 @@ function dealDamage(attacker, defender, rawDamage, extra, t) {
     const incomingDamageMul = (invincible ? 0 : 1) * Math.max(0, 1 + Number(dStats.takenDamage || 0))
         * (1 - Math.min(1, Number(dSlot.hpDamageReduction || 0)))
         * (1 - Math.min(1, receivedDamageReduction(defender, attacker)))
-        * receivedDamageMul(defender);
+        * receivedDamageMul(defender) * berserk.incoming(defender.runtime, t);
     // 솔로 buildHuntResult의 damageWithSlotBonus (피해 증가 스탯/슬롯효과)
     if (!extra.precalculatedDamage) base = base * (1 + Number(aSlot.damageBonus || 0)) * (1 + Number(aStats.damageBonus || 0));
     if (!extra.attackElement) extra.attackElement = attackElementOf(attacker, extra.skill);
@@ -1084,13 +1092,16 @@ function dealDamage(attacker, defender, rawDamage, extra, t) {
     let absorbed = 0;
     const shieldComponents = [];
     if (defender.shield && Number(defender.shield.amount || 0) > 0) {
+        let guardBroken = false;
         components.forEach(component => {
             const result = combatShields.absorb(defender, component.damage), amount = result.absorbed;
             if (result.broken.length && dStats.equipment181?.['금 간 새벽'] >= 3) equipmentRuntime(defender).dawnBrokenUntil = t + gear181.duration(dStats, 4);
+            if (result.broken.some(layer => layer.source === 'skill:구국의 결단')) guardBroken = true;
             component.damage -= amount;
             absorbed += amount;
             if (amount > 0) shieldComponents.push({ damage: amount, critical: false, destiny: false, type: 'absorbed', label: component.label ? '보호막 흡수 · ' + component.label : '보호막 흡수' });
         });
+        if (guardBroken && components.reduce((sum, hit) => sum + hit.damage, 0) < defender.hp) delete defender.runtime.rageGuard;
         if (!refreshShield(defender, t)) {
             if (shieldComponents.length > 0) shieldComponents[shieldComponents.length - 1].shieldBroken = true;
         }
@@ -1127,7 +1138,7 @@ function dealDamage(attacker, defender, rawDamage, extra, t) {
     const units = Math.max(1, Number(result.attackUnitCount || 1));
     if (isDirectAttack) {
         attacker.attackCount = Number(attacker.attackCount || 0) + units;
-        if (extra.buildNmmStack) attacker.runtime.nmmStacks = Math.min(9, Number(attacker.runtime.nmmStacks || 0) + units);
+        if (extra.buildNmmStack) attacker.runtime.nmmStacks = Math.min(9, Number(attacker.runtime.nmmStacks || 0) + units * (extra.isBasic && berserk.active(attacker.runtime, '악몽', t) ? 3 : 1));
         if (Number(aStats.manaBurnAttackRecovery || 0) > 0) {
             attacker.mp = Math.min(attacker.maxMp, attacker.mp + Math.max(1, Math.round(attacker.maxMp * Number(aStats.manaBurnAttackRecovery))) * units);
                 if (equipmentSetCount(attacker, '마나번') >= 2) markTriggeredEffect(extra, 'set', '마나번');
@@ -1179,6 +1190,7 @@ function dealDamage(attacker, defender, rawDamage, extra, t) {
     }
     if (reflectedHits.length) tcgEquipment.record(defenderState, '가시');
     if (defender.hp > 0) tcgEquipment.outsideAttack(defenderState, proc => activatePvpTcg(defender, attacker, proc, t));
+    berserk.onHit(attacker.runtime, extra, damage, result.criticalCount, defender.name, attacker.skillCooldowns, t);
     randoCharacters.onHit(aStats, attacker.runtime, result.hitCount, extra, defender.hp <= 0 ? 1 : 0, t);
     const hit = { damage, hits: components, criticalCount: Number(result.criticalCount || 0), hitCount: Number(result.hitCount || 1), absorbed, dodged: false, heal, mpRecovery, targetHeal, reflectedDamage, reflectedHits, selfDamage: reflectedDamage, effectElement: extra.attackElement || null, triggeredEffectIds: combatEffects.unique(extra.triggeredEffectIds || []) };
     if (judgmentDamage != damage) hit.judgmentDamage = judgmentDamage;
@@ -1317,6 +1329,7 @@ function doBasicAttack(battle, actorKey, t) {
     extra.comboHitCount = rpgenius.getComboHitCount(stats);
     extra.attackUnitCount = extra.comboHitCount;
     prepareEquipmentAttack(actor, target, extra, t);
+    berserk.gauge(stats, actor.runtime, actor.enteredAt, t, 3);
     const hit = dealDamage(actor, target, rawDamage, extra, t);
     finishEquipmentAttack(actor, hit, t);
     pushEvent(battle, Object.assign({ at: t, actor: actorKey, action: 'attack', text: damageText(actor.name + ' 공격', hit) }, hit));
@@ -1333,6 +1346,16 @@ function doDefend(battle, actorKey, t) {
 
 // ===== 스킬 효과 매핑 (솔로 executeMainCardSkillInField 미러) =====
 
+function applyPvpWillMark(actor, target, skill, stats, t) {
+    const value = index => rpgenius.getSkillValue(skill, index, actor.snapshot.star);
+    const emoticonStage = equipmentStage(actor, '흐음티콘');
+    const defReduce = value(0) + (emoticonStage ? equipmentStep(actor, '흐음티콘', .12, .04) : 0);
+    const dotMul = 1 + Number(stats.dotDamage || 0) + (emoticonStage ? equipmentStep(actor, '흐음티콘', .30, .10) : 0);
+    const dot = Math.max(1, Math.round(Number(stats.atk || 0) * value(1) * dotMul));
+    target.runtime.mark = { defReduce, dot, until: t + 10000, nextTickAt: t + MARK_TICK_MS };
+    return emoticonStage;
+}
+
 function doSkill(battle, actorKey, skill, t) {
     const actor = battle[actorKey];
     const targetKey = actorKey == 'me' ? 'opp' : 'me';
@@ -1342,6 +1365,30 @@ function doSkill(battle, actorKey, skill, t) {
     const star = Number(actor.snapshot.star || 0);
     const value = (index) => rpgenius.getSkillValue(skill, index, star);
     const name = skill.name;
+    if (skill === berserk.definition(stats.berserkCard)) {
+        const r = actor.runtime, summons = Number(r.summon?.until > t);
+        const error = berserk.castError(stats, r, actor.enteredAt, t, summons);
+        if (error) return { ok: false, message: error };
+        const ally = { runtime: r, resources: actor, maxHp: actor.maxHp, maxMp: actor.maxMp, kino: stats.kino,
+            shield(amount) { if (stats.disableShield) return false; setShield(actor, amount, 8000, t, 'skill:구국의 결단'); } };
+        const hits = berserk.cast({ stats, runtime: r, resources: actor, cooldowns: actor.skillCooldowns, slots: slotEffects, now: t, target: target.name, allies: [ally], summons,
+            deckStage: equipmentStage(actor, '무한홀덤덱'), motherStage: equipmentStage(actor, '어머니의 마음'),
+            mark() {
+                applyPvpWillMark(actor, target, findSideSkill(actor, '유서새김'), stats, t);
+            } });
+        actor.skillCooldowns[name] = t + skill.cooltime;
+        actor.nextActionAt = t + actionCooldownMs(actor, false, t);
+        // 시전의 타격은 스킬 사건 하나에 담는다. 전투 화면이 컷씬 뒤의 장면이 닿는 순간에 맞춰 수치를 낸다.
+        const dealt = hits.map(effect => dealDamage(actor, target, Math.round(effect.rawDamage), { ...effect.extra, rageHit: true, isSkill: true, hitCount: 1, attackElement: effect.element, skillName: name }, t));
+        const scene = berserk.scene(stats.berserkCard, name, r);
+        if (!dealt.length) pushEvent(battle, { at: t, actor: actorKey, action: 'skill', skillName: name, text: name + ' 발동', berserkCutscene: scene });
+        else {
+            const sum = key => dealt.reduce((total, hit) => total + Number(hit[key] || 0), 0), hit = dealt.length === 1 ? dealt[0] : { ...dealt[0], damage: sum('damage'), hits: dealt.flatMap(part => part.hits || []), criticalCount: sum('criticalCount'), hitCount: sum('hitCount'), absorbed: sum('absorbed'), dodged: dealt.every(part => part.dodged),
+                heal: sum('heal'), mpRecovery: sum('mpRecovery'), targetHeal: sum('targetHeal'), reflectedDamage: sum('reflectedDamage'), reflectedHits: dealt.flatMap(part => part.reflectedHits || []), selfDamage: sum('selfDamage'), triggeredEffectIds: combatEffects.unique(dealt.flatMap(part => part.triggeredEffectIds || [])) };
+            pushEvent(battle, Object.assign({ at: t, actor: actorKey, action: 'skill', skillName: name, text: damageText(name, hit), berserkCutscene: scene }, hit));
+        }
+        return { ok: true };
+    }
     const equipmentSkill = prepareEquipmentSkill(actor, skill, t, stats);
     const mpCost = stats.kino ? skillMpCost(actor, skill, t) : equipmentSkill.noMp ? 0 : Math.max(0, Math.round(skillMpCost(actor, skill, t) * Number(equipmentSkill.mpCostMul || 1)));
     if (stats.kino) {
@@ -1353,6 +1400,10 @@ function doSkill(battle, actorKey, skill, t) {
     if (stats.kino) Object.assign(stats, getLiveEquipmentStats(actor, t));
     if (name === '느억맘' && equipmentStage(actor, '어머니의 마음')) equipmentSkill.cooldownFlatReduction = Number(equipmentSkill.cooldownFlatReduction || 0) + equipmentStep(actor, '어머니의 마음', 10000, 5000);
     commitEquipmentSkillCooldown(actor, skill, equipmentSkill, t);
+    berserk.gauge(stats, actor.runtime, actor.enteredAt, t, actor.snapshot.ultimateNames?.includes(name) ? 40 : 8);
+    berserk.spendMp(actor.runtime, stats.kino ? 0 : mpCost, t);
+    berserk.onSkill(actor.runtime, name, t);
+    actor.skillCooldowns[name] = berserk.cooldown(actor.runtime, name, actor.skillCooldowns[name], t);
     gear181.skillUsed(stats, actor.runtime.equipment, actor, actor.skillCooldowns, name, key => actor.snapshot.ultimateNames?.includes(key), equipmentSkill.extra, t);
     actor.nextActionAt = t + actionCooldownMs(actor, false, t);
     // 건력 상태에서 다른 스킬을 쓰면 해제된다
@@ -1460,11 +1511,7 @@ function doSkill(battle, actorKey, skill, t) {
         return { ok: true };
     }
     if (name == '유서새김') {
-        const emoticonStage = equipmentStage(actor, '흐음티콘');
-        const defReduce = value(0) + (emoticonStage ? equipmentStep(actor, '흐음티콘', .12, .04) : 0);
-        const dotMul = 1 + Number(stats.dotDamage || 0) + (emoticonStage ? equipmentStep(actor, '흐음티콘', .30, .10) : 0);
-        const dot = Math.max(1, Math.round(Number(stats.atk || 0) * value(1) * dotMul));
-        target.runtime.mark = { defReduce, dot, until: t + 10000, nextTickAt: t + MARK_TICK_MS };
+        const emoticonStage = applyPvpWillMark(actor, target, skill, stats, t);
         if (emoticonStage) markTriggeredEffect(extra, 'equipment', '흐음티콘');
         pushEvent(battle, Object.assign({ at: t, actor: actorKey, action: 'skill', skillName: name, text: name + ' — 표식 부여' }, skillEffectMeta()));
         return { ok: true };
@@ -1595,6 +1642,15 @@ function doSkill(battle, actorKey, skill, t) {
     return { ok: true };
 }
 
+function applyPvpBerserkHits(battle, actorKey, hits, t) {
+    const actor = battle[actorKey], target = battle[actorKey === 'me' ? 'opp' : 'me'];
+    for (const effect of hits) {
+        const hit = dealDamage(actor, target, Math.round(effect.rawDamage), { ...effect.extra, rageHit: true, isSkill: true, hitCount: 1, attackElement: effect.element, skillName: effect.label }, t);
+        // 후속 타격은 시전자가 움직이지 않는 사건(tick)으로 보낸다. 이름('<스킬명> <cue>')으로 전투 화면이 장면을 찾는다.
+        pushEvent(battle, { ...hit, at: t, actor: actorKey, action: 'tick', skillName: berserk.cueName(effect), text: damageText(berserk.cueName(effect), hit) });
+    }
+}
+
 function doSummonTick(battle, actorKey, t) {
     const actor = battle[actorKey];
     const target = battle[actorKey == 'me' ? 'opp' : 'me'];
@@ -1716,6 +1772,11 @@ function nextDueItem(battle, limit) {
     const items = [];
     if (battle.opp.nextActionAt <= limit) items.push({ kind: 'action', side: 'opp', t: battle.opp.nextActionAt, order: 5 });
     ['me', 'opp'].forEach(key => {
+        const rage = battle[key].runtime.rage;
+        if (rage?.name) {
+            const due = Math.min(rage.until, rage.nextTick || Infinity, rage.pending?.length ? rage.pendingAt : Infinity);
+            if (due <= limit) items.push({ kind: 'berserk', side: key, t: due, order: 2 });
+        }
         const spray = battle[key].runtime.kino?.dot;
         if (spray && spray.nextAt <= limit) items.push({ kind: 'kinoSpray', side: key, t: spray.nextAt, order: 2 });
         if (battle[key].snapshot.stats.ilion) {
@@ -1830,6 +1891,10 @@ function advanceBattle(user, nowMs) {
         const item = nextDueItem(battle, t0);
         if (!item || item.t >= battle.endsAt) break;
         expireStates(battle, item.t);
+        if (item.kind === 'berserk') {
+            const side = battle[item.side], target = battle[item.side === 'me' ? 'opp' : 'me'];
+            applyPvpBerserkHits(battle, item.side, berserk.ticks(getLiveEquipmentStats(side, item.t), side.runtime, target.name, item.t), item.t);
+        }
         if (item.kind === 'ilionDraw') doIlionDrawTick(battle, item.side, item.t);
         else if (item.kind === 'kinoSpray') doKinoSprayTick(battle, item.side, item.t);
         else if (item.kind == 'action') doAiAction(battle, item.t);
@@ -2337,6 +2402,7 @@ function buildSideView(side) {
             element: skill.element || null,
             mpCost: skillMpCost(side, skill),
             resourceLabel: side.snapshot.stats.kino ? '정신력' : 'MP',
+            ...(skill === berserk.definition(side.snapshot.stats.berserkCard) ? { rage: berserk.gauge(side.snapshot.stats, side.runtime, side.enteredAt, now()) } : {}),
             cooldownEnd: Number(side.skillCooldowns[skill.name] || 0),
             cooltimeText: meta[skill.name] && meta[skill.name].cooltimeText || '',
             descLines: meta[skill.name] && meta[skill.name].descLines || []
@@ -2520,6 +2586,7 @@ async function buildPvpOverview(user) {
 
 // 회랑의 거울은 PVP의 스킬·패시브 AI를 재사용한다. 랭킹·일일 횟수·PVP 보상은 생성하지 않는다.
 function resolveSideHp(side, stats, nextHp, t) {
+    nextHp = berserk.survive(side.runtime, nextHp, t);
     if (!side.corridorMirror) return rpgenius.resolveAwakeningHp(side.name, stats, side.hp, nextHp, t);
     const survival = side.runtime.awakeningSurvival || (side.runtime.awakeningSurvival = {});
     return cardAwakening.resolveSurvival(stats.awakening, survival, side.hp, nextHp, t, false);
@@ -2575,6 +2642,10 @@ function corridorMirrorTurn(side, user, stats, hp, receiveDamage, t = Date.now()
         const item = nextDueItem(battle, t);
         if (!item) break;
         expireStates(battle, item.t);
+        if (item.kind === 'berserk') {
+            const side = battle[item.side], target = battle[item.side === 'me' ? 'opp' : 'me'];
+            applyPvpBerserkHits(battle, item.side, berserk.ticks(getLiveEquipmentStats(side, item.t), side.runtime, target.name, item.t), item.t);
+        }
         if (item.kind === 'ilionDraw') doIlionDrawTick(battle, item.side, item.t);
         else if (item.kind === 'kinoSpray') doKinoSprayTick(battle, item.side, item.t);
         else if (item.kind === 'action') {

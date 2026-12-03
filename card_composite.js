@@ -10,6 +10,7 @@ const RENDERER_VERSION = createHash('sha256').update(fs.readFileSync(__filename)
 
 const SPLIT_IMAGE_PATH = path.join(__dirname, 'DB', 'RPGenius', 'cardImage', '카드분리');
 const CHARACTER_DIR = path.join(SPLIT_IMAGE_PATH, '캐릭터');
+const BERSERK_ART = path.join(__dirname, 'public', 'assets', 'berserk');
 const FRAME_DIR = path.join(SPLIT_IMAGE_PATH, '프레임');
 const ICON_DIR = path.join(__dirname, 'DB', 'RPGenius', 'cardImage', '아이콘');
 const SPECTER_GEM_DIR = path.join(__dirname, 'public', 'assets', 'specter-gems');
@@ -181,16 +182,17 @@ function resolveCardLayers(card) {
     // 전직 프레임은 5성부터 존재 — 그 아래는 일반 카드로 취급 (구 평면 이미지의 폴백과 동일)
     const isJob = card.type === '전직' && s >= 5;
     const isAwakening = card.type === '각성' && s >= 5;
+    const isBerserk = card.type === '광폭' && s >= 5;
     if (card.square === true) {
-        const kind = isAwakening ? '각성' : isJob ? '전직' : '일반';
-        const character = firstExisting(path.join(ICON_DIR, '이미지'), [kind + ' ' + card.name + '.png']);
-        const border = firstExisting(path.join(ICON_DIR, '프레임'), [kind + ' ' + (greek || s + '성') + ' 프레임.png']);
+        const kind = isBerserk ? '광폭' : isAwakening ? '각성' : isJob ? '전직' : '일반';
+        const character = firstExisting(path.join(isBerserk ? path.join(BERSERK_ART, 'icons') : ICON_DIR, '이미지'), [kind + ' ' + card.name + '.png']);
+        const border = firstExisting(path.join(isBerserk ? path.join(BERSERK_ART, 'icons') : ICON_DIR, '프레임'), [kind + ' ' + (greek || s + '성') + ' 프레임.png']);
         return character && border ? { background: null, character, border } : null;
     }
-    const prestige = !isAwakening && !isJob && card.prestige === true && !!greek; // 일반 프레스티지만 유지한다.
+    const prestige = !isBerserk && !isAwakening && !isJob && card.prestige === true && !!greek; // 일반 프레스티지만 유지한다.
 
     // 아바타는 카드 유형과 무관하게 장착할 수 있다. 기본 외형보다 모든 아바타 레이어를 먼저 찾는다.
-    const tiers = isAwakening ? ['각성'] : isJob
+    const tiers = isBerserk ? ['광폭'] : isAwakening ? ['각성'] : isJob
         ? (prestige ? ['프레스티지 전직', '전직'] : ['전직'])
         : (prestige ? ['프레스티지 일반', '일반'] : ['일반']);
     const unique = skin === '[1차]유니크 ' + card.name;
@@ -200,11 +202,13 @@ function resolveCardLayers(card) {
         ...(artSkin ? skinTiers.map(tier => tier + ' ' + artSkin + ' ' + card.name + '.png') : []),
         ...(unique ? [] : tiers.map(tier => tier + ' ' + card.name + '.png'))
     ];
-    const character = firstExisting(path.join(CHARACTER_DIR, card.name), artNames);
+    const character = isBerserk
+        ? firstExisting(path.join(BERSERK_ART, 'cards', card.name), artNames) || firstExisting(path.join(CHARACTER_DIR, card.name), artNames)
+        : firstExisting(path.join(CHARACTER_DIR, card.name), artNames);
     if (!character) return null;
 
     // 프레임 (배경 필수, 테두리는 있으면 사용)
-    const frameKind = isAwakening ? '각성카드' : isJob ? '전직카드' : '일반카드';
+    const frameKind = isBerserk || isAwakening ? '각성카드' : isJob ? '전직카드' : '일반카드';
     const frameDir = path.join(FRAME_DIR, frameKind);
     let bgLabel, borderLabel;
     if (prestige) {
@@ -367,8 +371,8 @@ function composeCardImageAsync(card) {
 
 // kind: '일반' | '각성' | '전직'
 function getCoverPath(name, kind) {
-    if (!isSafeName(name) || !['일반', '각성', '전직'].includes(kind)) return null;
-    const filePath = path.join(CHARACTER_DIR, name, '캐릭터표지(' + kind + ').png');
+    if (!isSafeName(name) || !['일반', '각성', '전직', '광폭'].includes(kind)) return null;
+    const filePath = path.join(kind === '광폭' ? path.join(BERSERK_ART, 'cards') : CHARACTER_DIR, name, '캐릭터표지(' + kind + ').png');
     return fs.existsSync(filePath) ? filePath : null;
 }
 

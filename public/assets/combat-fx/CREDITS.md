@@ -195,3 +195,35 @@ FFmpeg로 앞의 무음을 잘라내고(-48dB 기준), 최대 음량이 -1.5dBFS
 
 처형박수 스킬 전용이다. 원본은 저음이 0.9초쯤 이어진 뒤 박수가 한 번 울린다. 저음의 뒷부분 0.46초와 그 박수만 남겨, 박수가 장면의 타격(0.5초)에 오게 했다.
 이 음원은 CC0 배포본이 아니다. 사용 권리는 제공자가 확인한다.
+
+## 광폭 음원 (2026-12-03)
+
+광폭 스킬 연출(`public/combat-fx-berserk.js`)에 쓰려고 더한 음원이다. 모두 Freesound에 원작자가 CC0 1.0으로 올린 녹음이며(소리마다 쪽의 라이선스 표기를 확인했다), 받은 파일은 Freesound가 제공하는 고음질 미리듣기(MP3)다.
+가공은 위와 같다: 쓸 구간만 잘라 앞뒤를 짧게 줄여 닫고, 인코딩 전에 최대 음량을 -3dBFS로 맞춰 128kbps MP3로 저장한 뒤, 디코드한 최대값이 -1dBFS를 넘지 않는지 확인했다. 음색을 바꾸는 처리는 하지 않았다.
+
+| 파일 | 제작자 | 원본 | 사용 구간 | 길이 | 타격점 | 쓰는 곳 |
+| --- | --- | --- | --- | --- | --- | --- |
+| rage_ignite.mp3 | tompallant | [Kitchen_Hob_Burner_Gas_Fire_Flame_Ignition_Cooking.wav](https://freesound.org/people/tompallant/sounds/260448/) (CC0 1.0) | 2.98초부터 4.18초 | 1.20초 | 0.09초 | 광폭 점화 (광폭 점화(가스 불꽃이 훅 붙음)) |
+| tiger_roar.mp3 | lauramellis | [Tiger Roar](https://freesound.org/people/lauramellis/sounds/263115/) (CC0 1.0) | 0.95초부터 2.45초 | 1.50초 | 0.66초 | 수성못박기 (호랑이 포효) |
+| hammer_nail.mp3 | craigsmith | [R28-41-Hammer Metal Stakes or Nails.wav](https://freesound.org/people/craigsmith/sounds/487086/) (CC0 1.0) | 34.84초부터 35.49초 | 0.65초 | 0.03초 | 수성못박기 (망치로 쇠말뚝 내리침) |
+| gate_slam.mp3 | elliott.klein | [Heavy_wooden_door_close_mansion.wav](https://freesound.org/people/elliott.klein/sounds/367221/) (CC0 1.0) | 0.92초부터 2.22초 | 1.30초 | 0.10초 | 구국의 결단 (무거운 나무문 닫힘) |
+| scroll_unroll.mp3 | IENBA | [Fabric Flapping](https://freesound.org/people/IENBA/sounds/701647/) (CC0 1.0) | 9.5초부터 10.4초 | 0.90초 | 0.48초 | 구국의 결단 (천이 촤르륵 펼쳐짐) |
+| steam_burst.mp3 | Engineer_815 | [steam_safety_valve.wav](https://freesound.org/people/Engineer_815/sounds/493558/) (CC0 1.0) | 1.38초부터 2.38초 | 1.00초 | 0.12초 | 불사조 : 임계점 (증기 밸브 분출) |
+| glass_squeak.mp3 | peqdavid5 | [Glass /window cleaning](https://freesound.org/people/peqdavid5/sounds/580553/) (CC0 1.0) | 15.14초부터 15.94초 | 0.80초 | 0.12초 | 남아있는 온기 (유리 뽀드득) |
+| glove_pop.mp3 | martinimeniscus | [Glove Catch 1 FF014.aif](https://freesound.org/people/martinimeniscus/sounds/164499/) (CC0 1.0) | 0.19초부터 0.69초 | 0.50초 | 0.04초 | 햄이다 (포수 미트에 공이 꽂힘) |
+| crowd_cheer.mp3 | D.jones | [19 Football Crowd - Reaction To Goal.flac](https://freesound.org/people/D.jones/sounds/528799/) (CC0 1.0) | 3.8초부터 6초 | 2.20초 | 0.69초 | 햄이다, 클라이맥스, 나이트피버 (관중 함성) |
+| breath_in.mp3 | abrmy | [Quick deep breath](https://freesound.org/people/abrmy/sounds/547906/) (CC0 1.0) | 1.42초부터 2.22초 | 0.80초 | 0.39초 | 남아있는 온기, 클라이맥스 (크게 들이쉬는 숨) |
+| stone_click.mp3 | billhails2 | [GoStoneSounds.ogg](https://freesound.org/people/billhails2/sounds/588317/) (CC0 1.0) | 1.4초부터 1.7초 | 0.30초 | 0.02초 | 11수, 11수 번개 (후속) (바둑돌 놓기) |
+| film_projector.mp3 | Oldome | [Communications, audio-visual, projector, 16mm, switch-on, switch-off, forward, rewind, empty](https://freesound.org/people/Oldome/sounds/864881/) (CC0 1.0) | 10초부터 11.7초 | 1.70초 | - | 윌리더키드 암살 (필름 영사기 돌아감) |
+| revolver_cock.mp3 | AugustSandberg | [Revolver Dryfire](https://freesound.org/people/AugustSandberg/sounds/508745/) (CC0 1.0) | 18.27초부터 18.77초 | 0.50초 | 0.11초 | 윌리더키드 암살 (리볼버 공이치기 젖힘) |
+| ocean_wave.mp3 | nofeedbak | [onegentlewavecrash_at30secs.wav](https://freesound.org/people/nofeedbak/sounds/431851/) (CC0 1.0) | 29초부터 31.3초 | 2.30초 | 0.60초 | 청정해역, 청정해역 파도 (후속) (파도 부서짐) |
+| underwater.mp3 | plaamook | [Siebe Gorman Exhaust 11.aif](https://freesound.org/people/plaamook/sounds/409301/) (CC0 1.0) | 1초부터 2.9초 | 1.90초 | - | 청정해역 (물속(수중 웅웅거림과 공기 방울)) |
+| coin_drop.mp3 | janbezouska | [Coin Spin](https://freesound.org/people/janbezouska/sounds/386452/) (CC0 1.0) | 0.66초부터 1.56초 | 0.90초 | 0.05초 | 상트페테르부르크 역설 (동전이 탁자에 떨어져 돎) |
+| rope_creak.mp3 | Valerie-Vivegnis | [26.07.04- Creaky Playground Swing - Rope Friction 2](https://freesound.org/people/Valerie-Vivegnis/sounds/862996/) (CC0 1.0) | 46.25초부터 47.2초 | 0.95초 | 0.23초 | 의미있는 도전 (밧줄이 당겨지며 삐걱임) |
+| shush.mp3 | PlumForestPodcast | [Shhhhh.wav](https://freesound.org/people/PlumForestPodcast/sounds/519659/) (CC0 1.0) | 0.68초부터 1.53초 | 0.85초 | - | 샷 업 (쉿) |
+| breaker_switch.mp3 | jessepash | [Switch.Big.Power.wav](https://freesound.org/people/jessepash/sounds/139970/) (CC0 1.0) | 1.32초부터 1.92초 | 0.60초 | 0.08초 | 햄이다, 나이트피버 (큰 차단기 올림) |
+| static_burst.mp3 | metrostock99 | [REAL RADIO WHITE NOISE.wav](https://freesound.org/people/metrostock99/sounds/345101/) (CC0 1.0) | 31.4초부터 32.3초 | 0.90초 | 0.23초 | 샷 업, 정신붕괴, 정신붕괴 잔향 (후속) (라디오 치지직 잡음) |
+
+가이거 계수기 소리는 넣지 않았다. 찾은 CC0 실기 녹음은 소리가 4kHz 위에 몰려 있어 기준에 맞지 않았다. 불사조 : 임계점의 계수음은 기존 tick을 점점 빠르게 낸다.
+
+이 음원들은 사람이 들어 보고 고른 것이 아니라 파형과 주파수 측정으로 골랐다. 기준(타격점의 또렷함, 300Hz~4kHz 대역의 몸통)에 아슬아슬한 것은 revolver_cock, shush, steam_burst, coin_drop이고, crowd_cheer는 배경에 음악이 섞였는지 확인하지 못했다.

@@ -25,12 +25,30 @@ function state(runtime) {
     return runtime.ilion;
 }
 
+function thaw(runtime, now) {
+    const s = runtime?.ilion;
+    if (s?.freezeUntil && now >= s.freezeUntil) {
+        s.deck = s.deck.filter(card => !card.joker);
+        delete s.freezeUntil;
+    }
+}
+
+function freeze(runtime, cooldowns, deckStage, motherStage, slots, now, until) {
+    const s = state(runtime);
+    thaw(runtime, now);
+    const size = (deckStage ? 3 : 2) + Number(slots?.ilionDeckSize || 0);
+    while (s.deck.length < size) draw(runtime, cooldowns, deckStage, motherStage, now, Math.random, slots);
+    for (const card of s.deck) if (card.until > now) card.until += until - now;
+    s.freezeUntil = until;
+}
+
 function active(runtime, name, now) {
+    thaw(runtime, now);
     return (runtime?.ilion?.deck || []).some(card => card.name === name && (!card.until || card.until > now));
 }
 
-function exclude(runtime, cooldowns, motherStage, now) {
-    const s = state(runtime), card = s.deck.shift();
+function exclude(runtime, cooldowns, motherStage, now, index = 0) {
+    const s = state(runtime), [card] = s.deck.splice(index, 1);
     if (!card) return null;
     if (card.name === '부식') delete s.corrosion;
     if (card.name === '환희') for (const name of Object.keys(cooldowns || {})) {
@@ -43,24 +61,34 @@ function exclude(runtime, cooldowns, motherStage, now) {
 
 function draw(runtime, cooldowns, deckStage, motherStage, now, rng = Math.random, slots = {}) {
     const s = state(runtime);
+    thaw(runtime, now);
     // 추첨 직전 덱을 기준으로 제외한다. 밀려날 카드도 다시 뽑을 수 없다.
     const available = cards.filter(card => !s.deck.some(held => held.name === card.name));
     const card = available[Math.min(available.length - 1, Math.floor(rng() * available.length))];
     const removed = [];
-    while (s.deck.length >= (deckStage > 0 ? 3 : 2) + Number(slots.ilionDeckSize || 0)) removed.push(exclude(runtime, cooldowns, motherStage, now));
+    if (s.freezeUntil) {
+        const joker = s.deck.findIndex(card => card.joker);
+        if (joker >= 0) removed.push(exclude(runtime, cooldowns, motherStage, now, joker));
+    } else while (s.deck.length >= (deckStage > 0 ? 3 : 2) + Number(slots.ilionDeckSize || 0)) removed.push(exclude(runtime, cooldowns, motherStage, now));
     const excluded = removed.length ? removed.join(', ') : null;
-    s.deck.push({ name: card.name, until: card.seconds ? now + (card.seconds + Number(slots.ilionCardDuration || 0)) * 1000 : 0 });
+    s.deck.push({ name: card.name, ...(s.freezeUntil ? { joker: true } : {}), until: card.seconds ? now + (card.seconds + Number(slots.ilionCardDuration || 0)) * 1000 : 0 });
     return { name: card.name, excluded, text: '카드 뽑기: ' + card.name + (excluded ? ' / ' + excluded + ' 제외' : '') };
 }
 
 function excludeAll(runtime, cooldowns, motherStage, now) {
     const excluded = [];
-    while (state(runtime).deck.length) excluded.push(exclude(runtime, cooldowns, motherStage, now));
+    thaw(runtime, now);
+    const s = state(runtime);
+    if (s.freezeUntil) {
+        const joker = s.deck.findIndex(card => card.joker);
+        if (joker >= 0) excluded.push(exclude(runtime, cooldowns, motherStage, now, joker));
+    } else while (s.deck.length) excluded.push(exclude(runtime, cooldowns, motherStage, now));
     return excluded;
 }
 
 function applyStats(stats, runtime, slots, now) {
     if (!stats.ilion) return stats;
+    thaw(runtime, now);
     stats.ilionForceCritical = false;
     for (const held of runtime?.ilion?.deck || []) {
         if (held.until && held.until <= now) continue;
@@ -121,10 +149,12 @@ function tick(runtime, cooldowns, stage, motherStage, startedAt, now, rng, slots
 }
 
 function views(runtime, now) {
+    thaw(runtime, now);
     const deck = runtime?.ilion?.deck || [];
-    return deck.map((held, i) => ({ name: held.name, until: held.until, active: !held.until || held.until > now,
-        label: '덱 ' + (i + 1) + ' · ' + held.name + (held.until && held.until <= now ? ' (효과 종료)' : ''),
+    const paused = Math.max(0, (runtime?.ilion?.freezeUntil || 0) - now);
+    return deck.map((held, i) => ({ name: held.name, until: held.until > now && !held.joker ? held.until - paused : held.until, active: !held.until || held.until > now,
+        label: (held.joker ? '조커' : '덱 ' + (i + 1)) + ' · ' + held.name + (held.until && held.until <= now ? ' (효과 종료)' : ''),
         desc: cards.find(card => card.name === held.name)?.desc || '' }));
 }
 
-module.exports = { CARD_ID, cards, description, active, draw, excludeAll, applyStats, mpMultiplier, actionReduction, prepareAttack, autoDrawAt, tick, views };
+module.exports = { CARD_ID, cards, description, active, freeze, draw, excludeAll, applyStats, mpMultiplier, actionReduction, prepareAttack, autoDrawAt, tick, views };

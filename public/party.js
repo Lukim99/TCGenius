@@ -255,9 +255,14 @@
             const needCharge = skillName === '시벌론' && Number(r.sivalonCharge || 0) < 5;
             const cost = Number(myMember.skillDefs?.[skillName]?.mental ?? myMember.skillDefs?.[skillName]?.mp ?? 0);
             const blocked = pendingCD.action || isPassive || r.incapacitated || dead || transitioning || seal > 0 || remain > 0 || acd > 0 || needCharge || Number(r.resource ?? r.mp) < cost;
-            btn.disabled = blocked;
+            const rage = r.rage?.name === skillName ? r.rage : null;
+            btn.disabled = blocked || (rage && rage.charge < 100);
+            btn.classList.toggle('rage-active', !!rage && (rage.charge >= 100 || rage.activeUntil > Date.now()));
             const cd = btn.querySelector('.cd');
-            const text = seal > 0 && !isPassive ? ('봉인 ' + seal.toFixed(1))
+            // 광폭 스킬은 충전과 쿨타임을 원형 계기로 보여 준다. 덮개 글자는 봉인일 때만 쓴다.
+            const dial = rage && btn.querySelector('.rage-dial');
+            if (dial) { const s = rageDial(rage, remain); dial.style.setProperty('--p', s.fill.toFixed(3)); dial.classList.toggle('ready', s.ready); dial.classList.toggle('active', s.active); dial.firstChild.textContent = s.text; }
+            const text = seal > 0 && !isPassive ? ('봉인 ' + seal.toFixed(1)) : rage ? ''
                 : (remain > 0 ? remain.toFixed(1)
                 : (needCharge ? '충전 ' + Number(r.sivalonCharge || 0) + '/5'
                 : (acd > 0 && !isPassive ? acd.toFixed(1) : '')));
@@ -2160,11 +2165,13 @@
             const charge = Number(myMember.runtime && myMember.runtime.sivalonCharge || 0);
             const needCharge = skillName === '시벌론' && charge < 5;
             const cost = Number(sd.mental ?? sd.mp ?? 0);
-            const blocked = pendingCD.action || isPassive || myMember.runtime?.incapacitated || (myMember.runtime && myMember.runtime.dead) || remain > 0 || acd > 0 || needCharge || Number(myMember.runtime?.resource ?? myMember.runtime?.mp) < cost;
-            const overlay = remain > 0 ? remain.toFixed(1) : (needCharge ? '충전 ' + charge + '/5' : (acd > 0 && !isPassive ? acd.toFixed(1) : null));
+            const rage = myMember.runtime?.rage?.name === skillName ? myMember.runtime.rage : null;
+            const blocked = (rage && rage.charge < 100) || pendingCD.action || isPassive || myMember.runtime?.incapacitated || (myMember.runtime && myMember.runtime.dead) || remain > 0 || acd > 0 || needCharge || Number(myMember.runtime?.resource ?? myMember.runtime?.mp) < cost;
+            const dial = rage && rageDial(rage, remain);
+            const overlay = rage ? null : remain > 0 ? remain.toFixed(1) : (needCharge ? '충전 ' + charge + '/5' : (acd > 0 && !isPassive ? acd.toFixed(1) : null));
             const keyCode = isPassive ? null : keybinds.skills[i];
             const btn = el('button', {
-                class: 'pq-skill-btn',
+                class: 'pq-skill-btn' + (rage && (rage.charge >= 100 || rage.activeUntil > Date.now()) ? ' rage-active' : ''),
                 'data-kind': 'skill',
                 'data-skill': skillName,
                 'data-passive': isPassive ? '1' : '0',
@@ -2172,12 +2179,22 @@
                 onClick: () => useSkillFlow(skillName, sd)
             },
                 keyCode ? el('span', { class: 'key' }, keyLabel(keyCode)) : null,
+                dial ? el('div', { class: 'rage-dial' + (dial.ready ? ' ready' : '') + (dial.active ? ' active' : ''), style: '--p:' + dial.fill.toFixed(3) }, el('b', null, dial.text)) : null,
                 el('div', null, skillName),
                 isPassive ? el('div', { class: 'mp' }, '패시브') : (sd.mp || sd.mental ? el('div', { class: 'mp' }, (sd.mental != null ? '정신력 ' + sd.mental : 'MP ' + sd.mp)) : null),
                 el('div', { class: 'cd', style: overlay ? '' : 'display:none' }, overlay || '')
             );
             bar.append(btn);
         });
+    }
+
+    // 광폭 충전 계기: 채움 비율과 안쪽 글자. 발동 중에는 남은 지속 시간이 줄어든다. wait는 쿨타임의 남은 초다.
+    function rageDial(rage, wait) {
+        const now = Date.now(), until = Number(rage.activeUntil) || 0, active = until > now, span = until - (Number(rage.activeFrom) || 0);
+        const charge = active ? 0 : Math.max(0, Math.min(1, 1 - (Number(rage.readyAt) - now) * (Number(rage.rate) || 1) / 100000));
+        const ready = !active && charge >= 1 && !(wait > 0);
+        return { active, ready, fill: active ? (span > 0 ? Math.max(0, Math.min(1, (until - now) / span)) : 1) : charge,
+            text: active ? ((until - now) / 1000).toFixed(1) : ready ? '발동' : charge >= 1 ? String(Math.ceil(wait)) : String(Math.floor(charge * 100)) };
     }
 
     // ====== 공대장 지원군 스킬 ======

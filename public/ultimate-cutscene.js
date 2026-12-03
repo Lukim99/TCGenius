@@ -21,6 +21,7 @@
 
     function find(event, cardName) {
         if (!event || event.action !== 'skill' || event.skipped || event.error) return null;
+        if (event.berserkCutscene && event.berserkCutscene.skill === event.skillName) return event.berserkCutscene;
         const scene = event.uniqueCutscene;
         if (scene?.url && scene.skillName === event.skillName) return { character: scene.characterName, skill: scene.skillName, url: scene.url, posterUrl: scene.posterUrl, duration: 1800 };
         return CLIPS.find(clip => clip.skill === event.skillName
@@ -40,7 +41,9 @@
         let active = false, generation = 0, timer = null, objectUrl = null;
         // fold(0~1): 전투 연출이 뒤따르는 화면에서는 클립을 그 비율만큼만 보이고 띠를 빠르게 접는다. 접힌 뒤에 스킬 장면이 시작된다.
         const fold = options.fold > 0 && options.fold < 1 ? options.fold : 0, FOLD_MS = 150;
-        const shown = clip => reduced.matches ? 1000 : fold ? Math.round(clip.duration * fold) : clip.duration;
+        const shown = clip => reduced.matches ? 1000 : fold && !clip.berserk ? Math.round(clip.duration * fold) : clip.duration;
+        // 광폭 컷인은 접지 않는다. 제 길이를 다 돌며 스스로 흐려지고, 전투 연출이 뒤따르는 화면에서는 그 전에(BERSERK_LEAD) 스킬 장면이 시작된다.
+        const BERSERK_LEAD = .6, lead = clip => fold && clip.berserk && !reduced.matches ? Math.round(clip.duration * BERSERK_LEAD) : shown(clip);
 
         function load(clip) {
             const url = assetUrl(clip, reduced.matches);
@@ -78,12 +81,13 @@
             objectUrl = URL.createObjectURL(blob);
             image.onload = () => {
                 if (token !== generation) return;
+                layer.dataset.berserk = String(!!clip.berserk);
                 layer.dataset.character = clip.character;
                 layer.replaceChildren(image);
                 layer.hidden = false;
                 const done = () => { clearImage(); active = false; next(); };
                 timer = setTimeout(() => {
-                    if (!fold || reduced.matches) { done(); return; }
+                    if (!fold || clip.berserk || reduced.matches) { done(); return; }
                     layer.classList.add('ultimate-cutscene-folding');
                     timer = setTimeout(done, FOLD_MS);
                 }, shown(clip));
@@ -102,8 +106,8 @@
             }
             queue.push(clip);
             next();
-            // 돌려주는 값은 띠가 접히기 시작하는 시각(ms)이다.
-            return shown(clip);
+            // 돌려주는 값은 띠가 접히기 시작하는 시각(ms)이다. 광폭 컷인은 스킬 장면을 시작할 시각이다.
+            return lead(clip);
         }
         function prepare(skills, cardName) {
             for (const skill of skills || []) {

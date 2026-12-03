@@ -15,11 +15,11 @@
     const read = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
     const write = (key, value) => { try { localStorage.setItem(key, value); } catch (_) {} };
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    let state = null, status = null, muted = read('level-reward-muted') === '1';
+    let state = null, status = null;
     const sounds = new Map();
     let lastSound = 0;
     function sound(name) {
-        if (muted || document.hidden || Date.now() - lastSound < 100) return;
+        if (window.SoundSettings?.muted('sfx') || document.hidden || Date.now() - lastSound < 100) return;
         lastSound = Date.now();
         if (!sounds.has(name)) {
             const audio = new Audio('/static/assets/market-stage/' + name + '.mp3');
@@ -193,10 +193,7 @@
         screen.replaceChildren();
         s.header = node('header', 'lr-header');
         const exit = button('lr-tool', '‹ 나가기', s.options.onClose);
-        const soundButton = button('lr-tool lr-sound', '', () => { muted = !muted; write('level-reward-muted', muted ? '1' : '0'); updateSound(); if (muted) stopSounds(); else sound('select'); });
-        function updateSound() { soundButton.textContent = muted ? '소리 꺼짐' : '소리 켜짐'; soundButton.setAttribute('aria-pressed', String(!muted)); }
-        updateSound();
-        s.header.append(exit, node('h1', '', '레벨 보상'), soundButton);
+        s.header.append(exit, node('h1', '', '레벨 보상'));
         s.remaining = button('lr-ready-count', '', () => { const index = s.list.findIndex(r => r.unlocked && !r.claimed); if (index >= 0) select(s, index); });
         const body = node('div', 'lr-body');
         s.dialControl = node('div', 'lr-dial-control'); s.dialControl.tabIndex = 0;

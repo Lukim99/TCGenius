@@ -1041,4 +1041,6 @@
         K.beam(S, px, py - u * .9, px, py + u * .1, u * .2, .9, .4, { color: lite(vio), color2: vio, thick: .6, shoot: .08, fall: .25 });
         S.burst({ x: px, y: py, n: 18, t: .96, cell: 'note', color: C.white, color2: vio, speed: [u * .2, u * .8], life: [.6, 1], size: [u * .03, u * .055], grow: .6, drag: 2, grav: -u * .2, spin: 3 });
     });
+    // 광폭 장면집(combat-fx-berserk.js)이 같은 몸짓을 쓴다.
+    F.moves = { knock, quake, lunge, chant, homing };
 })(typeof globalThis != 'undefined' ? globalThis : this);

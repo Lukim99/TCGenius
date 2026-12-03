@@ -2,8 +2,10 @@
     'use strict';
     const base = '/rpg-ui?file=%EB%82%99%EC%9B%90%2Faudio%2F';
     const effects = new Set(), last = new Map();
-    let muted = localStorage.getItem('paradise-muted') === '1', scene = null, track = null, previous = null, pending = null, fade = 0, generation = 0;
-    const audible = () => !muted && !document.hidden;
+    let scene = null, track = null, previous = null, pending = null, fade = 0, generation = 0;
+    // 소리 크기와 끄기는 계정 메뉴의 '전체 효과음', '전체 배경음'(sound-settings.js)이 정한다. 0이면 아예 틀지 않는다.
+    const off = channel => !!window.SoundSettings?.muted(channel);
+    const audible = channel => !off(channel) && !document.hidden;
     function stopEffects() { effects.forEach(sound => sound.pause()); effects.clear(); }
     function pauseMusic() {
         generation++; cancelAnimationFrame(fade); fade = 0;
@@ -11,31 +13,31 @@
         if (track) track.volume = .22;
     }
     function playUrl(url, volume = .5, throttle = 0) {
-        if (!audible()) return;
+        if (!audible('sfx')) return;
         const time = performance.now();
         if (time - (last.get(url) ?? -10000) < throttle) return;
         last.set(url, time);
         const sound = new Audio(url);
         sound.volume = volume;
         effects.add(sound); sound.onended = sound.onerror = () => effects.delete(sound);
-        sound.play().then(() => { if (!audible() || !effects.has(sound)) sound.pause(); }).catch(() => effects.delete(sound));
+        sound.play().then(() => { if (!audible('sfx') || !effects.has(sound)) sound.pause(); }).catch(() => effects.delete(sound));
     }
     function play(name, volume) {
         const key = name === 'tap' ? 'hover' : name;
         playUrl(base + key + '.mp3', volume ?? (key === 'hover' ? .17 : .50), key === 'hover' ? 90 : 65);
     }
     function music() {
-        if (!audible() || !scene) return;
+        if (!audible('bgm') || !scene) return;
         const url = base + scene + '.mp3';
         if (track?.getAttribute('src') === url) {
-            if (track.paused) { const token = generation, current = track; current.play().then(() => { if (token !== generation || !audible()) current.pause(); }).catch(() => {}); }
+            if (track.paused) { const token = generation, current = track; current.play().then(() => { if (token !== generation || !audible('bgm')) current.pause(); }).catch(() => {}); }
             return;
         }
         if (pending?.getAttribute('src') === url) return;
         pending?.pause(); const token = ++generation, next = pending = new Audio(url);
         next.loop = true; next.volume = track ? 0 : .22;
         next.play().then(() => {
-            if (token !== generation || !audible() || !scene) { next.pause(); return; }
+            if (token !== generation || !audible('bgm') || !scene) { next.pause(); return; }
             cancelAnimationFrame(fade); previous?.pause(); previous = track; track = next; pending = null;
             if (!previous) return;
             const started = performance.now(), old = previous;
@@ -49,10 +51,9 @@
         }).catch(() => { if (pending === next) pending = null; });
     }
     window.ParadiseAudio = {
-        get muted() { return muted; }, play, playUrl,
+        get muted() { return off('sfx'); }, play, playUrl,
         unlock: music,
         setScene(next) { scene = next; if (scene) music(); else { pauseMusic(); track = null; } },
-        toggle() { muted = !muted; localStorage.setItem('paradise-muted', muted ? '1' : '0'); if (muted) { pauseMusic(); stopEffects(); } else { music(); play('tap'); } },
         visibility() { if (document.hidden) { pauseMusic(); stopEffects(); } else music(); },
         stop() { scene = null; pauseMusic(); stopEffects(); track = null; }
     };

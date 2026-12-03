@@ -96,12 +96,13 @@
 
     class PvpAudio {
         constructor() {
-            try { this.muted = localStorage.getItem('pvp-muted') === '1'; } catch (_) { this.muted = false; }
             this.context = null;
             this.bgm = new Audio(SOUNDS.bgm);
             this.bgm.loop = true;
             this.bgm.volume = .2;
         }
+        // 소리 크기와 끄기는 계정 메뉴의 '전체 효과음', '전체 배경음'(sound-settings.js)이 정한다.
+        get muted() { return !!window.SoundSettings?.muted('sfx'); }
         unlock() {
             if (this.muted) return;
             const Context = window.AudioContext || window.webkitAudioContext;
@@ -115,13 +116,8 @@
             sound.play().catch(() => {});
         }
         hit() { this.play('hit' + Math.floor(Math.random() * 3), .48); }
-        playBgm() { if (!this.muted && stage === 'battle') this.bgm.play().catch(() => {}); }
+        playBgm() { if (!window.SoundSettings?.muted('bgm') && stage === 'battle') this.bgm.play().catch(() => {}); }
         stopBgm() { this.bgm.pause(); }
-        toggle() {
-            this.muted = !this.muted;
-            try { localStorage.setItem('pvp-muted', this.muted ? '1' : '0'); } catch (_) {}
-            if (this.muted) this.stopBgm(); else { this.unlock(); this.playBgm(); this.play('count', .32); }
-        }
     }
 
     class FieldRenderer {
@@ -457,7 +453,8 @@
         actionButton(x,y,w,h,opts){
             const c=this.ctx,o=opts||{},kind=o.kind||'skill',disabled=!!o.disabled;
             this.cutPath(x,y,w,h,kind==='attack'?12:7);const g=c.createLinearGradient(x,y,x,y+h);
-            if(kind==='attack'){g.addColorStop(0,disabled?'#3d3233':'#dd5a4e');g.addColorStop(.55,disabled?'#282327':'#9e241e');g.addColorStop(1,'#42100d');}
+            if(kind==='rage'){g.addColorStop(0,'#cb511e');g.addColorStop(1,'#682017');}
+            else if(kind==='attack'){g.addColorStop(0,disabled?'#3d3233':'#dd5a4e');g.addColorStop(.55,disabled?'#282327':'#9e241e');g.addColorStop(1,'#42100d');}
             else if(kind==='gold'){g.addColorStop(0,disabled?'#34312c':'#f0c56e');g.addColorStop(1,disabled?'#1b1b1d':'#a85f12');}
             else if(kind==='defend'){g.addColorStop(0,disabled?'#252a32':'#23303f');g.addColorStop(1,disabled?'#15171c':'#0d1622');}
             else{g.addColorStop(0,disabled?'#272b32':'#252b36');g.addColorStop(1,disabled?'#15171c':'#11151d');}
@@ -465,12 +462,15 @@
             if(!disabled)this.line(x+8,y+1,x+w*.55,y+1,kind==='attack'?'rgba(255,210,190,.72)':kind==='defend'?'rgba(126,196,255,.8)':'rgba(232,176,75,.75)',2);
             if(o.key)this.text(o.key,x+7,y+9,8,800,'left',disabled?'#656a74':'#b9ad92');
             const labelX=x+w*.5,labelY=y+h*(Number(o.labelYRatio)||(o.sub?.42:.51)),labelSize=kind==='gold'?19:kind==='attack'?18:Math.min(13,Math.max(9,w*.16)),labelColor=disabled?'#747982':kind==='gold'?'#261704':kind==='defend'?'#dcecff':'#f4f1e8';
-            if(kind==='gold'||kind==='attack')this.gameText(o.label,labelX,labelY,labelSize,'center',labelColor,w-12);else this.text(o.label,labelX,labelY,labelSize,900,'center',labelColor,w-12);
-            if(o.sub)this.text(o.sub,labelX,y+h*.72,9,700,'center',disabled?'#626771':kind==='gold'?'#3e290c':'#9da5b3',w-10);
+            // 광폭 버튼: 글자 대신 원형 충전 계기를 그리고, 스킬 이름은 그 아래에 작게 둔다.
+            const dialR=Math.min(w*.34,h*.33),dial=o.rage&&effectCatalog&&effectCatalog.drawRageDial?effectCatalog.drawRageDial(c,x+w/2,y+h*.44,dialR,o.rage,o.now,{wait:o.wait,dim:disabled&&!(o.rage.activeUntil>o.now)}):null;
+            if(dial){this.gameText(effectCatalog.rageDialText(dial),x+w/2,y+h*.44+1,dial.ready?dialR*.6:dialR*.74,'center',dial.active?'#fff3c4':dial.ready?'#ffe9a8':'#f4f1e8',dialR*1.5);this.text(o.label,x+w/2,y+h-8,9,800,'center',disabled&&!dial.active?'#8f949e':'#f4f1e8',w-8);}
+            else if(kind==='gold'||kind==='attack')this.gameText(o.label,labelX,labelY,labelSize,'center',labelColor,w-12);else this.text(o.label,labelX,labelY,labelSize,900,'center',labelColor,w-12);
+            if(o.sub&&!dial)this.text(o.sub,labelX,y+h*.72,9,700,'center',disabled?'#626771':kind==='gold'?'#3e290c':'#9da5b3',w-10);
             if(o.cooldown>0){this.cutPath(x,y,w,h,kind==='attack'?12:7);c.fillStyle='rgba(0,0,0,.64)';c.fill();this.gameText(o.cooldown<10?o.cooldown.toFixed(1):Math.ceil(o.cooldown),x+w/2,y+h/2,16,'center','#ffe28a');}
             if(!disabled)this.region(x,y,w,h,o.action);
         }
-        topControls(w){const p=w<700?12:22,bw=42,bh=34;this.panel(p,p,bw,bh,'rgba(170,180,194,.45)');this.line(p+25,p+9,p+15,p+17,'#e4e8ed',2);this.line(p+15,p+17,p+25,p+25,'#e4e8ed',2);this.region(p,p,bw,bh,()=>backOrForfeit());const x=w-p-bw;this.panel(x,p,bw,bh,'rgba(170,180,194,.45)');const sx=x+20;this.line(sx-7,p+14,sx-2,p+14,'#e4e8ed',2);this.line(sx-2,p+14,sx+4,p+9,'#e4e8ed',2);this.line(sx+4,p+9,sx+4,p+25,'#e4e8ed',2);if(!audio.muted){this.ctx.beginPath();this.ctx.arc(sx+5,p+17,8,-.8,.8);this.ctx.strokeStyle='#e4e8ed';this.ctx.stroke();}else this.line(sx-7,p+9,sx+10,p+26,'#e0655c',2);this.region(x,p,bw,bh,()=>audio.toggle());}
+        topControls(w){const p=w<700?12:22,bw=42,bh=34;this.panel(p,p,bw,bh,'rgba(170,180,194,.45)');this.line(p+25,p+9,p+15,p+17,'#e4e8ed',2);this.line(p+15,p+17,p+25,p+25,'#e4e8ed',2);this.region(p,p,bw,bh,()=>backOrForfeit());}
         timerHud(w){
             if(stage!=='battle'||!view)return;
             const narrow=w<700,remain=Math.max(0,Number(view.endsAt||0)-now()),danger=remain<10000&&view.phase==='fight';
@@ -544,13 +544,16 @@
         actions(w,h){
             if(stage!=='battle'||!view||!view.me)return;
             const narrow=w<700,locked=view.phase!=='fight',current=now(),actionLeft=Math.max(0,Number(view.me.nextActionAt||0)-current)/1000;
-            const skills=(view.me.skills||[]).slice(0,narrow?4:7),gap=narrow?5:7,maxW=Math.min(narrow?w-24:820,w-40);
+            const all=view.me.skills||[],limit=narrow?4:7,pages=Math.max(1,Math.ceil(all.length/limit));
+            this.skillPage=Math.min(this.skillPage||0,pages-1);
+            const skills=all.slice(this.skillPage*limit,(this.skillPage+1)*limit),gap=narrow?5:7,maxW=Math.min(narrow?w-24:820,w-40);
             const attackW=narrow?72:118,defendW=narrow?52:82,y=h-(narrow?82:76),ah=narrow?68:62;
             const sw=skills.length?Math.max(40,Math.min(narrow?58:92,(maxW-attackW-defendW-gap*(skills.length+1))/skills.length)):0;
             const usedW=skills.length*(sw+gap)+defendW+gap+attackW,x=(w-usedW)/2;
+            if(pages>1)this.actionButton(w/2-65,y-33,130,27,{label:'스킬 '+(this.skillPage+1)+' / '+pages+'  ›',sub:'',key:'',disabled:busy,action:()=>{this.skillPage=(this.skillPage+1)%pages;}});
             skills.forEach((skill,index)=>{
                 const left=Math.max(actionLeft,(Number(skill.cooldownEnd||0)-current)/1000),mpLow=Number((view.me.resource??view.me.mp))<Number(skill.mpCost||0);
-                this.actionButton(x+index*(sw+gap),y,sw,ah,{label:String(skill.name||'').slice(0,6),sub:number(skill.mpCost)+' '+(skill.resourceLabel||'MP'),key:String(index+1),disabled:busy||locked||left>0||mpLow||view.me.incapacitated,cooldown:Math.max(0,left),action:()=>useSkill(skill.name)});
+                this.actionButton(x+index*(sw+gap),y,sw,ah,{label:String(skill.name||'').slice(0,6),kind:skill.rage&&(skill.rage.activeUntil>current||skill.rage.readyAt<=current&&!(Number(skill.cooldownEnd||0)>current))?'rage':'skill',rage:skill.rage,now:current,wait:(Number(skill.cooldownEnd||0)-current)/1000,sub:skill.rage?'':number(skill.mpCost)+' '+(skill.resourceLabel||'MP'),key:String(index+1),disabled:busy||locked||left>0||mpLow||view.me.incapacitated||skill.rage?.readyAt>current,cooldown:skill.rage?0:Math.max(0,left),action:()=>useSkill(skill.name)});
             });
             const dx=x+skills.length*(sw+gap);
             const defendLeft=Math.max(actionLeft,(Number(view.me.defendCooldownEnd||0)-current)/1000);
@@ -710,7 +713,7 @@
         let wait = 140;
         try { wait = playEvent(event) || 140; } catch (error) { console.warn('[pvp] event', error); }
         if (eventQueue.length > 6) wait = Math.min(wait, 200);
-        setTimeout(() => { pumping = false; pump(); }, Math.min(4200, wait));
+        setTimeout(() => { pumping = false; pump(); }, Math.min(event.berserkCutscene ? 6000 : 4200, wait));
     }
 
     function applyView(next, options) {
@@ -761,10 +764,12 @@
         if (effectCatalog) effectCatalog.annotateEvent(event);
         // 궁극기는 컷씬이 먼저 나오고, 컷씬이 접힌 뒤에 이 사건의 장면을 시작한다.
         const cut = ultimateCutscene?.play(event, view?.[actor]?.cardName) || 0;
+        // 광폭: 컷인이 도는 동안 시전자에게 점화 장면을 먼저 낸다. 스킬 장면은 그 뒤(fxAfter)에 시작한다.
+        if (renderer && renderer.fx && cut > 0 && event.berserkCutscene) renderer.playFx(actor, ['berserk:ignite'], { role: 'actor', event: Object.assign({}, event, { cutMs: cut }) });
         if (renderer) renderer.fxAfter = renderer.fx && cut > 0 ? Math.max(0, cut - 70) : 0;
         // cast: 이 사건의 장면이 끝나는 시각(ms). hitTimes: 타수마다 수치를 낼 시각.
-        let cast = 0, hitTimes = null;
-        const note = played => { if (played && typeof played === 'object') { cast = Math.max(cast, played.cast || 0); if (played.hits) hitTimes = played.hits; } return played; };
+        let cast = 0, hitTimes = null, landAt = 0;
+        const note = played => { if (played && typeof played === 'object') { cast = Math.max(cast, played.cast || 0); landAt = Math.max(landAt, played.delay || 0); if (played.hits) hitTimes = played.hits; } return played; };
         const spacing = Math.max(140, (Array.isArray(event.hits) ? event.hits.filter(hit => Number(hit && hit.damage || 0) > 0).length : 0) * 95 + 45);
         const skillAudience = action === 'skill' && effectCatalog && effectCatalog.skillTarget ? effectCatalog.skillTarget(event) : action === 'skill' ? 'target' : null;
         const hasTargetImpact = Number(event.damage || 0) > 0 || (Array.isArray(event.hits) && event.hits.some(hit => Number(hit && hit.damage || 0) > 0));
@@ -787,9 +792,10 @@
             if (Number(event.heal || 0) > 0) hud.addPop({ side: actor, kind: 'heal', amount: event.heal, y: recoveryPopY() });
             return;
         }
-        if (event.dodged) { if(renderer)renderer.playEffectAssets(target,[effectCatalog&&effectCatalog.id('combat','회피')],{role:'target'});hud.addPop({ side: target, kind: 'miss' }); return; }
+        // 빗나간 스킬도 장면이 닿는 순간에 회피를 띄우고, 장면이 끝날 때까지 다음 사건을 기다리게 한다.
+        if (event.dodged) { const miss = () => { if(renderer)renderer.playEffectAssets(target,[effectCatalog&&effectCatalog.id('combat','회피')],{role:'target'});hud.addPop({ side: target, kind: 'miss' }); }; if (landAt > 0) setTimeout(miss, landAt); else miss(); return cast || undefined; }
         const damage = Number(event.damage || 0), critical = Number(event.criticalCount || 0) > 0;
-        if (action === 'summon' || action === 'dot') {
+        if (action === 'summon' || action === 'dot' || action === 'tick') {
             const tickHits = Array.isArray(event.hits) && event.hits.length ? event.hits.filter(hit => Number(hit && hit.damage || 0) > 0) : (damage > 0 ? [{ damage, critical }] : []);
             let tickLead = 0;
             tickHits.forEach((hit, index) => {
@@ -926,7 +932,7 @@
     function defend() { if (ready() && now() >= Number(view.me.defendCooldownEnd || 0)) act('/api/pvp/battle/defend', {}); }
     function useSkill(name) {
         const skill = view && view.me && (view.me.skills || []).find(entry => entry.name === name);
-        if (!skill || !ready() || now() < Number(skill.cooldownEnd || 0)) return;
+        if (!skill || !ready() || now() < Number(skill.cooldownEnd || 0) || now() < skill.rage?.readyAt) return;
         act('/api/pvp/battle/skill', { skillName: name });
     }
 
@@ -968,7 +974,7 @@
         if (key === ' ' || key === 'j') { event.preventDefault(); attack(); return; }
         if (key === 'd') { event.preventDefault(); defend(); return; }
         if (/^[1-9]$/.test(key)) {
-            const skill = view && view.me && (view.me.skills || [])[Number(key) - 1];
+            const skill = view && view.me && (view.me.skills || [])[(hud.skillPage || 0) * (innerWidth < 700 ? 4 : 7) + Number(key) - 1];
             if (skill) useSkill(skill.name);
         }
     });

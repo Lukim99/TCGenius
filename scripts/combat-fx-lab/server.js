@@ -25,9 +25,26 @@ function inside(base, target) { const full = path.resolve(base, target); return 
 // ---- 모의 필드: 실제 public/hfield.js를 가짜 전투 API로 돌려 호스트 연결을 확인한다 (/lab/field) ----
 const combatEffects = require(path.join(PUBLIC, 'combat-effects.js'));
 const uiUrl = file => '/rpg-ui?file=' + encodeURIComponent(file);
-const mock = { hp: 90000, bossHp: 5000000, summons: new Map(), ticks: [], skills: ['익테봇 소환', '수나타 소환', '자폭', '처형박수', '끝판왕', '빅뱅', '럭키펀치'] };
+const mock = { hp: 90000, bossHp: 5000000, summons: new Map(), ticks: [], skills: ['익테봇 소환', '수나타 소환', '자폭', '처형박수', '끝판왕', '빅뱅', '럭키펀치'], rage: null, queued: [] };
+// 광폭(/lab/field?rage=스킬명): 세 번째 칸에 광폭 스킬을 넣고, 실제 서버처럼 컷인과 세부값, 후속 타격을 보낸다. 충전은 실험실에서만 빠르다.
+const BERSERK = require(path.join(ROOT, 'DB', 'RPGenius', 'Berserk.json'));
+const RAGE_CUES = { '유드 베트': ['잔상'], '불사조 : 임계점': ['폭발'], '남아있는 온기': ['물결'], '11수': ['번개', '폭발'], '청정해역': ['청정수', '파도'], '정신붕괴': ['잔향'] };
+function setRage(name) {
+    const entry = Object.entries(BERSERK).find(([, skill]) => skill.name === name);
+    mock.rage = entry ? { character: entry[0], name, duration: entry[1].cutsceneMs, at: Date.now() - 17000, from: 0, until: 0 } : null;
+}
+function rageBar(now) {
+    const rage = mock.rage, rate = 5, value = Math.min(100, Math.max(0, now - Math.max(rage.at, rage.until)) / 1000 * rate);
+    return { name: rage.name, charge: Math.floor(value), rate, activeFrom: rage.from, activeUntil: rage.until, readyAt: now + Math.max(0, rage.until - now) + (100 - value) * 1000 / rate };
+}
 function mockState() {
     const now = Date.now();
+    for (const item of mock.queued.filter(entry => entry.at <= now)) {
+        const damage = 60000 + Math.floor(Math.random() * 40000);
+        mock.bossHp = Math.max(1, mock.bossHp - damage);
+        mock.ticks.push(combatEffects.annotateEvent({ action: 'tick', source: item.source, effectKind: 'skill', damage, killedCount: 0, hits: [{ damage, critical: false, destiny: false, label: item.source }], rewards: [] }));
+    }
+    mock.queued = mock.queued.filter(entry => entry.at > now);
     for (const [name, summon] of mock.summons) {
         if (summon.until <= now) { mock.summons.delete(name); continue; }
         if (now >= summon.next) {
@@ -41,7 +58,7 @@ function mockState() {
         serverNow: now, inField: true, canEnter: true, phase: 'elite', nextActionAt: 0, consumables: [], events: mock.ticks.splice(0),
         player: { name: '실험실', hp: mock.hp, maxHp: 90000, mp: 5000, maxMp: 5000, cardName: '이익태', cardFormatted: '전직 이익태', cardStar: 10, cardType: '전직', cardImageUrl: null, spriteUrl: uiUrl('필드/캐릭터/이익태__전직.png'), basicUntil: 0, summons: [...mock.summons].map(([name, summon]) => ({ name, until: summon.until })) },
         target: { name: '부타 [H]', hp: mock.bossHp, maxHp: 5000000 },
-        skills: mock.skills.map(name => ({ name, mpCost: 0, cooldownEnd: 0 }))
+        skills: (list => { if (mock.rage) list.splice(2, 0, { name: mock.rage.name, mpCost: 0, cooldownEnd: 0, rage: rageBar(now) }); return list; })(mock.skills.map(name => ({ name, mpCost: 0, cooldownEnd: 0 })))
     };
 }
 function mockAction(pathname, body) {
@@ -54,11 +71,19 @@ function mockAction(pathname, body) {
         if (skillName === '자폭') mock.summons.clear();
     }
     const target = isSkill ? combatEffects.SKILL_TARGETS[skillName] : 'target';
+    const rage = isSkill && mock.rage && mock.rage.name === skillName ? mock.rage : null;
+    if (rage) {
+        const file = '/static/assets/berserk/cutscenes/' + encodeURIComponent(rage.character), strikes = ['윌리더키드 암살', '상트페테르부르크 역설'].includes(skillName) ? 2 : target === 'actor' ? 0 : 1;
+        event.berserkCutscene = { character: rage.character, skill: skillName, url: file + '.webp', posterUrl: file + '-still.webp', duration: rage.duration, berserk: true,
+            detail: { skill: skillName, strikes, used: 4000, lost: .6, factor: [1, 2, 4][Math.floor(Math.random() * 3)] } };
+        rage.at = rage.from = now; rage.until = now + 8000;
+        (RAGE_CUES[skillName] || []).forEach((cue, index) => mock.queued.push({ at: now + 7000 + index * 2500, source: skillName + ' ' + cue }));
+    }
     if (target !== 'actor' || skillName === '자폭') {
-        const count = !isSkill && Math.random() < .35 ? 2 : skillName === '포커 못 하시네' ? 9 : 1, critical = Math.random() < .3;
+        const count = rage ? event.berserkCutscene.detail.strikes : !isSkill && Math.random() < .35 ? 2 : skillName === '포커 못 하시네' ? 9 : 1, critical = Math.random() < .3;
         event.hits = Array.from({ length: count }, (_, index) => ({ damage: 20000 + Math.floor(Math.random() * 60000), critical: critical && index === 0, destiny: false, isComboHit: index > 0 && !isSkill }));
         // 실제 서버는 장비 추가 피해 같은 줄마다 타격을 따로 보낸다. 스킬에도 그런 타격 하나를 붙여 둔다.
-        if (isSkill) event.hits.push({ damage: 8000 + Math.floor(Math.random() * 8000), critical: false, destiny: false, label: '고정 피해' });
+        if (isSkill && !rage) event.hits.push({ damage: 8000 + Math.floor(Math.random() * 8000), critical: false, destiny: false, label: '고정 피해' });
         event.damage = event.hits.reduce((sum, hit) => sum + hit.damage, 0);
         event.criticalCount = critical ? 1 : 0;
         event.effectElement = isSkill ? null : ['화', '수', '명', '암', null][Math.floor(Math.random() * 5)];
@@ -103,6 +128,7 @@ const FIELD_PAGE = `<!doctype html>
 <script src="/static/combat-fx-kit.js"></script>
 <script src="/static/combat-fx-scenes.js"></script>
 <script src="/static/combat-fx-skills.js"></script>
+<script src="/static/combat-fx-berserk.js"></script>
 ${DEBUG_HOOK}
 <script src="/static/combat-shortcuts.js"></script>
 <script src="/static/hfield.js"></script>
@@ -159,6 +185,7 @@ const WB_PAGE = `<!doctype html>
 <script src="/static/combat-fx-kit.js"></script>
 <script src="/static/combat-fx-scenes.js"></script>
 <script src="/static/combat-fx-skills.js"></script>
+<script src="/static/combat-fx-berserk.js"></script>
 ${DEBUG_HOOK}
 <script src="/static/combat-shortcuts.js"></script>
 <script src="/static/worldboss.js"></script>
@@ -205,17 +232,23 @@ const PVP_PAGE = `<!doctype html>
 <script src="/static/combat-fx-kit.js"></script>
 <script src="/static/combat-fx-scenes.js"></script>
 <script src="/static/combat-fx-skills.js"></script>
+<script src="/static/combat-fx-berserk.js"></script>
 ${DEBUG_HOOK}
 <script src="/static/pvp.js"></script>
 </body></html>`;
 const json = (res, value) => { res.writeHead(200, { 'Content-Type': TYPES['.json'] }); res.end(JSON.stringify(value)); };
 const readBody = (req, done) => { let raw = ''; req.on('data', chunk => { raw += chunk; }); req.on('end', () => { let body = {}; try { body = JSON.parse(raw || '{}'); } catch (_) {} done(body); }); };
 
+// ---- 모의 조합 (/lab/fusion): 실제 public/fusion-stage.js ----
+const fusionLab = require('./fusion.js')({ ROOT, json, readBody, debugHook: DEBUG_HOOK });
+
 http.createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname === '/') return send(res, path.join(__dirname, 'index.html'));
+    if (fusionLab(req, res, url)) return;
     if (url.pathname === '/lab/field') {
         if (url.searchParams.get('skills')) mock.skills = url.searchParams.get('skills').split(',');
+        setRage(url.searchParams.get('rage'));
         res.writeHead(200, { 'Content-Type': TYPES['.html'] }); return res.end(FIELD_PAGE);
     }
     // 천상 증강: 실제 hfield.js를 낙원 내장 방식으로 돌리고 사건과 지속 상태를 손으로 넣는다.

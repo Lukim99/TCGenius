@@ -97,6 +97,7 @@ const BANNER_TARGET_TABS = [
     { value: 'combine', label: '콘텐츠 · 카드조합' },
     { value: 'jobcombine', label: '콘텐츠 · 전직조합' },
     { value: 'awakeningcombine', label: '콘텐츠 · 각성조합' },
+    { value: 'berserkcombine', label: '콘텐츠 · 광폭조합' },
     { value: 'orb-fusion', label: '콘텐츠 / 보주합성' },
     { value: 'equipment-synthesis', label: '콘텐츠 · 장비합성' },
     { value: 'dex', label: '콘텐츠 · 도감' },
@@ -411,7 +412,8 @@ server.use(async (req, res, next) => {
         res.send = function(body) {
             if (typeof body === 'string' && body.includes('</head>')) {
                 const nicknameAssets = body.includes('/static/nickname-colors.js') ? '' : '<link rel="stylesheet" href="/static/nickname-colors.css"><script src="/static/nickname-colors.js"></script>';
-                body = body.replace('</head>', '<script src="/static/character-session.js" data-character-id="' + escapeHtml(user.id) + '"></script>' + nicknameAssets + '</head>');
+                // 소리 설정은 소리를 내는 다른 스크립트보다 먼저 실려야 해서 모든 게임 페이지의 head에 넣는다.
+                body = body.replace('</head>', '<script src="/static/sound-settings.js"></script><script src="/static/character-session.js" data-character-id="' + escapeHtml(user.id) + '"></script>' + nicknameAssets + '</head>');
             }
             return send.call(this, body);
         };
@@ -2006,6 +2008,67 @@ server.post('/api/awakeningcombine', requireUser, async (req, res) => {
     }
 });
 
+// 광폭조합: 같은 캐릭터·같은 등급의 일반·전직·각성 카드 1장씩과 광폭의 결정 6개. 결정은 조각으로 제작한다(/api/inventory/craft).
+function buildBerserkCombineView(user) {
+    const context = { stats: rpgenius.calculateUserStats(user), slotEffects: rpgenius.calculateCardSlotEffects(user),
+        characterCards: readJson(CHARACTER_CARDS_PATH, []), skills: readJson(path.join(__dirname, 'DB', 'RPGenius', 'Skills.json'), []) };
+    const cards = (user.inventory && user.inventory.card || []).flatMap((card, index) => {
+        const type = card.type || '일반', star = Number(card.star || 0);
+        if (!['일반', '전직', '각성'].includes(type) || star > 11 || !rpgenius.berserk.definition({ id: card.id, star, type: '광폭' })) return [];
+        const s = serializeCard(card, user, context);
+        return s ? [{ number: index + 1, id: s.id, star, type, starText: s.starText, name: s.name, formatted: s.formatted, imageUrl: s.imageUrl }] : [];
+    });
+    const items = rpgenius.getDataCache('Item', []);
+    const materials = rpgenius.getBerserkMaterials(user);
+    const view = material => ({ name: material.name, count: material.count, iconUrl: getItemIconUrl(items[material.itemId] || { name: material.name, type: '재료' }) });
+    const recipe = rpgenius.getCraftRecipeStatus(user, rpgenius.BERSERK_CRYSTAL_NAME, 1);
+    const cost = recipe && recipe.materials.find(material => material.type === '아이템' && material.item_id === materials.fragment.itemId);
+    return {
+        cards,
+        crystal: { ...view(materials.crystal), required: materials.crystal.required },
+        fragment: { ...view(materials.fragment), perCrystal: cost ? Number(cost.need) : 100, craftable: recipe ? recipe.maxCraftable : 0, recipe: recipe ? recipe.name : null },
+        revision: Number(user.berserkCombineReceipt && user.berserkCombineReceipt.revision || 0)
+    };
+}
+
+server.get('/api/berserkcombine/cards', requireUser, async (req, res) => {
+    try {
+        const user = await rpgenius.getRPGUserByName(req.session.name);
+        if (!user) return res.status(404).json({ error: '유저를 찾을 수 없습니다.' });
+        res.json(buildBerserkCombineView(user));
+    } catch (e) {
+        console.error('berserkcombine cards error:', e);
+        res.status(500).json({ error: '카드와 재료를 불러오지 못했습니다.' });
+    }
+});
+
+server.post('/api/berserkcombine', requireUser, async (req, res) => {
+    try {
+        const requestId = String(req.body && req.body.requestId || '');
+        const revision = Number(req.body && req.body.revision);
+        if (!/^[a-zA-Z0-9-]{16,80}$/.test(requestId) || !Number.isSafeInteger(revision) || revision < 0) return res.status(400).json({ error: '광폭조합 화면을 다시 열어주세요.' });
+        const seed = await rpgenius.getRPGUserByName(req.session.name);
+        if (!seed) return res.status(404).json({ error: '유저를 찾을 수 없습니다.' });
+        const payload = await rpgenius.enqueueFieldAction(seed, async () => {
+            const user = await rpgenius.getRPGUserByName(req.session.name);
+            let receipt = user.berserkCombineReceipt;
+            if (!receipt || receipt.requestId !== requestId) {
+                if (revision !== Number(receipt && receipt.revision || 0)) return { error: '이미 조합이 처리되었습니다. 화면을 새로고침해주세요.' };
+                const result = rpgenius.runBerserkCombine(user, req.body.numbers);
+                if (result.error) return { error: result.error.replace(/^❌\s*/, '') };
+                receipt = user.berserkCombineReceipt = { ...result, requestId, revision: revision + 1 };
+            }
+            const saved = await user.save();
+            if (!saved || !saved.success) return { error: '결과 저장을 확인하지 못했습니다. 다시 누르면 추가 소모 없이 저장을 재시도합니다.' };
+            return { ok: true, message: receipt.message, resultCard: serializeCard(receipt.resultCard, user), ...buildBerserkCombineView(user), profile: buildUserProfile(user) };
+        });
+        res.status(payload.error ? 400 : 200).json(payload);
+    } catch (e) {
+        console.error('berserkcombine error:', e);
+        res.status(500).json({ error: '조합 결과를 확인하지 못했습니다. 같은 선택으로 다시 시도해주세요.' });
+    }
+});
+
 function buildOrbFusionItem(id, summaryOnly = false) {
     const item = rpgenius.getDataCache('Item', [])[id];
     const orb = rpgenius.getOrbData().find(entry => entry.name === item.name);
@@ -2272,11 +2335,16 @@ function getHFieldRecoveryItems(user) {
 }
 
 function getHFieldSkills(user, mainCard, fieldName) {
-    const classSkills = mainCard && ['전직', '각성'].includes(mainCard.type) && mainCard.classInfo ? mainCard.classInfo.skills : [];
+    const classSkills = mainCard && ['전직', '각성', '광폭'].includes(mainCard.type) && mainCard.classInfo ? mainCard.classInfo.skills : [];
     const specterSkills = mainCard && mainCard.specter && mainCard.specter.skill ? [mainCard.specter.skill] : [];
     const entries = [].concat(mainCard && mainCard.skills || [], classSkills || [], specterSkills);
     for (const { skill } of rpgenius.getField181Skills(user)) entries.push({ name: skill.name, element: skill.element,
         mpCost: skill.mp_cost, cooltimeText: rpgenius.formatCooltime(skill.cooltime), descLines: [rpgenius.formatCurrentSkillDesc(skill, user.main_card?.star)] });
+    const rage = rpgenius.berserk.definition(user.main_card);
+    if (rage) {
+        const bar = user.field && rpgenius.berserk.gauge(rpgenius.calculateUserStats(user), user.field, user.field.enteredAt, Date.now());
+        entries.splice(Math.min(2, entries.length), 0, { name: rage.name, rage: bar, cooltimeText: rpgenius.formatCooltime(rage.cooltime), descLines: rage.desc.split('\n') });
+    }
     const activeFieldName = fieldName || H_FIELD_NAME;
     const cooldowns = user.field && user.field.name == activeFieldName && user.field.skillCooldowns || {};
     const seen = new Set();
@@ -2291,6 +2359,7 @@ function getHFieldSkills(user, mainCard, fieldName) {
         resourceLabel: skill.resourceLabel || 'MP',
         cooltimeText: skill.cooltimeText || '',
         descLines: Array.isArray(skill.descLines) ? skill.descLines : [],
+        ...(skill.rage ? { rage: skill.rage } : {}),
         cooldownEnd: Number(cooldowns[skill.name] || 0)
     }));
 }
@@ -2336,9 +2405,10 @@ function getHFieldCharacterSprite(mainCard) {
         candidates.push([name, '전직', skin].join('__') + '.png');
     }
     if (cardType == '전직') candidates.push(name + '__전직.png');
-    candidates.push(name + '.png');
+    if (mainCard.type !== '광폭') candidates.push(name + '.png');
     const spriteRoot = path.join(RPG_UI_PATH, '필드', '캐릭터');
     const sprite = candidates.find(file => fs.existsSync(path.join(spriteRoot, file)));
+    if (!sprite && mainCard.type === '광폭') return '/static/assets/berserk/field/' + encodeURIComponent(name) + '.png';
     const selected = sprite ? path.join('필드', '캐릭터', sprite) : fallback;
     return '/rpg-ui?file=' + encodeURIComponent(selected.replace(/\\/g, '/'));
 }
@@ -2568,6 +2638,7 @@ function buildHFieldActionResult(user, before, message, action, skillName) {
         event: combatEffects.annotateEvent({
             action,
             skillName: skillName || null,
+            berserkCutscene: action === 'skill' && !String(message).startsWith('❌') ? rpgenius.berserk.scene(user.main_card, skillName, user.field) : null,
             uniqueCutscene: action === 'skill' && !String(message).startsWith('❌') ? rpgenius.getUniqueAvatarCutscene(user, skillName) : null,
             triggeredEffectIds,
             effectElement: getWebFieldAttackElement(user, action, skillName, state.skills),
@@ -2975,6 +3046,7 @@ function buildGeneralFieldActionResult(user, before, message, action, skillName,
         event: combatEffects.annotateEvent({
             action,
             skillName: skillName || null,
+            berserkCutscene: action === 'skill' && !String(message).startsWith('❌') ? rpgenius.berserk.scene(user.main_card, skillName, user.field) : null,
             uniqueCutscene: action === 'skill' && !String(message).startsWith('❌') ? rpgenius.getUniqueAvatarCutscene(user, skillName) : null,
             triggeredEffectIds,
             effectElement: getWebFieldAttackElement(user, action, skillName, state.skills),
@@ -3182,6 +3254,7 @@ for (const action of ['attack', 'skill']) {
         const state = buildTrainingState(user);
         const hits = parseFieldOutgoingHits(message);
         const event = combatEffects.annotateEvent({ action, skillName: action === 'skill' ? skillName : null, hits,
+            berserkCutscene: action === 'skill' && !String(message).startsWith('❌') ? rpgenius.berserk.scene(user.main_card, skillName, user.field) : null,
             uniqueCutscene: action === 'skill' && !String(message).startsWith('❌') ? rpgenius.getUniqueAvatarCutscene(user, skillName) : null,
             receivedHits: parseFieldIncomingHits(message), damage: hits.reduce((sum, hit) => sum + hit.damage, 0),
             received: Math.max(0, hpBefore - user.hp), criticalCount: hits.filter(hit => hit.critical).length,
@@ -3401,6 +3474,7 @@ function buildWorldBossActionResult(user, before, message, action, skillName) {
         ok: !String(message).startsWith('❌'), message: String(message), state,
         event: combatEffects.annotateEvent({
             action, skillName: skillName || null,
+            berserkCutscene: action === 'skill' && !String(message).startsWith('❌') ? rpgenius.berserk.scene(user.main_card, skillName, user.field) : null,
             uniqueCutscene: action === 'skill' && !String(message).startsWith('❌') ? rpgenius.getUniqueAvatarCutscene(user, skillName) : null,
             effectElement: getWebFieldAttackElement(user, action, skillName, state.skills),
             receivedEffectElement: '암', hits, receivedHits, damage, received,
@@ -5892,7 +5966,8 @@ server.post('/api/admin/package/create', requireAdmin, async (req, res) => {
                 if (!Number.isInteger(r.card_id) || r.card_id < 0 || !characterCards[r.card_id]) return res.status(400).json({ error: '캐릭터 카드를 선택하세요.' });
                 if (!Number.isInteger(star) || star < 1 || star > 12) return res.status(400).json({ error: '캐릭터 카드 성급은 1~12여야 합니다.' });
                 const cardType = r.card_type || '일반';
-                if (!['일반', '전직', '각성'].includes(cardType)) return res.status(400).json({ error: '캐릭터 카드 타입을 확인하세요.' });
+                if (!['일반', '전직', '각성', '광폭'].includes(cardType)) return res.status(400).json({ error: '캐릭터 카드 타입을 확인하세요.' });
+                if (cardType === '광폭' && !rpgenius.berserk.definition({ id: r.card_id, star: star - 1, type: cardType })) return res.status(400).json({ error: '광폭 카드는 광폭 스킬이 있는 캐릭터의 5성 이상 카드여야 합니다.' });
                 Object.assign(entry, { card_id: r.card_id, display_star: star, card_type: cardType });
                 if (r.skin) {
                     if (!fashion.some(skin => skin && skin.name === r.skin && (skin.primary_card || []).map(Number).includes(r.card_id) && star - 1 >= Number(skin.requireStar || 0))) return res.status(400).json({ error: '해당 캐릭터 카드에 적용할 수 없는 아바타입니다.' });
@@ -6360,7 +6435,7 @@ function getMaxExpForLevel(level) {
 function getCardImageUrl(card, user, square = false, characterData) {
     const data = characterData || (card && readJson(CHARACTER_CARDS_PATH, [])[card.id]);
     if (!data) return null;
-    const type = ['전직', '각성'].includes(card.type) ? card.type : '일반';
+    const type = ['전직', '각성', '광폭'].includes(card.type) ? card.type : '일반';
     const prestige = type === '일반' && user && user.prestige === true;
     const spec = {
         name: data.name,
@@ -6430,7 +6505,9 @@ function getItemIconUrl(item) {
     }
     // 보주/스펙터는 type이 '사용'(use 디스패치용)이지만 이미지는 itemImage/보주/·itemImage/스펙터/에 있다
     const dir = item.use == '보주' ? '보주' : (item.use == '스펙터' ? '스펙터' : String(item.type));
-    return getItemImageUrl(dir, String(item.name) + '.png');
+    // 광폭의 결정과 조각은 관리자 이미지가 없으면 함께 배포한 그림을 쓴다.
+    return getItemImageUrl(dir, String(item.name) + '.png')
+        || (['광폭의 결정', '광폭의 결정 조각'].includes(item.name) ? '/static/assets/berserk/items/' + encodeURIComponent(item.name + '.png') : null);
 }
 
 function getEquipmentIconUrl(data) {
@@ -6639,6 +6716,7 @@ function serializeCard(card, user, context) {
         slotEffect: buildSlotEffectInfo(card, data),
         slotEffects: rpgenius.getCardSlotEffectDefinitions(card).map(effect => buildSlotEffectInfo(card, { slot_effect: effect })),
         skills: buildSkillInfo(card, user, context),
+        berserkSkill: rpgenius.berserk.definition(card),
         classInfo,
         awakening: rpgenius.cardAwakening.getDefinition(card) ? {
             descLines: rpgenius.cardAwakening.formatPassive(card).split('\n'),
@@ -6654,7 +6732,7 @@ function serializeCard(card, user, context) {
 
 const WEB_ITEM_USE_KEYS = new Set([
     '101레벨점핑', '축복사용권', '아티팩트옵션변경', '바인드큐브',
-    '변환', '캐릭터변환', '만능캐릭터변환', '전직캐릭터변환', '각성캐릭터변환', '전직프레스티지',
+    '변환', '캐릭터변환', '만능캐릭터변환', '전직캐릭터변환', '각성캐릭터변환', '광폭캐릭터변환', '전직프레스티지',
     '스탯초기화', '장신구선택권',
     '보조장비리롤', '잠재능력부여', '장비강화권', '영혼석', '보주', '보주선택',
     '가위', '생명수', '초월업그레이드', '초월선택', '아이템선택', '스펙터'
@@ -6669,7 +6747,7 @@ function isUsableInventoryItem(item) {
 
 // 웹 사용 결과 연출 분류: open(개봉·획득), transform(카드 변환), modify(장비·펫 변경), effect(효과 적용), bait(미끼)
 const WEB_ITEM_USE_RESULT_KINDS = {
-    '변환': 'transform', '캐릭터변환': 'transform', '만능캐릭터변환': 'transform', '전직캐릭터변환': 'transform', '각성캐릭터변환': 'transform',
+    '변환': 'transform', '캐릭터변환': 'transform', '만능캐릭터변환': 'transform', '전직캐릭터변환': 'transform', '광폭캐릭터변환': 'transform', '각성캐릭터변환': 'transform',
     '장신구선택권': 'open', '아이템선택': 'open',
     '101레벨점핑': 'effect', '축복사용권': 'effect', '스탯초기화': 'effect', '전직프레스티지': 'effect',
     '아티팩트옵션변경': 'modify', '보조장비리롤': 'modify', '잠재능력부여': 'modify', '장비강화권': 'modify', '영혼석': 'modify',
@@ -6770,7 +6848,7 @@ function buildJobCombineCards(user) {
         if (!rpgenius.hasJobClass(card.id)) return null;
         const s = serializeCard(card, user);
         if (!s) return null;
-        return { number: i + 1, id: s.id, star, starText: s.starText, name: s.name, formatted: s.formatted, imageUrl: s.imageUrl };
+        return { number: i + 1, id: s.id, star, starText: s.starText, name: s.name, formatted: s.formatted, imageUrl: s.imageUrl, cost: rpgenius.getCardCombineInfo(star) ? rpgenius.getCardCombineInfo(star).gold * 2 : null };
     }).filter(Boolean).sort((a, b) => b.star - a.star || a.id - b.id);
 }
 
@@ -7164,6 +7242,10 @@ function buildCharacterDex() {
             imageUrl: getCardImageUrl(baseCard, { prestige: false }),
             coverUrl: getCharacterCoverImageUrl(data),
             jobCoverUrl: getJobCoverImageUrl(data),
+            berserk: rpgenius.berserk.skills[data.name] && {
+                skill: rpgenius.berserk.skills[data.name], cover: getCharacterCoverImageUrl(data, '광폭'),
+                slots: rpgenius.getCardSlotEffectDefinitions({ id, type: '광폭' }).map(effect => buildSlotEffectInfo({ star: 4 }, { slot_effect: effect }))
+            },
             awakeningCoverUrl: cardComposite.getCoverPath(data.name, '각성') ? '/card-image?name=' + encodeURIComponent(data.name) + '&cover=' + encodeURIComponent('각성') : null,
             awakening: rpgenius.cardAwakening.getDefinition({ id, type: '각성' }) ? {
                 descLines: rpgenius.cardAwakening.formatPassiveProgression({ id, type: '각성' }).split('\n'),
@@ -7605,7 +7687,7 @@ function buildDetailRewardDisplay(entry) {
         if (!data) return { type: '캐릭터카드', name: '알 수 없는 캐릭터 카드', count, label: '카드' };
         return {
             type: '캐릭터카드',
-            name: (['전직', '각성'].includes(cardType) ? '[' + cardType + '] ' : '') + data.name + ' ' + formatStar(star),
+            name: (['전직', '각성', '광폭'].includes(cardType) ? '[' + cardType + '] ' : '') + data.name + ' ' + formatStar(star),
             count,
             iconUrl: getCardIconUrl({ id: cardId, star, type: cardType, skin: entry.skin ? String(entry.skin) : '' }, { prestige: false, jobPrestige: false }),
             label: '카드'
@@ -7778,6 +7860,7 @@ function buildItemUsageFacts(item) {
         '캐릭터변환': ['적용 대상', '조건에 맞는 캐릭터 카드를 다른 캐릭터로 무작위 변환'],
         '만능캐릭터변환': ['적용 대상', '등급과 전직 여부에 관계없이 캐릭터 카드를 무작위 변환'],
         '전직캐릭터변환': ['적용 대상', '전직 캐릭터 카드를 다른 전직 캐릭터로 무작위 변환'],
+        '광폭캐릭터변환': ['적용 대상', '광폭 상태와 등급을 유지하고 다른 광폭 캐릭터로 무작위 변환'],
         '각성캐릭터변환': ['적용 대상', '각성 상태와 등급을 유지하고 다른 각성 캐릭터로 무작위 변환'],
         '전직프레스티지': ['사용 효과', '계정의 모든 캐릭터가 닉네임 색을 자유롭게 변경할 수 있습니다. 골드 획득량 +5%가 영구 적용됩니다.'],
         '스탯초기화': ['사용 효과', '투자한 스탯포인트를 모두 회수'],
@@ -7891,7 +7974,7 @@ function buildItemApplications(itemId, item, user) {
 
 // 웹 아이템 사용 결과 연출 데이터. 명령어 응답 문자열이 아니라 대상의 사용 전/후 실제 데이터로 구성한다.
 const WEB_ITEM_USE_TARGET_KINDS = {
-    '지정캐릭터변환': 'card', '캐릭터변환': 'card', '만능캐릭터변환': 'card', '전직캐릭터변환': 'card', '각성캐릭터변환': 'card', '스펙터부여': 'card',
+    '지정캐릭터변환': 'card', '캐릭터변환': 'card', '만능캐릭터변환': 'card', '전직캐릭터변환': 'card', '광폭캐릭터변환': 'card', '각성캐릭터변환': 'card', '스펙터부여': 'card',
     '아티팩트옵션변경': 'equipment', '보조장비리롤': 'equipment', '잠재능력부여': 'equipment', '장비강화권': 'equipment', '영혼부여': 'equipment', '보주부여': 'equipment',
     '귀속해제': 'equipment', '초월업그레이드': 'equipment', '장비강화': 'equipment',
     '생명수': 'pet'
@@ -9919,45 +10002,10 @@ function renderUserDashboard(sess, opts) {
   <div class="page" data-page="자물쇠">
     <section class="lockbox-panel"><div id="lockboxRoot"></div></section>
   </div>
-  <div class="page" data-page="combine">
-    <section class="panel combine-board">
-      <div class="fusion-head"><div><span class="fusion-eyebrow">CARD FUSION</span><h2>캐릭터 카드 조합</h2><p>같은 등급과 종류의 카드 3장을 선택해 상위 카드를 획득하세요.</p></div><span class="fusion-rule-badge">재료 3장</span></div>
-      <div class="combine-wrap">
-        <div class="fusion-stage-shell"><div class="combine-stage" id="combineStage"></div></div>
-        <div class="combine-info" id="combineInfo"></div>
-      </div>
-    </section>
-    <section class="panel fusion-inventory">
-      <div class="fusion-pool-head"><div><h2>재료 카드 선택</h2><p>카드를 누르면 빈 슬롯에 바로 추가됩니다.</p></div><span id="combinePoolCount" class="fusion-pool-count"></span></div>
-      <div class="fusion-tools"><label class="fusion-search"><span>검색</span><input id="combineSearch" type="search" placeholder="캐릭터 이름 검색" autocomplete="off"></label><label class="fusion-toggle"><input id="combineCompatibleOnly" type="checkbox"><span>선택 가능한 카드만</span></label><button id="combineClear" class="fusion-clear" type="button">선택 초기화</button></div>
-      <div id="combinePool" class="card-grid fusion-card-grid"></div>
-    </section>
-  </div>
-  <div class="page" data-page="jobcombine">
-    <section class="panel jobcombine-board">
-      <div class="fusion-head job"><div><span class="fusion-eyebrow">JOB AWAKENING</span><h2>전직 카드 조합</h2><p>같은 캐릭터와 같은 등급의 일반 카드 3장을 전직 카드로 변환하세요.</p></div><span class="fusion-rule-badge">성공률 100%</span></div>
-      <div class="jobcombine-wrap">
-        <div class="fusion-stage-shell job"><div class="jobcombine-stage" id="jobCombineStage"></div></div>
-        <div class="jobcombine-info" id="jobCombineInfo"></div>
-      </div>
-    </section>
-    <section class="panel fusion-inventory job">
-      <div class="fusion-pool-head"><div><h2>전직 재료 선택</h2><p>첫 카드와 동일한 캐릭터·등급만 이어서 선택할 수 있습니다.</p></div><span id="jobCombinePoolCount" class="fusion-pool-count"></span></div>
-      <div class="fusion-tools"><label class="fusion-search"><span>검색</span><input id="jobCombineSearch" type="search" placeholder="캐릭터 이름 검색" autocomplete="off"></label><label class="fusion-toggle"><input id="jobCombineCompatibleOnly" type="checkbox"><span>선택 가능한 카드만</span></label><button id="jobCombineClear" class="fusion-clear" type="button">선택 초기화</button></div>
-      <div id="jobCombinePool" class="card-grid fusion-card-grid"></div>
-    </section>
-  </div>
-  <div class="page" data-page="awakeningcombine">
-    <section class="panel awakening-board">
-      <div class="fusion-head"><div><h2>각성 카드 조합</h2><p>같은 캐릭터·같은 등급의 전직 카드 3장과 보석 6종이 필요합니다.</p></div><span class="fusion-rule-badge">성공률 100%</span></div>
-      <div class="awakening-layout"><div class="fusion-stage-shell"><div id="awakeningStage" class="awakening-stage"></div></div><div id="awakeningInfo" class="combine-info" role="status" aria-live="polite"></div></div>
-    </section>
-    <section class="panel fusion-inventory">
-      <div class="fusion-pool-head"><div><h2>각성 재료 선택</h2><p>첫 카드와 동일한 캐릭터·등급만 이어서 선택할 수 있습니다.</p></div><span id="awakeningPoolCount" class="fusion-pool-count"></span></div>
-      <div class="fusion-tools"><label class="fusion-search"><span>검색</span><input id="awakeningSearch" type="search" placeholder="캐릭터 이름 검색" autocomplete="off"></label><label class="fusion-toggle"><input id="awakeningCompatibleOnly" type="checkbox"><span>선택 가능한 카드만</span></label><button id="awakeningClear" class="fusion-clear" type="button">선택 초기화</button></div>
-      <div id="awakeningPool" class="card-grid fusion-card-grid"></div>
-    </section>
-  </div>
+  <div class="page" data-page="combine"></div>
+  <div class="page" data-page="jobcombine"></div>
+  <div class="page" data-page="awakeningcombine"></div>
+  <div class="page" data-page="berserkcombine"></div>
   <div class="page" data-page="orb-fusion"><div id="orbFusionRoot"></div></div>
   <div class="page" data-page="equipment-synthesis">
     <section class="panel equipment-synthesis-board">
@@ -9997,7 +10045,6 @@ function renderUserDashboard(sess, opts) {
     <div class="cdx-bar">
       <button type="button" class="cdx-tool cdx-exit" id="dexExit" aria-label="도감 나가기"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5L7 10l5.5 5.5"/></svg><span>나가기</span></button>
       <div class="cdx-heading"><h2>도감</h2></div>
-      <button type="button" class="cdx-tool cdx-sound" id="dexSound" aria-pressed="true" aria-label="효과음"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 8v4h3l4 3.2V4.8L6.5 8z"/><path class="wave" d="M13.2 7.4a3.6 3.6 0 010 5.2M15.2 5.4a6.4 6.4 0 010 9.2"/><path class="cut" d="M13.4 7.8l4 4.4M17.4 7.8l-4 4.4"/></svg></button>
     </div>
     <aside class="dex-sidebar" aria-label="도감 종류">
       <div class="dex-tabs">
@@ -10048,6 +10095,11 @@ function renderUserDashboard(sess, opts) {
 <link rel="stylesheet" href="/static/dex-passives.css">
 <script src="/static/dex-passives.js"></script>
 <link rel="stylesheet" href="/static/game-font.css?v=20261123">
+<link rel="stylesheet" href="/static/fusion-stage.css">
+<script src="/static/combat-fx.js"></script>
+<script src="/static/combat-fx-kit.js"></script>
+<script src="/static/fusion-fx.js"></script>
+<script src="/static/fusion-stage.js"></script>
 <script src="/static/app.js"></script>
 <script src="/static/dex-scene.js"></script>
 <script src="/static/market-stage.js"></script>
@@ -10075,6 +10127,7 @@ function renderHFieldApp(sess) {
 <script src="/static/combat-fx-kit.js"></script>
 <script src="/static/combat-fx-scenes.js"></script>
 <script src="/static/combat-fx-skills.js"></script>
+<script src="/static/combat-fx-berserk.js"></script>
 <script src="/static/combat-shortcuts.js"></script>
 <script src="/static/hfield.js"></script>
 <script type="module" src="/static/chuseok.js"></script>
@@ -10097,6 +10150,7 @@ function renderGeneralFieldApp(sess, mode = 'regular') {
 <script src="/static/combat-fx-kit.js"></script>
 <script src="/static/combat-fx-scenes.js"></script>
 <script src="/static/combat-fx-skills.js"></script>
+<script src="/static/combat-fx-berserk.js"></script>
 <script src="/static/combat-shortcuts.js"></script>
 <script src="/static/hfield.js"></script>
 <script type="module" src="/static/chuseok.js"></script>
@@ -10134,6 +10188,7 @@ function renderWorldBossApp(sess) {
 <script src="/static/combat-fx-kit.js"></script>
 <script src="/static/combat-fx-scenes.js"></script>
 <script src="/static/combat-fx-skills.js"></script>
+<script src="/static/combat-fx-berserk.js"></script>
 <script src="/static/combat-shortcuts.js"></script>
 <script src="/static/worldboss.js"></script>
 <script type="module" src="/static/chuseok.js"></script>
@@ -10155,6 +10210,7 @@ function renderPvpApp(sess, opponent) {
 <script src="/static/combat-fx-kit.js"></script>
 <script src="/static/combat-fx-scenes.js"></script>
 <script src="/static/combat-fx-skills.js"></script>
+<script src="/static/combat-fx-berserk.js"></script>
 <script src="/static/pvp.js"></script>
 <script type="module" src="/static/chuseok.js"></script>
 </body></html>`;

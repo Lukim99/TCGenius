@@ -76,7 +76,6 @@
         st.pips = node('span', 'af-pips');
         uses.append(st.usesText, st.pips);
         head.append(uses);
-        if (window.ArtifactEffects) head.append(ArtifactEffects.soundControl());
         st.effectHost = node('div', 'af-effect-host');
         st.effectHost.hidden = true;
 

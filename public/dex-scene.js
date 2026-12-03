@@ -4,13 +4,12 @@
     // 내용과 탐색 동작은 app.js의 도감 함수가 맡고, 이 파일은 닫기, Esc, 종류 단추 따라가기, 효과음만 맡는다.
     const shell = document.getElementById('dexShell');
     if (!shell) return;
-    const page = shell.closest('.page'), sound = document.getElementById('dexSound');
+    const page = shell.closest('.page');
     const tabs = [...shell.querySelectorAll('.dex-tab')];
     const sheet = window.matchMedia('(max-width: 900px), (orientation: portrait) and (max-width: 1100px)');
-    const MUTE_KEY = 'dex-muted';
     let tap = null;
 
-    const muted = () => { try { return localStorage.getItem(MUTE_KEY) === '1'; } catch (_) { return false; } };
+    const muted = () => !!window.SoundSettings?.muted('sfx');
     // 종류를 옮길 때만 짧은 녹음 효과음을 낸다(assets/account-stage/CREDITS.md).
     function playTap() {
         if (muted() || document.hidden) return;
@@ -52,12 +51,5 @@
         exit();
     }, true); // 공용 모달이 같은 Esc로 닫히기 전에 먼저 확인한다.
 
-    sound.setAttribute('aria-pressed', String(!muted()));
-    sound.addEventListener('click', () => {
-        const next = !muted();
-        try { localStorage.setItem(MUTE_KEY, next ? '1' : '0'); } catch (_) { /* 저장하지 못하면 이번 방문에만 적용된다. */ }
-        sound.setAttribute('aria-pressed', String(!next));
-        if (!next) playTap();
-    });
     follow();
 })();

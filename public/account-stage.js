@@ -1164,7 +1164,7 @@
             cover.dataset.status = '표지 불러오는 중'; cover.classList.add('is-loading');
           }, 300);
         }
-        ['일반', '전직', '각성'].forEach(type => {
+        ['일반', '전직', '각성', '광폭'].forEach(type => {
           const button = el('button', 'as-create-cover-type', type); button.type = 'button';
           button.setAttribute('aria-controls', cover.id + ' ' + abilities.id);
           button.addEventListener('click', () => {

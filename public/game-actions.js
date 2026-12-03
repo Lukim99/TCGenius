@@ -442,37 +442,10 @@ async function changePetEquipment(pet, button) {
     await runGameAction('/api/inventory/pet/' + (pet.equipped ? 'unequip' : 'equip'), { number: pet.number, version: pet.version }, button, { close: true });
 }
 
-function addCombineAutoSelect() {
-    const clear = $('#combineClear');
-    if (!clear) return;
-    const previousGrade = $('#combineAutoGrade')?.value;
-    $('#combineAutoControls')?.remove();
-    const grades = [...new Map(combineState.cards.filter(c => c.combinable).map(c => [c.star, c.starText])).entries()].sort((a, b) => a[0] - b[0]);
-    const selectedGrade = grades.some(([, label]) => label === previousGrade) ? previousGrade : grades[0]?.[1];
-    const select = gameChoiceChips('자동 선택 카드 등급', grades.map(([, label]) => ({ value: label, label })), selectedGrade);
-    select.id = 'combineAutoGrade';
-    if (!grades.length) select.appendChild(el('span', { class: 'game-note' }, '조합 가능한 카드가 없습니다.'));
-    const button = el('button', { id: 'combineAutoSelect', type: 'button', class: 'game-button accent', onclick: async () => {
-        if (combineState.busy || !select.value) return;
-        combineState.busy = true;
-        button.disabled = true;
-        try {
-            const data = await postApi('/api/combine/auto-select', { star: select.value });
-            combineState.cards = data.cards;
-            combineState.slots = data.numbers.map(number => data.cards.find(card => card.number === number));
-            combineState.protectIndex = null; combineState.luckyRate = null; combineState.result = null;
-            combineState.busy = false;
-            renderCombineStage();
-        } catch (error) { showAlert(error.message); }
-        finally { combineState.busy = false; button.disabled = false; }
-    } }, '3장 자동 선택');
-    button.disabled = !select.value;
-    clear.after(el('div', { id: 'combineAutoControls', class: 'combine-auto-controls' }, el('span', { class: 'game-field-label' }, '자동 선택'), select,
-        el('div', { class: 'inventory-action-buttons' }, button, el('button', { type: 'button', class: 'game-button primary', onclick: openBulkCombine }, '일괄 조합'))));
-}
+let bulkCombineBusy = false;
 
 async function openBulkCombine() {
-    if (combineState.busy) return;
+    if (bulkCombineBusy || window.FusionStageUI?.busy) return;
     try {
         const data = await api('/api/combine/cards');
         const grades = [...new Map(data.cards.filter(card => card.combinable).map(card => [card.star, card.starText])).entries()].sort((a, b) => a[0] - b[0]);
@@ -483,7 +456,8 @@ async function openBulkCombine() {
                 e.currentTarget.setAttribute('aria-pressed', selectedValues.has(value)); render();
             } }, text)));
         const grade = multiChoices('일괄 조합 성급', grades, selectedGrades);
-        const type = multiChoices('일괄 조합 카드 종류', ['일반', '전직', '각성'].map(value => [value, value]), selectedTypes);
+        const cardTypes = ['일반', '전직', '각성', '광폭'];
+        const type = multiChoices('일괄 조합 카드 종류', cardTypes.map(value => [value, value]), selectedTypes);
         const summary = el('div', { class: 'bulk-combine-summary', 'aria-live': 'polite' });
         const groupSummary = el('div', { class: 'bulk-combine-groups', 'aria-live': 'polite' });
         const materials = el('div', { class: 'bulk-combine-materials' });
@@ -500,7 +474,7 @@ async function openBulkCombine() {
         const render = () => {
             request = null;
             const groups = [];
-            for (const [star, label] of grades) if (selectedGrades.has(star)) for (const cardType of ['일반', '전직', '각성']) if (selectedTypes.has(cardType)) {
+            for (const [star, label] of grades) if (selectedGrades.has(star)) for (const cardType of cardTypes) if (selectedTypes.has(cardType)) {
                 const candidates = data.cards.filter(card => card.combinable && !card.locked && card.star === star && card.type === cardType).sort((a, b) => a.number - b.number);
                 const count = Math.floor(candidates.length / 3);
                 if (count) groups.push({ star, label, cardType, times: count, cards: candidates.slice(0, count * 3), info: data.meta.table[star] });
@@ -557,11 +531,11 @@ async function openBulkCombine() {
         };
         const warning = el('p', { class: 'bulk-combine-warning err' }, '패션·스펙터 카드가 재료에 포함되어 사라질 수 있습니다.');
         submit.onclick = async () => {
-            if (combineState.busy || submit.disabled || !times) return;
+            if (bulkCombineBusy || submit.disabled || !times) return;
             const supportText = selectedAssist ? '\n' + selectedAssist.name + ' ' + times + '장 사용' + (mode.value === 'protect' ? ' · 각 묶음의 ' + (position.value + 1) + '번째 카드 보호' : '') : '';
             if (!await showConfirm(selected.length + '장의 재료와 ' + comma(cost) + ' 골드로 ' + times + '회 조합합니다.' + supportText + '\n조합할까요?', '조합')) return;
             request ||= { requestId: crypto.randomUUID(), stars: [...selectedGrades], cardTypes: [...selectedTypes], assist: assistBody(), version: data.cards[0]?.version, revision: data.meta.bulkRevision };
-            combineState.busy = true;
+            bulkCombineBusy = true;
             shell.querySelectorAll('button,select').forEach(node => node.disabled = true);
             try {
                 const result = await postApi('/api/combine/bulk', request);
@@ -577,10 +551,10 @@ async function openBulkCombine() {
                         resultGroup('조합 성공', result.results.filter(entry => entry.success).map(entry => entry.card), 'success'),
                         resultGroup('조합 실패 · 같은 성급 획득', result.results.filter(entry => !entry.success).map(entry => entry.card), 'failure'),
                         resultGroup('보호 효과로 보존', preserved, 'preserved'))]);
-                await loadCombine();
+                await window.FusionStageUI?.reload();
             } catch (error) { await showAlert(error.message); }
             finally {
-                combineState.busy = false;
+                bulkCombineBusy = false;
                 if (shell.isConnected) {
                     const retry = request;
                     shell.querySelectorAll('button,select').forEach(node => node.disabled = false);

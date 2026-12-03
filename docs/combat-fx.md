@@ -14,6 +14,8 @@
 | `public/combat-fx-kit.js` | 재료집. 그림 없이 실시간으로 계산하는 재료(불, 구체, 광선, 충격파, 마법진, 결정, 번개, 참격 궤적, 화면 렌즈)의 셰이더와 그것을 부르는 도우미(`CombatFX.kit`). 엔진 다음, 장면집보다 먼저 싣는다. |
 | `public/combat-fx-scenes.js` | 장면집. 전투 공통·속성·장비·세트 이펙트의 장면, 예전 그대로 두는 스킬(처형박수, 익테봇 소환, 자폭), 동행 소환수(익테봇, 수나타)가 여기 있다. |
 | `public/combat-fx-skills.js` | 스킬 장면집. 나머지 스킬 42개의 장면. 재료집의 재료로 스킬마다 한 편의 장면을 짠다. 장면집 다음에 싣는다. |
+| `public/combat-fx-berserk.js` | 광폭 장면집. 광폭 스킬 17종의 시전 장면과 후속 타격 8종, 컷인이 도는 동안의 점화 장면. 그림 파일 없이 셰이더, 렌즈, 리본, 입자로만 그린다. 스킬 장면집(천상에서는 증강 장면집) 다음에 싣는다. |
+| `public/fusion-fx.js` | 조합 장면집. 조합 무대(`public/fusion-stage.js`)의 연출 15편. 전투 장면집 없이 엔진과 재료집만 있으면 돈다. 아래 "조합 무대" 참고. |
 | `public/assets/combat-fx/sfx/` | 효과음 88개. 출처와 가공 내용은 같은 폴더의 `CREDITS.md`. |
 | `scripts/combat-fx-lab/` | 실험실. 게임 서버 없이 모든 장면을 재생해 본다. |
 | `tests/combat_fx_scenes.test.js` | 모든 그림에 장면이 있는지, 장면이 부르는 소리와 조각이 실재하는지 확인한다. |
@@ -106,6 +108,7 @@ node scripts/combat-fx-lab/server.js
 
 - `http://localhost:4173/` 이펙트 목록에서 골라 재생. 좌우 반전, 소환수, 전체 재생.
 - `/lab/field`, `/lab/pvp`, `/lab/worldboss` 실제 클라이언트 코드를 가짜 전투 API로 돌리는 모의 화면. 운영 데이터에 닿지 않는다.
+- `/lab/fusion?mode=combine|job|awaken|berserk` 조합 무대를 가짜 조합 API로 돌린다(`scripts/combat-fx-lab/fusion.js`). `reset=1`은 모의 보유 카드를 처음으로, `win=0`은 카드조합을 항상 실패로, `slow=밀리초`는 조합 응답만 늦춘다.
 - 이미지 자산은 git 밖에 있다. 다른 작업 사본에서 돌릴 때는 `RPG_UI_DIR`로 자산 폴더를, `RPG_UI_FALLBACK`(경로 목록)으로 그 폴더에 없는 자산(예: 궁극기 컷씬)을 찾을 폴더를 가리킨다. `PORT`로 포트를 바꾼다.
 - 콘솔에서 `lab.sheet([[id, 초], ...], 열)`은 각 순간을 멈춰 한 화면에 타일로 모은다. 모의 화면에서는 `window.__freezeOn = { id, t }`로 그 이펙트가 재생된 t초 뒤에 멈춘다.
 
@@ -184,3 +187,118 @@ Use case: game asset. ONE single ornate flying spirit sword, isolated transparen
 - `node tests/combat_fx_augments.test.js`: 계약서의 모든 신호에 장면이 있는지, 흉내 낸 WebGL에서 모든 장면과 지속 상태 연출이 오류 없이 도는지, 호스트 연결이 남아 있는지 본다.
 - 실험실 `http://localhost:4173/lab/paradise`: 실제 `hfield.js`를 천상 내장 방식으로 돌리고, 서버가 보낼 사건과 `augmentAuras`를 버튼과 슬라이더로 넣는다. `?ui=0&mute=1`로 패널과 소리를 끈다. 콘솔에서 `plab.play(이름)`, `plab.aura(id, 상태)`, `plab.sheet(이름, [[사건, [초, ...], 준비 함수], ...], 영역, 열)`(`?shots=<PNG를 받을 주소>`가 있을 때 그 순간들을 한 장으로 보낸다).
 - 실제 낙원 화면은 `node scripts/paradise-lab/server.js`(4175)의 `/lab?scenario=combat&augments=...`로 본다.
+
+## 광폭 (2026-12-03)
+
+광폭 스킬의 연출은 `public/combat-fx-berserk.js`가 맡는다. 판정은 서버의 `berserk.js`가 하고, 이 파일은 서버가 보낸 결과를 장면으로 옮긴다.
+
+### 순서
+
+1. **컷인과 점화.** 광폭 컷인(`berserkCutscene`)은 화면 왼쪽 아래에 뜨는 투명 배경 클립이라 띠처럼 접지 않는다. `UltimateCutscene.play()`는 클립 길이의 60%(`BERSERK_LEAD = .6`)를 돌려주고, 클립은 끝까지 재생되며 스스로 흐려진다. 컷인이 도는 동안 호스트는 `berserk:ignite`를 시전자에게 재생한다(`event.cutMs`에 컷인 길이를 넣는다). 화면 가장자리가 캐릭터의 빛깔(`F.berserk.tones`)로 죄어들고 스킬명이 뜬다.
+2. **시전 장면** `skill:<스킬명>`. `after = 컷인 값 - 70ms`에 시작해 2.1~2.45초 동안 전투를 멈춘다(`cast`). 때리는 스킬은 장면이 시작한 지 1.3~1.5초에 수치가 들어간다(`impact`, 암살과 역설은 `hits` 두 번). 자신에게 거는 스킬은 `impact: 0`이다.
+3. **후속 타격** `berserk:<스킬명> <신호>`. 광폭이 켜진 동안 뒤따르는 피해(잔상, 폭발, 번개, 청정수, 파도, 물결, 잔향)는 0.6초 안에 닿고 전투를 멈추지 않으며 렌즈를 쓰지 않는다.
+
+### 서버와의 약속
+
+- **후속 타격의 이름**: `berserk.js`가 타격을 쌓을 때 신호(`cue`)를 붙이고, `berserk.cueName(hit)`이 `'<스킬명> <신호>'`를 만든다. 필드는 틱 사건의 `source`로, 천상은 `skillName`으로, PVP는 `action: 'tick'` 사건의 `skillName`으로 보낸다. `combat-effects.js`의 `BERSERK_FOLLOWUPS`가 그 이름을 `berserk:` 장면으로 잇는다. 신호를 더하면 세 곳(엔진, 표, 장면)을 함께 고친다. `tests/combat_fx_berserk.test.js`가 빠진 곳을 잡는다.
+- **시전의 세부값**: `berserk.scene(card, name, runtime)`이 컷인 정보와 함께 `detail`을 싣는다. `strikes`(타수), `factor`(역설의 배수), `used`(수성못박기가 쓴 시벌론 시간, ms), `lost`(암살의 잃은 체력 비율). 장면은 `S.event.berserkCutscene.detail`로 읽어 동전의 결과, 물마루의 수, 총성의 유무를 서버가 굴린 그대로 보인다.
+- **PVP**: 시전의 여러 타격을 스킬 사건 하나로 합쳐 보낸다. 장면의 `hits`가 타수의 시각이다.
+- **멈춤**: 필드와 월드보스는 `cast` 동안 입력과 갱신을 쉬고, PVP는 다음 사건을 기다리게 한다(광폭 사건의 기다림 상한은 6초). 서버의 시간은 멈추지 않으므로 광폭의 지속 효과(8~15초)는 연출 약 4초 동안에도 흐른다.
+
+### 장면
+
+| 스킬 | 장면 |
+| --- | --- |
+| 유드 베트 | 대상 둘레의 문자반, 열두 장의 거울로 접히는 세계(`lens:kalei`), 두 바늘이 맞물리며 세로로 벤다. |
+| 수성못박기 | 호랑이 줄무늬 파문, 발밑의 못(연못), 달궈진 대못을 주먹으로 내리친다. 쓴 시벌론 시간만큼 물마루가 거듭 번진다. |
+| 구국의 결단 | 교지가 펼쳐지고 인장이 찍히면 글이 다섯 빛깔 띠가 되어 귀갑 방벽을 쌓는다. |
+| 불사조 : 임계점 | 임계 눈금과 아지랑이(`lens:haze`), 한 점으로 꺼져 든 뒤 푸른 날개. |
+| 남아있는 온기 | 김 서린 유리창(`lens:fog`)을 손끝이 동그랗게 닦는다. 물방울이 마나가 된다. |
+| 햄이다 | 꺼진 구장, 조명탑, 잔상만 남는 공, 전광판의 구속(일곱 조각 숫자판), 홈플레이트 방벽. |
+| 클라이맥스 | 차오르는 파형과 소리의 기둥, 한 박자의 정적, 가로로 베는 드롭. |
+| 11수 | 바둑판에 흑백 열 수, 열한 번째 수는 벼락. |
+| 윌리더키드 암살 | 흑백 필름(`lens:noir`)과 닫히는 조리개, 붉은 칼자국 하나, 건력이면 총성, 타들어 가는 필름. |
+| 청정해역 | 차오르는 바닷물(`lens:tide`), 햇살과 물고기 떼, 물길이 조였다가 빠진다. |
+| 이중인격 | 거울 속의 색이 뒤집힌 나(`lens:twin`), 깨진 뒤 두 길로 달려들어 한 점에서 엇갈린다. |
+| 상트페테르부르크 역설 | 동전 던지기와 배수 표시, 앞면마다 갈라지는 포대, 일제 사격. |
+| 악몽 | 어둠 속에서 뜨는 눈들, 붉은 달의 시계, 칼자국 셋. |
+| 의미있는 도전 | 붉은 실 네 가닥, 먹으로 쓰는 유서 석 획과 인장, 매듭 넷. |
+| 샷 업 | 도는 패 아홉 장이 허공에서 멎고 서리가 번진다. 조커 한 장이 끼어든다. |
+| 나이트피버 | 미러볼과 춤판, 네 박자의 줄무늬, 두 모드의 빛이 겹치는 마지막 포즈. |
+| 정신붕괴 | 정신력 눈금이 초록 구체로 뭉치고, 터진 자리의 화면이 녹아 흐른다(`lens:melt`). |
+
+### 쓰면서 정한 것
+
+- **릴**: 렌즈가 비추는 화면(`live.snap`)은 렌즈 노드가 처음 그려질 때 한 번 찍힌다. `live`로 매 프레임 다시 찍으면 캔버스를 통째로 올리므로 무겁다. 암살의 필름은 장면이 바뀌는 세 순간(시전자가 지워진 뒤, 벤 뒤, 타들어 갈 때)에만 렌즈 노드를 새로 만들어 화면을 다시 찍는다.
+- **번쩍임**: 화면 전체 섬광은 알파 0.2를 넘기지 않고, 공용 타격(`K.impact`)의 섬광은 끈다.
+- **뒤집힌 무대**: 시전자가 오른쪽이면 엔진이 장면을 뒤집는다. 글자, 숫자판, 시계처럼 방향이 있는 면은 폭을 되돌려 바로 읽히게 한다.
+- **그림**: 받는 그림 파일은 없다. 코드로 그려 등록한 `paint:` 세 장(조명 원뿔, 패 뒷면, 조커)만 쓴다. 나머지는 면 셰이더 스무 개와 렌즈 일곱 개로 그린다.
+
+### 충전 계기
+
+광폭 스킬 버튼은 세 번째 칸에 두고(사용자 지정 2026-12-03) 원형 계기로 그린다. 서버의 `berserk.gauge()`가 `{ name, charge, rate, activeFrom, activeUntil, readyAt }`를 내려보내고, 화면은 그 값으로 충전을 매 프레임 이어 그린다.
+
+- 캔버스 화면(필드, PVP, 월드보스): `CombatEffects.drawRageDial(ctx, x, y, r, rage, now, { wait, dim })`가 홈, 차오르는 호, 호 끝의 불빛, 열 칸 눈금을 그리고 상태를 돌려준다. 안쪽 글자는 `rageDialText(state)`: 충전 중에는 퍼센트, 다 차면 `발동`, 충전은 끝났는데 재사용 시간이 남으면 그 초, 발동 중에는 남은 지속 시간. 다 차면 맥박이 뛰고 빛이 호를 돈다.
+- 레이드(DOM): `.pq-skill-btn .rage-dial`. `--p`에 채움을 넣는 `conic-gradient`다.
+
+### 효과음
+
+실제 녹음 20개를 더했다(호랑이 포효, 망치질, 두루마리, 영사기, 격철, 파도, 물속, 동전, 차단기, 관중 등). 모두 Freesound의 CC0이며 출처는 `CREDITS.md`의 "광폭 음원"에 있다. 사람이 들어 보고 고른 것이 아니라 길이, 음량, 정점 위치를 재서 골랐다.
+
+### 검증
+
+- `node tests/combat_fx_berserk.test.js`: 스킬 표의 17종과 `berserk.js`의 신호마다 장면이 있는지, 흉내 낸 WebGL에서 양쪽 방향으로 오류 없이 도는지, 컷인 뒤의 타격 시각, 계기의 상태 계산, 호스트 연결(점화, 계기, 세 번째 칸, 장면집 태그)을 본다.
+- 실험실 목록의 "광폭" 묶음에서 장면을 하나씩 재생한다. `/lab/field?rage=<스킬명>`은 광폭 스킬을 세 번째 칸에 둔 모의 필드다(충전은 초당 5%, 시전 7초 뒤에 후속 타격). 실제 컷인 파일을 쓴다.
+- 브라우저 창이 가려져 있으면 `requestAnimationFrame`이 초당 한 번으로 떨어져 타이밍과 렌즈 캡처가 틀린 것처럼 보인다. 창을 보이게 한 뒤에 잰다.
+- 화면으로 확인한 것은 실험실의 장면 재생과 모의 필드까지다. PVP와 월드보스의 광폭 흐름, 레이드의 계기는 실제 화면으로 돌려 보지 않았다.
+
+## 조합 무대 (2026-12-03)
+
+카드조합, 전직조합, 각성조합, 광폭조합은 한 전체 화면(`public/fusion-stage.js`, `fusion-stage.css`)을 같이 쓴다. 대시보드의 네 조합 페이지는 빈 자리이고, 그 페이지에 들어가면 `app.js`가 `FusionStageUI.mount({ mode, api, postApi, alert, onProfile, onClose, onMode, bulk })`를 부른다. 다른 페이지로 가면 `unmount()`한다. 판정은 모두 서버가 하고, 무대는 받은 결과를 보여 줄 뿐이다.
+
+### 화면
+
+- 왼쪽(세로 화면은 위)이 제단, 오른쪽(아래)이 카드 목록이다. 제단은 배경 그림 한 장(2D 캔버스) 위에 재료 칸과 보석 자리(DOM), 그 위에 엔진 캔버스 순으로 쌓인다. 위쪽 띠에서 네 조합을 오간다.
+- 배경은 조합마다 한 장이다: `public/assets/fusion-stage/sanctum.webp`(카드), `oath.webp`(전직), `observatory.webp`(각성), `pit.webp`(광폭). 받침의 위치는 그림마다 달라서 `MODES[].dais`에 비율로 적어 두었고, 그 받침에 재료 칸을 맞춘다.
+- 계기에는 상태와 숫자만 둔다(카드 수, 확률, 확정까지, 골드, 보석과 결정과 조각의 수). 설명 문구는 두지 않는다. 등급은 서버가 준 기호(`𝛧` `𝛴` `𝛀`)를 그대로 쓰고, 자동 선택을 서버에 물을 때만 한글 등급 이름을 보낸다.
+- 화면 안에 소리 단추는 없다. 소리 크기는 계정 메뉴의 전체 효과음이 정한다(아래 "소리 설정").
+
+### 순서
+
+1. 조합을 누르면 달아오르는 장면(`fusion:forge:<mode>`)을 `fx.persist`로 틀고, 동시에 서버에 요청한다.
+2. 장면은 `meta.impact`(1.9~2.75초)에 재료가 한 점으로 모여 알이 되고, 답이 올 때까지 그 자리에서 뛴다. 답이 먼저 와도 맺음까지는 기다린다.
+3. 답이 오면 결과 그림을 받아 둔 뒤 결과 장면(`fusion:reveal:<mode>`, 카드조합 실패는 `fusion:fail`)을 틀고 달아오르는 장면을 멈춘다. 결과 장면의 `meta.dur`(1.15~1.5초)이 지나면 엔진의 카드를 DOM 결과 카드와 이름표로 바꾼다.
+4. 답이 온 뒤에 제단을 누르면 남은 연출을 건너뛴다. 움직임 줄이기 설정이면 엔진을 쓰지 않고 결과만 보인다.
+
+고르는 동안의 작은 장면은 `fusion:place`(칸에 올림), `fusion:lift`(내림), `fusion:deal`(자동 선택), `fusion:assist`(보호와 럭키 카드), `fusion:seat`(보석과 결정이 자리에 앉음), `fusion:craft`(조각이 결정이 됨)이다. 받침 위의 진과 떠오르는 불티는 `CombatFX.fusion.ambient(fx, layout, mode)`가 상시로 그린다.
+
+### 장면집과의 약속
+
+- 좌표는 제단 캔버스의 픽셀이다. 무대가 `{ dais, core, slots: [{ x, y, w, h, url }], sockets: [{ x, y, r, url }], result }`를 `event.layout`으로 넘긴다.
+- 카드와 보석 그림은 `'img:' + 주소`를 그림 id로 쓴다. 엔진을 만들 때 준 `assetUrl`이 그것을 주소로 푼다. 엔진은 그림을 정사각 512로 다루므로 카드는 `size`에 높이를, `sx`에 폭과 높이의 비를 준다.
+- 효과음은 전투 효과음 폴더의 녹음만 다시 쓴다(35종). 새로 받은 음원은 없다.
+
+### 배경 생성 프롬프트
+
+Codex CLI의 imagegen으로 1536x1024를 만들어 webp로 줄였다. 네 장이 같은 구도 문장을 쓰고 앞의 묘사만 다르다.
+
+- 공통(뒤에 붙인다): `Game background painting for a full-screen card fusion screen in a Korean dark-fantasy mobile RPG, painterly high-end concept art, rich color, dramatic volumetric light, deep contrast. Symmetric front view from a slightly raised camera looking into a grand interior. In the lower middle of the frame stands one wide, low, round stone dais seen in gentle perspective as a flat ellipse; the center of the top surface of the dais sits exactly at the horizontal center of the image and about 64 percent down from the top edge. The top of the dais is an empty flat disc with a faintly engraved circular pattern, softly lit from within. The space above the dais is open, empty air with soft light and drifting motes, kept clear for interface elements. The left and right thirds are darker architecture framing the scene; the top edge and all four corners fall into deep shadow with a strong vignette. Absolutely no characters, no creatures, no cards, no floating objects above the dais, no weapons in the foreground, no text, no letters, no numerals, no runes that read as writing, no user interface, no frame, no border, no watermark.`
+- sanctum: `An arcane fusion sanctum carved into ancient stone: tall dark pillars and broken arches recede into mist, cold sapphire and teal light spills from cracks and from crystal lanterns set into the pillars, thin streams of pale blue energy rise from the floor. Palette: deep navy, steel blue, teal glow, small warm amber accents from distant braziers. Mood: calm, mysterious, powerful.`
+- oath: `A solemn hall of oaths in a great fortress cathedral: towering stone columns hung with long heavy crimson and gold banners without emblems, tall narrow windows high above letting broad shafts of warm golden light fall through dust onto the dais, polished dark marble floor with gold inlay, braziers with steady flames along the sides. Palette: warm gold, bronze, deep burgundy, dark umber shadows. Mood: ceremonial, dignified, triumphant.`
+- observatory: `A celestial awakening shrine at the top of a ruined star observatory: a vast circular oculus in the domed ceiling opens onto a deep violet and indigo night sky full of stars and a luminous nebula, moonlight and starlight pour down in a soft column onto the dais, slender white marble columns wrapped in silver filigree, fine glowing constellation lines inlaid into the floor radiate from the dais. Palette: indigo, violet, silver white, touches of pale gold and magenta. Mood: sacred, ethereal, awe.`
+- pit: `A sealed pit of rage deep under a volcano: jagged black basalt walls split by glowing crimson fissures, clusters of sharp blood-red crystals grow from the walls and floor edges, massive iron chains hang slack from the darkness above and run along the walls anchored to iron rings in the rock at the far left and right, embers and ash drift upward, the dais is cracked black obsidian with molten red light bleeding through the cracks. Palette: black, charcoal, deep crimson, ember orange highlights. Mood: violent, oppressive, barely contained fury.`
+
+### 검증
+
+- `node tests/fusion_stage.test.js`: 장면 15편이 흉내 낸 WebGL에서 오류 없이 돌고 끝나면 노드가 남지 않는지, 장면이 부르는 소리와 셰이더가 실재하는지, 대시보드의 스크립트 순서와 페이지 연결, 무대가 부르는 API 라우트를 본다.
+- 실험실 `/lab/fusion`에서 네 조합의 고르기, 달아오름, 결과, 카드조합 실패와 보호 발동, 결정 제작을 화면으로 확인했다. 실제 서버에 연결한 대시보드에서는 돌려 보지 않았다. 소리는 아무도 듣지 않았다.
+
+## 소리 설정 (2026-12-03)
+
+게임의 소리 크기는 계정 메뉴(대시보드 오른쪽 위, `public/account-gameplay.js`)의 `전체 효과음`, `전체 배경음` 두 슬라이더로만 정한다. 화면마다 따로 있던 소리 켜고 끄기 단추는 없앴다.
+
+- `public/sound-settings.js`가 값을 `localStorage`의 `sound-settings`(`{ sfx, bgm }`, 0~1)에 두고, 페이지의 모든 소리에 곱한다. 소리를 내는 코드를 하나하나 고치지 않고 출구 두 곳을 감싼다: Web Audio는 컨텍스트의 `destination`을 볼륨 노드로 바꿔 주고(효과음), `<audio>`는 `volume`과 `muted`를 감싸 코드가 정한 값에 설정값을 곱한다(되풀이하는 곡은 배경음, 나머지는 효과음). 슬라이더 값은 제곱해서 곱한다.
+- 그래서 소리를 내는 다른 스크립트보다 먼저 실려야 한다. 로그인한 모든 페이지는 `server.js`의 응답 훅이 `<head>` 끝에 넣고, 로그인과 캐릭터 선택 화면은 `account_screens.js`의 `head()`가 넣는다.
+- 새 코드에서는 `SoundSettings.muted('sfx')`가 참이면 소리를 아예 만들지 않는다. 크기는 따로 곱할 필요가 없다.
+- 남겨 둔 예외 두 곳: 로그인과 캐릭터 선택 화면의 소리 단추(그 화면에는 계정 메뉴가 없다), 레이드 페이지의 음량 슬라이더(`pqSound`, 레이드 자체의 배경음과 효과음 비율). 둘 다 전체 설정이 그 위에 곱해진다.
+- 검증: `node --test tests/sound_settings.test.js`(값 저장과 알림, 흉내 낸 AudioContext와 `<audio>`에 적용되는지, 화면별 소리 단추가 남지 않았는지). 실제로 들리는 크기는 확인하지 않았다.

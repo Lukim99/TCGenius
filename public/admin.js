@@ -3402,7 +3402,7 @@ function bcGiftLabel(g) {
     if (g.type === 'garnet') return '가넷 ' + (Number(g.amount) || 0);
     if (g.type === 'point') return (Number(g.amount) || 0) + 'P';
     if (g.type === 'item') return (g.itemName || '아이템 미선택') + ' x' + (Number(g.count) || 0);
-    if (g.type === 'card') return (g.cardName || '카드 미선택') + ' ' + ((Number(g.star) || 0) + 1) + '성' + (['전직', '각성'].includes(g.jobType) ? ' [' + g.jobType + ']' : '');
+    if (g.type === 'card') return (g.cardName || '카드 미선택') + ' ' + ((Number(g.star) || 0) + 1) + '성' + (['전직', '각성', '광폭'].includes(g.jobType) ? ' [' + g.jobType + ']' : '');
     if (g.type === 'equipment') return (g.equipName || (EQUIPMENT_SLOT_LABELS[g.equipType] + ' 미선택')) + ' +' + (Number(g.level) || 0);
     if (g.type === 'pet') return (g.petName || '펫 미선택') + ' +' + (Number(g.level) || 0);
     if (g.type === 'title') return '칭호: ' + (g.titleName || '미선택');
@@ -3433,9 +3433,9 @@ function renderBcGifts() {
             row.appendChild(el('div', { style: 'flex:1' }, el('label', null, '캐릭터'),
                 el('button', { class: 'btn pickbtn', type: 'button', style: 'width:100%;text-align:left', onclick: () => pickCard(c => { g.cardId = c.id; g.cardName = c.name; renderBcGifts(); }) }, g.cardName ? ('#' + g.cardId + ' ' + g.cardName) : '캐릭터 선택...')));
             row.appendChild(el('div', null, el('label', null, '성급 (0=1성)'),
-                el('input', { type: 'number', min: g.jobType === '각성' ? 4 : 0, max: 11, value: g.star || 0, oninput: e => { g.star = Number(e.target.value); } })));
+                el('input', { type: 'number', min: ['각성', '광폭'].includes(g.jobType) ? 4 : 0, max: 11, value: g.star || 0, oninput: e => { g.star = Number(e.target.value); } })));
             const sel = el('select', { onchange: e => { g.jobType = e.target.value; renderBcGifts(); } },
-                el('option', { value: '일반' }, '일반'), el('option', { value: '전직' }, '전직'), el('option', { value: '각성' }, '각성'));
+                el('option', { value: '일반' }, '일반'), el('option', { value: '전직' }, '전직'), el('option', { value: '각성' }, '각성'), el('option', { value: '광폭' }, '광폭'));
             sel.value = g.jobType || '일반';
             row.appendChild(el('div', null, el('label', null, '종류'), sel));
         } else if (g.type === 'equipment') {
@@ -4122,7 +4122,7 @@ function itemPackEditor(item, itemType) {
     wrap.appendChild(row);
     return wrap;
 }
-const ITEM_USE_KEYS = ['변환', '캐릭터변환', '만능캐릭터변환', '전직캐릭터변환', '전직프레스티지', '스탯초기화', '장신구선택권', '아티팩트옵션변경', '보조장비리롤', '잠재능력부여', '장비강화권', '영혼석', '보주', '보주선택', '가위', '생명수', '초월업그레이드', '초월선택', '아이템선택', '초월상자', '보주상자'];
+const ITEM_USE_KEYS = ['변환', '캐릭터변환', '만능캐릭터변환', '전직캐릭터변환', '각성캐릭터변환', '광폭캐릭터변환', '전직프레스티지', '스탯초기화', '장신구선택권', '아티팩트옵션변경', '보조장비리롤', '잠재능력부여', '장비강화권', '영혼석', '보주', '보주선택', '가위', '생명수', '초월업그레이드', '초월선택', '아이템선택', '초월상자', '보주상자'];
 function itemUseEditor(item) {
     const wrap = el('div');
     const row = el('div', { class: 'row' });

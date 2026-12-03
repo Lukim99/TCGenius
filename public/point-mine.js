@@ -23,8 +23,6 @@ async function request(path, body) {
 
 export function mountPointMine(root) {
     let state, busy = false, pending = null, paused = false, view = 'mine', error = '', dialog = null;
-    let muted = false;
-    try { muted = localStorage.getItem('point-mine-muted') === 'true'; } catch (_) {}
     const sounds = { hit: new Audio(asset('mine-hit.wav')), reward: new Audio(asset('reward.wav')) };
     let soundTimer, resultTimer, minedResult = null, renderedView;
     const selected = new Set();
@@ -35,7 +33,7 @@ export function mountPointMine(root) {
     const changeView = id => { view = id; closeDialog(); render(); };
     const durability = tool => node('progress', { max: tool.maxDurability, value: tool.durability, 'aria-label': '곡괭이 내구도' });
     function sound(kind) {
-        if (muted || paused) return;
+        if (window.SoundSettings?.muted('sfx') || paused) return;
         sounds[kind].currentTime = 0;
         sounds[kind].play().catch(() => {});
     }
@@ -231,13 +229,9 @@ export function mountPointMine(root) {
         const focus = document.activeElement?.getAttribute('data-pm-tab');
         const oreFocus = document.activeElement?.getAttribute('data-pm-ore');
         const scrolls = renderedView === view ? [...root.querySelectorAll('[data-pm-scroll]')].map(element => [element.dataset.pmScroll, element.scrollTop]) : [];
-        const toggle = node('button', { type: 'button', class: 'pm-sound', 'aria-label': muted ? '효과음 켜기' : '효과음 끄기', 'aria-pressed': String(!muted), onclick: () => {
-            muted = !muted; try { localStorage.setItem('point-mine-muted', String(muted)); } catch (_) {}
-            toggle.textContent = muted ? '♩' : '♫'; toggle.setAttribute('aria-pressed', String(!muted)); toggle.setAttribute('aria-label', muted ? '효과음 켜기' : '효과음 끄기');
-        } }, muted ? '♩' : '♫');
         const tabs = node('nav', { class: 'pm-tabs', 'aria-label': '광산 메뉴' }, ...[['mine', '채굴장', '⛏'], ['chest', '곡괭이 상자', '▣'], ['ores', '인벤토리', '▦'], ['rewards', '교환소', '◆']].map(([id, label, icon]) => node('button', { type: 'button', 'data-pm-tab': id, 'aria-current': view === id ? 'page' : 'false', class: (view === id ? 'selected' : '') + (id === 'ores' ? ' pm-mobile-tab' : ''), onclick: () => changeView(id) }, node('span', { class: 'pm-tab-icon', 'aria-hidden': 'true' }, icon), node('span', {}, label))));
         const shell = node('div', { class: 'pm-game' }, node('header', { class: 'pm-header' }, node('div', { class: 'pm-brand' }, node('span', { class: 'pm-brand-mark', 'aria-hidden': 'true' }, '⛏'), node('div', {}, node('h1', {}, '포인트 광산'), node('small', {}, 'POINT MINE'))), tabs,
-            node('div', { class: 'pm-balances' }, toggle, node('div', { class: 'pm-header-key' }, node('img', { src: state.keyIcon, alt: '열쇠' }), node('strong', {}, number(state.keyCount))), node('div', { class: 'pm-header-balance' }, node('span', {}, '광산 포인트'), node('strong', {}, number(state.points) + ' P')))));
+            node('div', { class: 'pm-balances' }, node('div', { class: 'pm-header-key' }, node('img', { src: state.keyIcon, alt: '열쇠' }), node('strong', {}, number(state.keyCount))), node('div', { class: 'pm-header-balance' }, node('span', {}, '광산 포인트'), node('strong', {}, number(state.points) + ' P')))));
         shell.append(node('div', { class: 'pm-layout' + (view === 'mine' ? '' : ' pm-wide-layout') }, profilePanel(), view === 'mine' ? mineView() : view === 'chest' ? chestView() : view === 'ores' ? inventoryPanel() : rewardView(), view === 'mine' ? inventoryPanel(true) : null));
         const message = error || (!state.active ? '포인트 광산 이벤트가 종료되었습니다.' : resultMessage());
         if (message || (pending && !busy)) shell.append(node('div', { class: 'pm-status' + (error ? ' pm-error' : ''), role: error ? 'alert' : 'status', 'aria-live': 'polite' }, message,

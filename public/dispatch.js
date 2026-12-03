@@ -3,11 +3,10 @@
     // 쌍문(雙門) 파견 화면: 화면 전체를 두 세계의 문으로 가르고, 고른 문이 열리며 출발한다.
     const STAGE = '/static/assets/account-stage/';
     const ART = { hell: '/rpg-ui?file=' + encodeURIComponent('필드/부타게임H.png'), heaven: '/static/assets/paradise/corridor.webp' };
-    const MUTE_KEY = 'dispatch-muted', SEEN_KEY = 'dispatch-return-seen', CLOSED_KEY = 'dispatch-report-closed';
+    const SEEN_KEY = 'dispatch-return-seen', CLOSED_KEY = 'dispatch-report-closed';
     const DEPART_MS = 2300, RETURN_MS = 2400, RETURN_REVEAL_MS = 940;
     const ICONS = {
         back: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5L7 10l5.5 5.5"/></svg>',
-        sound: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 8v4h3l4 3.2V4.8L6.5 8z"/><path class="wave" d="M13.2 7.4a3.6 3.6 0 010 5.2M15.2 5.4a6.4 6.4 0 010 9.2"/><path class="cut" d="M13.4 7.8l4 4.4M17.4 7.8l-4 4.4"/></svg>'
     };
 
     let root, api, postApi, onClose, state = null, clock = 0, generation = 0, offset = 0, busy = false, pending = null;
@@ -35,7 +34,7 @@
 
     // 효과음은 사용자 동작과 실제 출발, 귀환에만 짧게 낸다. 녹음 출처는 assets/account-stage/CREDITS.md.
     function sfx(name, volume) {
-        if (load(MUTE_KEY) === '1' || document.hidden) return;
+        if (window.SoundSettings?.muted('sfx') || document.hidden) return;
         try {
             const audio = bank[name] || (bank[name] = new Audio(STAGE + name + '.mp3'));
             audio.volume = volume; audio.currentTime = 0;
@@ -294,11 +293,7 @@
         const title = el('div', 'dispatch-title'), who = el('strong', 'dispatch-who');
         const whoLine = el('p', 'dispatch-who-line'); whoLine.append(el('span', '', '파견 캐릭터'), who);
         title.append(el('h1', '', '파견'), whoLine);
-        const mute = iconButton('sound', '효과음', () => {
-            const muted = load(MUTE_KEY) !== '1'; save(MUTE_KEY, muted ? '1' : '0'); mute.setAttribute('aria-pressed', String(!muted)); if (!muted) sfx('tap', .3);
-        }, 'dispatch-mute');
-        mute.setAttribute('aria-pressed', String(load(MUTE_KEY) !== '1'));
-        const tools = el('div', 'dispatch-tools'); tools.append(mute, button('캐릭터 전환', () => { location.href = '/characters'; }, 'dispatch-switch'));
+        const tools = el('div', 'dispatch-tools'); tools.append(button('캐릭터 전환', () => { location.href = '/characters'; }, 'dispatch-switch'));
         top.append(exit, title, tools);
 
         const main = el('div', 'dispatch-main'); main.append(el('p', 'dispatch-loading', '파견 정보를 불러오는 중'));

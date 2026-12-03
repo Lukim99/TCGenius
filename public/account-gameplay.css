@@ -53,6 +53,18 @@ header .bar > #pointPill,header .bar > #who,header .bar > #otpBtn,header .bar > 
 .ag-cap-left{margin:0;color:var(--good,#7fc98a);font-size:13px;font-weight:700}
 .ag-cap-left.is-out{color:var(--bad,#e0655c)}
 .ag-notes{margin:10px 0 0;padding:0 0 0 16px;color:var(--text-2,#9aa3b2);font-size:12px;display:grid;gap:3px}
+/* 소리 크기: 게임 전체에 적용된다. */
+.ag-sound{display:grid;gap:4px;margin-top:14px;padding-top:10px;border-top:1px solid var(--border,#2a2e37)}
+.ag-sound-row{display:grid;grid-template-columns:auto minmax(0,1fr) 2.4em;align-items:center;gap:12px;min-height:38px;font-size:13px;color:var(--text-2,#9aa3b2);white-space:nowrap}
+.ag-sound-row output{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;color:var(--text,#eceef2)}
+.ag-sound-row input{-webkit-appearance:none;appearance:none;width:100%;height:28px;margin:0;background:transparent;cursor:pointer;--fill:100%}
+.ag-sound-row input::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--accent,#e8b04b) var(--fill),var(--panel-3,#1f232b) var(--fill))}
+.ag-sound-row input::-moz-range-track{height:6px;border-radius:3px;background:var(--panel-3,#1f232b)}
+.ag-sound-row input::-moz-range-progress{height:6px;border-radius:3px;background:var(--accent,#e8b04b)}
+.ag-sound-row input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:50%;background:var(--text,#eceef2);border:2px solid var(--accent,#e8b04b);box-shadow:0 1px 3px rgba(0,0,0,.6)}
+.ag-sound-row input::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--text,#eceef2);border:2px solid var(--accent,#e8b04b);box-shadow:0 1px 3px rgba(0,0,0,.6)}
+.ag-sound-row input:focus-visible{outline:2px solid var(--accent,#e8b04b);outline-offset:2px;border-radius:4px}
+
 .ag-status{margin:10px 0 0;color:var(--bad,#e0655c);font-size:13px}
 .ag-status:empty{display:none}
 
@@ -74,8 +86,8 @@ header .bar > #pointPill,header .bar > #who,header .bar > #otpBtn,header .bar > 
 @media (max-height:520px) and (min-width:640px){
   .ag-panel:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:18px;align-items:start;width:min(620px,calc(100vw - 16px));padding:12px 14px}
   .ag-head{grid-column:1 / -1;margin-bottom:8px}
-  .ag-rows,.ag-cap{grid-column:1}
+  .ag-rows,.ag-cap,.ag-sound{grid-column:1}
   .ag-rows dt,.ag-rows dd{min-height:38px;padding:6px 2px}
   .ag-status{grid-column:1 / -1}
-  .ag-menu{grid-column:2;grid-row:2 / span 2;margin-top:0}
+  .ag-menu{grid-column:2;grid-row:2 / span 3;margin-top:0}
 }

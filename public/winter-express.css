@@ -97,28 +97,6 @@ dialog.wx-dialog h2, dialog.wx-dialog p, dialog.wx-dialog ul, dialog.wx-dialog d
     content: ''; position: absolute; left: 1px; top: 1px; width: 7px; height: 7px;
     background: var(--wx-cyan); transform: rotate(45deg);
 }
-.wx .wx-sound {
-    position: absolute; top: 16px; right: 16px; z-index: 2;
-    display: inline-flex; align-items: center; gap: 8px;
-    padding: 7px 11px; color: var(--wx-silver); font-size: 12px; font-weight: 500; line-height: 1;
-    background: rgba(5, 11, 24, .72); border: 1px solid rgba(147, 173, 194, .55); cursor: pointer;
-}
-.wx .wx-sound:hover { border-color: var(--wx-silver); color: var(--wx-white); }
-.wx .wx-bars {
-    width: 12px; height: 10px; color: var(--wx-cyan);
-    background:
-        linear-gradient(currentColor 0 0) 0 100% / 2px 40% no-repeat,
-        linear-gradient(currentColor 0 0) 5px 100% / 2px 100% no-repeat,
-        linear-gradient(currentColor 0 0) 10px 100% / 2px 70% no-repeat;
-}
-.wx .wx-sound[aria-pressed="false"] { color: var(--wx-steel); }
-.wx .wx-sound[aria-pressed="false"] .wx-bars {
-    color: var(--wx-steel);
-    background:
-        linear-gradient(currentColor 0 0) 0 100% / 2px 2px no-repeat,
-        linear-gradient(currentColor 0 0) 5px 100% / 2px 2px no-repeat,
-        linear-gradient(currentColor 0 0) 10px 100% / 2px 2px no-repeat;
-}
 
 /* ───────── Console: registration, purchase, progress ───────── */
 .wx .wx-console {
@@ -403,7 +381,7 @@ dialog.wx-dialog-complete .wx-scene-title { font-size: 30px; color: #fff1dc; }
 
 /* ───────── Motion ───────── */
 @media (prefers-reduced-motion: no-preference) {
-    .wx .wx-sound, .wx .wx-character select { transition: border-color .15s, color .15s; }
+    .wx .wx-character select { transition: border-color .15s, color .15s; }
     .wx .wx-pending { animation: wx-wait .9s ease-in-out infinite alternate; }
     .wx .wx-collected::after {
         content: ''; position: absolute; inset: 0; pointer-events: none;
@@ -446,7 +424,6 @@ dialog.wx-dialog-complete .wx-scene-title { font-size: 30px; color: #fff1dc; }
             url('/static/assets/winter-express/aurora.webp') 80% center / cover no-repeat;
     }
     .wx .wx-heading { left: 16px; right: 16px; bottom: 62px; }
-    .wx .wx-sound { top: 12px; right: 12px; }
     .wx .wx-console { margin: -44px 8px 0; }
     .wx .wx-controls { flex-wrap: wrap; gap: 12px; padding: 14px; }
     .wx .wx-seal { width: 52px; height: 40px; }

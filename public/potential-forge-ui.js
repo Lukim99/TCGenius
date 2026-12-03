@@ -175,34 +175,6 @@
         const a = audio();
         if (a && typeof a.stop === 'function') { try { a.stop(); } catch (_) { } }
     }
-    function soundToggle() {
-        const b = h('button', 'pf-sound');
-        b.type = 'button';
-        b.dataset.pfFocus = 'sound';
-        const ico = h('i', 'pf-sound-ico');
-        ico.setAttribute('aria-hidden', 'true');
-        const label = h('span');
-        b.append(ico, label);
-        const sync = () => {
-            const a = audio();
-            const on = !!(a && a.enabled);
-            b.disabled = !a;
-            b.setAttribute('aria-pressed', String(on));
-            label.textContent = on ? '효과음 켬' : '효과음 끔';
-        };
-        b.addEventListener('click', () => {
-            const a = audio();
-            if (!a) return;
-            unlock();
-            let on = false;
-            try { on = !!a.toggle(); } catch (_) { }
-            if (on) play('select');
-            sync();
-        });
-        sync();
-        return b;
-    }
-
     function speedControl(value, onChange, disabled = false) {
         const el = h('div', 'pf-speed');
         el.setAttribute('role', 'group');
@@ -227,7 +199,7 @@
         const plate = h('div', 'pf-title');
         plate.append(h('h2', 'pf-title-text', title));
         if (sub) plate.append(h('span', 'pf-title-sub', sub));
-        head.append(soundToggle(), plate);
+        head.append(plate);
         if (onClose) {
             const x = button('pf-x', onClose, '✕');
             x.setAttribute('aria-label', closeLabel || '닫기');

@@ -26,6 +26,13 @@
 }
 .ultimate-cutscene-contained { z-index: 5; }
 .ultimate-cutscene-contained img { top: 46%; }
+.ultimate-cutscene[data-berserk="true"] img {
+    left: max(8px, env(safe-area-inset-left));
+    bottom: max(8px, env(safe-area-inset-bottom));
+    top: auto;
+    width: min(40vw, 460px);
+    transform: none;
+}
 @media (max-width: 700px) {
     .ultimate-cutscene img { top: 38%; }
 }

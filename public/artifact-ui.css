@@ -136,9 +136,6 @@
 .af-fx.fail .af-fx-label{color:#f2aaa3}
 @keyframes afFxHover{to{transform:translate(-50%,-50%) translateY(-2px)}}
 @keyframes afFxSeat{0%{transform:translate(-50%,-50%) scale(1.14)}100%{transform:translate(-50%,-50%) scale(1)}}
-.af-sound{padding:2px 7px;border:1px solid var(--af-edge-hi,#48405a);border-radius:0;background:transparent;color:var(--af-text-3,#6c6578);font-size:10px;font-weight:700;letter-spacing:.04em;cursor:pointer;touch-action:manipulation}
-.af-sound[aria-pressed="true"]{color:var(--af-text-2,#a39cad)}
-.af-sound:focus-visible{outline:2px solid var(--af-gold-hi,#f0cd87);outline-offset:1px}
 .af.recalibrating .af-cell{cursor:progress}
 .af.recalibrating .af-cells,.af.recalibrating .af-cell[aria-disabled="true"]{opacity:1}
 .af-cell.rolling{box-shadow:inset 0 0 0 1px var(--af-rarity)}

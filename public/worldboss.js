@@ -14,13 +14,14 @@
 
     // Use the same audio assets, levels and gesture unlock as the other WebGL fields.
     class WorldBossAudio{
-        constructor(){this.muted=false;try{this.muted=localStorage.getItem('worldboss-muted')==='1';}catch(_){}this.bgm=new Audio(SOUNDS.bgm);this.bgm.loop=true;this.bgm.volume=.2;}
-        unlock(){if(this.muted)return;const Context=window.AudioContext||window.webkitAudioContext;if(Context&&!this.context)this.context=new Context();if(this.context&&this.context.state==='suspended')this.context.resume().catch(()=>{});this.playBgm();}
+        constructor(){this.bgm=new Audio(SOUNDS.bgm);this.bgm.loop=true;this.bgm.volume=.2;}
+        // 소리 크기와 끄기는 계정 메뉴의 '전체 효과음', '전체 배경음'(sound-settings.js)이 정한다.
+        get muted(){return !!window.SoundSettings?.muted('sfx');}
+        unlock(){if(!this.muted){const Context=window.AudioContext||window.webkitAudioContext;if(Context&&!this.context)this.context=new Context();if(this.context&&this.context.state==='suspended')this.context.resume().catch(()=>{});}this.playBgm();}
         play(name,volume){if(this.muted||!SOUNDS[name])return;const sound=new Audio(SOUNDS[name]);sound.volume=volume==null?.5:volume;sound.play().catch(()=>{});}
         hit(){this.play('hit'+Math.floor(Math.random()*3),.48);}
-        playBgm(){if(!this.muted&&state&&state.inField&&this.bgm.paused&&!document.hidden)this.bgm.play().catch(()=>{});}
+        playBgm(){if(!window.SoundSettings?.muted('bgm')&&state&&state.inField&&this.bgm.paused&&!document.hidden)this.bgm.play().catch(()=>{});}
         stopBgm(){this.bgm.pause();}
-        toggle(){this.muted=!this.muted;try{localStorage.setItem('worldboss-muted',this.muted?'1':'0');}catch(_){}if(this.muted)this.stopBgm();else{this.unlock();this.play('count',.32);}}
     }
 
     async function request(path,body){
@@ -320,20 +321,28 @@
         cutPath(x,y,w,h,cut){const c=this.ctx,k=Math.min(cut||7,w*.2,h*.35);c.beginPath();c.moveTo(x+k,y);c.lineTo(x+w,y);c.lineTo(x+w,y+h-k);c.lineTo(x+w-k,y+h);c.lineTo(x,y+h);c.lineTo(x,y+k);c.closePath();}
         playerHud(w,h){if(!state||!state.inField)return;const mobile=w<650||h<520,landscape=h<520&&w>=650,pw=mobile?Math.min(238,w*.61):304,orderHeight=state.player.attackOrder?28:0,ph=(mobile?84:94)+orderHeight,x=landscape?w-pw-12:mobile?12:24,y=mobile?72:h-178-orderHeight;this.panel(x,y,pw,ph,'rgba(232,176,75,.58)');const portrait=this.image(state.player.cardImageUrl),ps=mobile?50:58,px=x+8,py=y+8,infoX=px+ps+9,infoRight=x+pw-9,infoW=infoRight-infoX;this.ctx.save();this.cutPath(px,py,ps,ps,6);this.ctx.clip();if(portrait)this.ctx.drawImage(portrait,px,py,ps,ps);else{this.ctx.fillStyle='#11141b';this.ctx.fillRect(px,py,ps,ps);}this.ctx.restore();this.cutPath(px,py,ps,ps,6);this.ctx.strokeStyle='rgba(232,176,75,.72)';this.ctx.stroke();this.text(state.player.name,infoX,y+16,mobile?13:15,900,'left','#fff5df',infoW-40,state.player.name);this.text('Lv.'+number(state.player.level),infoRight,y+16,8,800,'right','#e8c784');const cardLabel=state.player.cardFormatted||[state.player.cardSkin,state.player.cardName].filter(Boolean).join(' ');this.text(cardLabel,infoX,y+34,mobile?8:10,700,'left','#aeb4bf',infoW);const hpTextY=y+(mobile?48:52),hpBarY=y+(mobile?54:59),mpTextY=y+(mobile?65:71),mpBarY=y+(mobile?71:78);const guard=window.CombatEffects.shieldAmount(state.player,Date.now()+clockOffset);this.text('HP',infoX,hpTextY,8,800,'left','#bbb1a0');this.text(number(state.player.hp)+(guard>0?' +'+number(guard):''),infoRight,hpTextY,8,800,'right','#e9e5dc');this.bar(infoX,hpBarY,infoW,6,state.player.hp,state.player.maxHp,'#b92d2d',null,guard);this.text(state.player.resourceLabel||'MP',infoX,mpTextY,8,800,'left','#bbb1a0');this.text(number(state.player.resource??state.player.mp),infoRight,mpTextY,8,800,'right','#e9e5dc');this.bar(infoX,mpBarY,infoW,6,state.player.resource??state.player.mp,state.player.maxResource??state.player.maxMp,state.player.resourceLabel?'#8b5cf6':'#147fc4');if(effectCatalog&&state.player.attackOrder)effectCatalog.drawAttackOrder(this,state.player.attackOrder,x+8,y+ph-25,pw-16);if(state.player.mode||state.player.incapacitated||state.player.berserk)this.text(state.player.mode?state.player.mode+' 모드':state.player.incapacitated?'전투불능 · 정신력 30 회복 대기':'폭주',x+8,y+ph+14,10,800,'left','#d8b4fe',pw-16);if(effectCatalog&&state.player.ilionDeck)effectCatalog.drawCardDeck(this,state.player.ilionDeck,state.player.ilionDeckLimit||2,x,mobile?y+ph+8:y-(29+Math.max(1,state.player.ilionDeck.length)*19)-8,pw,Date.now()+clockOffset);}
         combatLog(w,h){if(!state||!state.inField||!logs.length)return;const narrow=w<650,lines=logs.slice(-4),x=narrow?12:26,base=h-(narrow?201:196)-(w>=650&&h>=520&&state.player.attackOrder?28:0)-(w>=650&&h>=520&&state.player.ilionDeck?37+Math.max(1,state.player.ilionDeck.length)*19:0),lineH=narrow?14:16;lines.forEach((entry,index)=>{const alpha=.42+(index+1)/lines.length*.58,col=entry.tone==='bad'?'224,101,92':entry.tone==='good'?'240,197,110':'220,224,230';this.text(entry.text,x,base-(lines.length-1-index)*lineH,narrow?9:10,entry.tone==='good'?800:650,'left','rgba('+col+','+alpha+')',Math.min(narrow?w-24:460,w*.48));});}
-        actions(w,h){if(!state||!state.inField)return;const narrow=w<650,now=Date.now()+clockOffset,actionLeft=Math.max(0,Number(state.nextActionAt||0)-now)/1000,skills=(state.skills||[]).slice(0,narrow?4:7),gap=narrow?5:7,maxW=Math.min(narrow?w-24:780,w-40),y=h-(narrow?82:76),ah=narrow?68:62,attackW=narrow?86:122,sw=skills.length?Math.min(narrow?62:94,(maxW-attackW-gap*skills.length)/skills.length):0,usedW=skills.length*sw+gap*skills.length+attackW,x=(w-usedW)/2;skills.forEach((skill,index)=>{const left=Math.max(actionLeft,(Number(skill.cooldownEnd||0)-now)/1000),mpLow=Number(state.player.resource??state.player.mp)<Number(skill.mpCost||0),disabled=busy||left>0||mpLow||state.player.incapacitated;this.actionButton(x+index*(sw+gap),y,sw,ah,{label:skill.name.slice(0,6),sub:Number(skill.mpCost||0)+' '+(skill.resourceLabel||state.player.resourceLabel||'MP'),key:String(index+1),disabled,cooldown:Math.max(0,left),action:()=>useSkill(skill.name)});});const ax=x+usedW-attackW;this.actionButton(ax,y,attackW,ah,{label:'공격',sub:narrow?'J':'SPACE / J',key:'J',kind:'attack',disabled:busy||actionLeft>0||state.player.incapacitated||now<Number(state.player.basicUntil||0),cooldown:Math.max(actionLeft,(Number(state.player.basicUntil||0)-now)/1000),action:()=>attack()});}
-        topControls(w){const p=w<650?12:22,bw=42,bh=34;this.panel(p,p,bw,bh,'rgba(170,180,194,.45)');this.line(p+25,p+9,p+15,p+17,'#e4e8ed',2);this.line(p+15,p+17,p+25,p+25,'#e4e8ed',2);this.region(p,p,bw,bh,()=>backOrLeave());const x=w-p-bw;this.panel(x,p,bw,bh,'rgba(170,180,194,.45)');const sx=x+20;this.line(sx-7,p+14,sx-2,p+14,'#e4e8ed',2);this.line(sx-2,p+14,sx+4,p+9,'#e4e8ed',2);this.line(sx+4,p+9,sx+4,p+25,'#e4e8ed',2);if(!audio.muted){this.ctx.beginPath();this.ctx.arc(sx+5,p+17,8,-.8,.8);this.ctx.strokeStyle='#e4e8ed';this.ctx.stroke();}else this.line(sx-7,p+9,sx+10,p+26,'#e0655c',2);this.region(x,p,bw,bh,()=>audio.toggle());}
+        actions(w,h){if(!state||!state.inField)return;const narrow=w<650,now=Date.now()+clockOffset,actionLeft=Math.max(0,Number(state.nextActionAt||0)-now)/1000,all=state.skills||[],limit=narrow?4:7,pages=Math.max(1,Math.ceil(all.length/limit));
+            this.skillPage=Math.min(this.skillPage||0,pages-1);
+            const skills=all.slice(this.skillPage*limit,(this.skillPage+1)*limit),gap=narrow?5:7,maxW=Math.min(narrow?w-24:780,w-40),y=h-(narrow?82:76),ah=narrow?68:62,attackW=narrow?86:122,sw=skills.length?Math.min(narrow?62:94,(maxW-attackW-gap*skills.length)/skills.length):0,usedW=skills.length*sw+gap*skills.length+attackW,x=(w-usedW)/2;
+            if(pages>1)this.actionButton(w/2-65,y-33,130,27,{label:'스킬 '+(this.skillPage+1)+' / '+pages+'  ›',sub:'',key:'',disabled:busy,action:()=>{this.skillPage=(this.skillPage+1)%pages;}});
+            skills.forEach((skill,index)=>{const left=Math.max(actionLeft,(Number(skill.cooldownEnd||0)-now)/1000),mpLow=Number(state.player.resource??state.player.mp)<Number(skill.mpCost||0),disabled=busy||left>0||mpLow||state.player.incapacitated||skill.rage?.readyAt>now;this.actionButton(x+index*(sw+gap),y,sw,ah,{label:skill.name.slice(0,6),kind:skill.rage&&(skill.rage.activeUntil>now||skill.rage.readyAt<=now&&!(Number(skill.cooldownEnd||0)>now))?'rage':'skill',rage:skill.rage,now,wait:(Number(skill.cooldownEnd||0)-now)/1000,sub:skill.rage?'':Number(skill.mpCost||0)+' '+(skill.resourceLabel||state.player.resourceLabel||'MP'),key:String(index+1),disabled,cooldown:skill.rage?0:Math.max(0,left),action:()=>useSkill(skill.name)});});const ax=x+usedW-attackW;this.actionButton(ax,y,attackW,ah,{label:'공격',sub:narrow?'J':'SPACE / J',key:'J',kind:'attack',disabled:busy||actionLeft>0||state.player.incapacitated||now<Number(state.player.basicUntil||0),cooldown:Math.max(actionLeft,(Number(state.player.basicUntil||0)-now)/1000),action:()=>attack()});}
+        topControls(w){const p=w<650?12:22,bw=42,bh=34;this.panel(p,p,bw,bh,'rgba(170,180,194,.45)');this.line(p+25,p+9,p+15,p+17,'#e4e8ed',2);this.line(p+15,p+17,p+25,p+25,'#e4e8ed',2);this.region(p,p,bw,bh,()=>backOrLeave());}
         actionButton(x,y,w,h,opts){
             const c=this.ctx,o=opts||{},kind=o.kind||'skill',disabled=!!o.disabled;
             this.cutPath(x,y,w,h,kind==='attack'?12:7);const g=c.createLinearGradient(x,y,x,y+h);
-            if(kind==='attack'){g.addColorStop(0,disabled?'#3d3233':'#dd5a4e');g.addColorStop(.55,disabled?'#282327':'#9e241e');g.addColorStop(1,'#42100d');}
+            if(kind==='rage'){g.addColorStop(0,'#cb511e');g.addColorStop(1,'#682017');}
+            else if(kind==='attack'){g.addColorStop(0,disabled?'#3d3233':'#dd5a4e');g.addColorStop(.55,disabled?'#282327':'#9e241e');g.addColorStop(1,'#42100d');}
             else if(kind==='gold'){g.addColorStop(0,disabled?'#34312c':'#f0c56e');g.addColorStop(1,disabled?'#1b1b1d':'#a85f12');}
             else{g.addColorStop(0,disabled?'#272b32':'#252b36');g.addColorStop(1,disabled?'#15171c':'#11151d');}
             c.fillStyle=g;c.fill();c.strokeStyle=disabled?'rgba(100,105,115,.48)':kind==='attack'?'rgba(255,170,155,.85)':kind==='gold'?'rgba(255,225,154,.9)':'rgba(232,176,75,.58)';c.lineWidth=1;c.stroke();
             if(!disabled)this.line(x+8,y+1,x+w*.55,y+1,kind==='attack'?'rgba(255,210,190,.72)':'rgba(232,176,75,.75)',2);
             if(o.key)this.text(o.key,x+7,y+9,8,800,'left',disabled?'#656a74':'#b9ad92');
             const labelX=x+w*(Number(o.labelRatio)||.5),labelY=y+h*(Number(o.labelYRatio)||(o.sub?.42:.51)),labelSize=kind==='gold'?19:kind==='attack'?18:Math.min(13,w*.16),labelColor=disabled?'#747982':kind==='gold'?'#261704':'#f4f1e8';
-            if(kind==='gold'||kind==='attack')this.gameText(o.label,labelX,labelY,labelSize,'center',labelColor,w-12);else this.text(o.label,labelX,labelY,labelSize,900,'center',labelColor,w-12);
-            if(o.sub)this.text(o.sub,labelX,y+h*.72,9,700,'center',disabled?'#626771':kind==='gold'?'#3e290c':'#9da5b3',w-10);
+            // 광폭 버튼: 글자 대신 원형 충전 계기를 그리고, 스킬 이름은 그 아래에 작게 둔다.
+            const dialR=Math.min(w*.34,h*.33),dial=o.rage&&effectCatalog&&effectCatalog.drawRageDial?effectCatalog.drawRageDial(c,x+w/2,y+h*.44,dialR,o.rage,o.now,{wait:o.wait,dim:disabled&&!(o.rage.activeUntil>o.now)}):null;
+            if(dial){this.gameText(effectCatalog.rageDialText(dial),x+w/2,y+h*.44+1,dial.ready?dialR*.6:dialR*.74,'center',dial.active?'#fff3c4':dial.ready?'#ffe9a8':'#f4f1e8',dialR*1.5);this.text(o.label,x+w/2,y+h-8,9,800,'center',disabled&&!dial.active?'#8f949e':'#f4f1e8',w-8);}
+            else if(kind==='gold'||kind==='attack')this.gameText(o.label,labelX,labelY,labelSize,'center',labelColor,w-12);else this.text(o.label,labelX,labelY,labelSize,900,'center',labelColor,w-12);
+            if(o.sub&&!dial)this.text(o.sub,labelX,y+h*.72,9,700,'center',disabled?'#626771':kind==='gold'?'#3e290c':'#9da5b3',w-10);
             if(o.cooldown>0){this.cutPath(x,y,w,h,kind==='attack'?12:7);c.fillStyle='rgba(0,0,0,.64)';c.fill();this.gameText(o.cooldown<10?o.cooldown.toFixed(1):Math.ceil(o.cooldown),x+w/2,y+h/2,16,'center','#ffe28a');}
             if(!disabled)this.region(x,y,w,h,o.action);
         }
@@ -466,6 +475,8 @@
         // 궁극기는 컷씬이 먼저 나오고, 컷씬이 접힌 뒤에 이 사건의 장면을 시작한다.
         const cut=ultimateCutscene?.play(event,state?.player?.cardName)||0;
         renderer.fxAfter=renderer.fx&&cut>0?Math.max(0,cut-70):0;
+        // 광폭: 컷인이 도는 동안 시전자에게 점화 장면을 먼저 낸다. 스킬 장면은 그 뒤(fxAfter)에 시작한다.
+        if(renderer.fx&&cut>0&&event.berserkCutscene){const p=renderer.fxPoints(),u=renderer.fx.unit;renderer.fx.play(['berserk:ignite'],{role:'actor',src:p.player,dst:p.boss,srcHalf:p.playerHalf/u,dstHalf:p.bossHalf/u,event:Object.assign({},event,{cutMs:cut}),tags:{a:'me',t:'foe'}});}
         // cast: 장면이 끝나는 시각(ms). times: 타수마다 수치를 낼 시각.
         let cast=0,times=null,lead=0;
         const note=played=>{if(played&&typeof played==='object'){cast=Math.max(cast,played.cast||0);lead=Math.max(lead,played.delay||0);if(played.hits)times=played.hits;}};
@@ -523,7 +534,7 @@
         if(!state.inField){if(key==='e'&&state.canEnter)enterBoss(selectedBoss);return;}
         if(key==='p'||key==='escape'&&hud.consumableMenu){hud.toggleConsumables();event.preventDefault();return;}
         if(hud.consumableMenu){if(/^[0-9]$/.test(key))hud.useConsumableAt(key==='0'?9:Number(key)-1,innerWidth,innerHeight);event.preventDefault();return;}
-        if(key===' '||key==='j'){attack();event.preventDefault();}else if(/^[1-9]$/.test(key)){const skill=(state.skills||[])[Number(key)-1];if(skill)useSkill(skill.name);event.preventDefault();}
+        if(key===' '||key==='j'){attack();event.preventDefault();}else if(/^[1-9]$/.test(key)){const skill=(state.skills||[])[(hud.skillPage||0)*(innerWidth<650?4:7)+Number(key)-1];if(skill)useSkill(skill.name);event.preventDefault();}
     });
     sync();setInterval(sync,700);
 })();

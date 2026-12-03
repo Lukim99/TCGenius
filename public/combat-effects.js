@@ -7,7 +7,7 @@
 
     const DIRS = Object.freeze({
         skill: '스킬', equipment: '장비', set: '세트', summon: '소환수',
-        element: '속성', combat: '전투', augment: '증강'
+        element: '속성', combat: '전투', augment: '증강', berserk: '광폭'
     });
     const ELEMENTS = new Set(['화', '수', '명', '암']);
     const FIXED_MULTI_HIT_SKILLS = new Set(['포커 못 하시네']);
@@ -74,8 +74,16 @@
         '초특급한탕': 'target', '수나타 소환': 'actor', '나인 멘스 모리스': 'both',
         '포커 못 하시네': 'target', '유서새김': 'target', '범인은 이 안에': 'actor', '빅뱅': 'target',
         '정권': 'target', '빙결': 'target', '피의 맛': 'both', '가속': 'actor', '카운터': 'actor',
-        '000': 'target', '럭키펀치': 'target', '갈취': 'target', '카르마': 'target', '자폭': 'actor'
+        '000': 'target', '럭키펀치': 'target', '갈취': 'target', '카르마': 'target', '자폭': 'actor',
+        // 광폭 스킬: 시전에 타격이 있으면 대상, 없으면(강화, 보호막, 지속 효과) 시전자에게 그린다.
+        '유드 베트': 'target', '수성못박기': 'target', '햄이다': 'target', '클라이맥스': 'target', '11수': 'target',
+        '윌리더키드 암살': 'target', '이중인격': 'target', '상트페테르부르크 역설': 'target', '의미있는 도전': 'target', '정신붕괴': 'target',
+        '구국의 결단': 'actor', '불사조 : 임계점': 'actor', '남아있는 온기': 'actor', '청정해역': 'actor', '악몽': 'actor', '샷 업': 'actor', '나이트피버': 'actor'
     });
+    // 광폭이 켜진 동안 뒤따르는 타격. 서버가 '스킬 이름 + 타격 이름'을 출처로 보낸다.
+    const BERSERK_FOLLOWUPS = new Set([
+        '유드 베트 잔상', '불사조 : 임계점 폭발', '남아있는 온기 물결', '11수 번개', '11수 폭발', '청정해역 청정수', '청정해역 파도', '정신붕괴 잔향'
+    ]);
     const ACTOR_COMBAT_EFFECTS = new Set([
         '버프', '공격력 강화', '행동 가속', '보호막 부여', 'HP 회복', 'MP 회복', '생명력 흡수',
         '받는 피해 감소', '받는 피해 증가', '치명타 확률 증가', '치명타 피해 증가', '치명타 확정',
@@ -86,6 +94,7 @@
     function sourceEffects(source) {
         const name = String(source || '').trim();
         if (!name) return [];
+        if (BERSERK_FOLLOWUPS.has(name)) return [id('berserk', name)];
         if (/익테봇/.test(name)) return [id('summon', '익테봇 공격')];
         if (/수나타/.test(name)) return [id('summon', '수나타 공격')];
         if (/장송곡 폭발/.test(name)) return [id('set', '잿불의 장송곡'), id('combat', '장송곡 폭발')];
@@ -182,6 +191,7 @@
         return values.map((effectId, index) => {
             const parsed = parseEffectId(effectId) || { kind: '', name: '' };
             const score = parsed.kind == 'skill' ? 100
+                : parsed.kind == 'berserk' ? 96
                 : parsed.kind == 'summon' ? 94
                 : parsed.kind == 'augment' ? 90
                 : parsed.kind == 'equipment' || parsed.kind == 'set' ? 88
@@ -321,10 +331,60 @@
         return { shield, fixed, dot };
     }
 
+    // 광폭 충전 게이지. rage는 서버의 berserk.gauge 결과, wait는 스킬 쿨타임의 남은 초다.
+    function rageState(rage, now, wait) {
+        const value = rage || {}, rate = Number(value.rate) || 1, until = Number(value.activeUntil) || 0, readyAt = Number(value.readyAt) || 0;
+        const active = until > now, span = until - (Number(value.activeFrom) || 0);
+        const charge = active ? 0 : Math.max(0, Math.min(1, 1 - (readyAt - now) * rate / 100000));
+        return { active, charge, ready: !active && readyAt <= now && !(wait > 0), wait: Math.max(0, Number(wait) || 0),
+            left: active ? (until - now) / 1000 : 0, drain: active ? span > 0 ? Math.max(0, Math.min(1, (until - now) / span)) : 1 : 0 };
+    }
+    // 버튼 위에 그리는 원형 계기(2D 캔버스). 차오르는 호, 열 칸 눈금, 호 끝의 불빛. 가득 차면 맥박과 도는 빛이 돈다.
+    // 발동 중에는 남은 지속 시간이 흰 불빛으로 줄어든다. 안쪽 글자는 돌려준 상태를 보고 호스트가 제 글꼴로 쓴다.
+    function drawRageDial(c, cx, cy, r, rage, now, options) {
+        const o = options || {}, s = rageState(rage, now, o.wait), TAU = Math.PI * 2, top = -Math.PI / 2, t = now / 1000;
+        const value = s.active ? s.drain : s.charge, lw = r * .26, mid = r - lw / 2 - 1, pulse = s.ready ? .5 + .5 * Math.sin(t * 5.2) : 0;
+        c.save();
+        if (o.dim) c.globalAlpha *= .6;
+        c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.fillStyle = 'rgba(9,7,11,.86)'; c.fill();
+        c.beginPath(); c.arc(cx, cy, mid, 0, TAU); c.strokeStyle = 'rgba(255,255,255,.09)'; c.lineWidth = lw; c.stroke();
+        if (value > .004) {
+            const end = top + TAU * value;
+            let paint = s.active ? '#ffe7a6' : '#ff6a2a';
+            if (c.createConicGradient) {
+                paint = c.createConicGradient(top, cx, cy);
+                paint.addColorStop(0, s.active ? '#ff9a4a' : '#8c1c12'); paint.addColorStop(.5, s.active ? '#ffd27a' : '#f2511c'); paint.addColorStop(1, s.active ? '#fffbe6' : '#ffd866');
+            }
+            c.beginPath(); c.arc(cx, cy, mid, top, end); c.strokeStyle = paint; c.lineWidth = lw; c.stroke();
+            if (value < .996) {
+                const hx = cx + Math.cos(end) * mid, hy = cy + Math.sin(end) * mid, glow = c.createRadialGradient(hx, hy, 0, hx, hy, lw * 1.5);
+                glow.addColorStop(0, 'rgba(255,250,224,.95)'); glow.addColorStop(.4, 'rgba(255,170,70,.5)'); glow.addColorStop(1, 'rgba(255,120,40,0)');
+                c.beginPath(); c.arc(hx, hy, lw * 1.5, 0, TAU); c.fillStyle = glow; c.fill();
+            }
+        }
+        c.strokeStyle = 'rgba(9,7,11,.92)'; c.lineWidth = Math.max(1, r * .055);
+        for (let i = 0; i < 10; i++) {
+            const a = top + TAU * i / 10, ax = Math.cos(a), ay = Math.sin(a);
+            c.beginPath(); c.moveTo(cx + ax * (r - lw - 1.5), cy + ay * (r - lw - 1.5)); c.lineTo(cx + ax * (r - .5), cy + ay * (r - .5)); c.stroke();
+        }
+        c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.strokeStyle = s.ready ? 'rgba(255,220,130,' + (.6 + .4 * pulse) + ')' : s.active ? 'rgba(255,236,180,.8)' : 'rgba(232,176,75,.42)'; c.lineWidth = 1; c.stroke();
+        if (s.ready) {
+            c.beginPath(); c.arc(cx, cy, r + 2 + pulse * 3, 0, TAU); c.strokeStyle = 'rgba(255,128,48,' + (.55 - .45 * pulse) + ')'; c.lineWidth = 2; c.stroke();
+            const a = t * 2.6;
+            c.beginPath(); c.arc(cx, cy, mid, a, a + .8); c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = lw * .45; c.stroke();
+        }
+        c.restore();
+        return s;
+    }
+    // 계기 안쪽에 쓸 글자: 발동 중이면 남은 초, 준비되면 '발동', 쿨타임만 남았으면 그 초, 그 밖에는 충전량.
+    function rageDialText(s) {
+        return s.active ? s.left.toFixed(1) : s.ready ? '발동' : s.charge >= 1 && s.wait > 0 ? String(Math.ceil(s.wait)) : String(Math.floor(s.charge * 100));
+    }
+
     return {
         DIRS, SKILL_TARGETS, id, unique, sourceEffects, labelEffects, skillEffects, skillTarget, shieldAmount, damageStyle,
         effectIdsFor, presentationEffectIds,
         eventEffectIds, hitEffectIds, annotateEvent, parseEffectId,
-        fileName, assetPath, assetUrl, motionProfile, drawCardDeck, drawAttackOrder
+        fileName, assetPath, assetUrl, motionProfile, drawCardDeck, drawAttackOrder, rageState, drawRageDial, rageDialText
     };
 });

@@ -1707,5 +1707,22 @@
         "pet_id": 40
       }
     ]
+  },
+  {
+    "name": "광폭의 결정",
+    "materials": [
+      {
+        "type": "아이템",
+        "item_id": 458,
+        "count": 100
+      }
+    ],
+    "crafted": [
+      {
+        "type": "아이템",
+        "item_id": 459,
+        "count": 1
+      }
+    ]
   }
 ]

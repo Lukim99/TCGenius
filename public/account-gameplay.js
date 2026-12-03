@@ -2,7 +2,8 @@
    포인트 잔액과 충전, OTP, 관리자, 로그아웃은 게임이 만든 원래 단추(#pointAmount, #pointAddBtn, #otpBtn, #adminLink, #logout)를
    그대로 계정 창 안으로 옮겨 쓴다. 그래서 충전, 인증, 로그아웃 동작은 app.js가 붙인 그대로다.
    골드, 가넷, 오늘 사냥 골드 한도는 GET /api/characters에서만 읽고, 주기적으로 묻지 않는다.
-   게임이 상태를 다시 그릴 때(#pointAmount 갱신)와 창을 열 때만 새로 읽는다. */
+   게임이 상태를 다시 그릴 때(#pointAmount 갱신)와 창을 열 때만 새로 읽는다.
+   게임 전체의 소리 크기('전체 효과음', '전체 배경음')도 여기서만 정한다(sound-settings.js). 화면마다 따로 소리 단추를 두지 않는다. */
 (function () {
   'use strict';
   const doc = document;
@@ -102,6 +103,35 @@
   cap.appendChild(capHead); cap.appendChild(meter); cap.appendChild(capLeft); cap.appendChild(notes);
   panel.appendChild(cap);
 
+  /* 소리: 게임 전체에 적용되는 슬라이더 두 줄 */
+  const Sound = window.SoundSettings;
+  if (Sound) {
+    const box = el('div', 'ag-sound');
+    let sample = null;
+    [['sfx', '전체 효과음'], ['bgm', '전체 배경음']].forEach(row => {
+      const line = el('label', 'ag-sound-row'), input = el('input'), out = el('output');
+      input.type = 'range'; input.min = '0'; input.max = '100'; input.step = '5';
+      const show = () => {
+        const percent = Math.round(Sound.get(row[0]) * 100);
+        if (Number(input.value) !== percent) input.value = String(percent);
+        input.style.setProperty('--fill', percent + '%');
+        out.textContent = String(percent);
+      };
+      input.addEventListener('input', () => Sound.set(row[0], Number(input.value) / 100));
+      // 효과음은 손을 떼면 지금 크기로 한 번 들려 준다.
+      if (row[0] == 'sfx') input.addEventListener('change', () => {
+        if (Sound.muted('sfx')) return;
+        sample = sample || new Audio('/static/assets/combat-fx/sfx/stone_click.mp3');
+        sample.currentTime = 0; sample.volume = .7;
+        sample.play().catch(() => {});
+      });
+      Sound.onChange(show); show();
+      line.appendChild(el('span', '', row[1])); line.appendChild(input); line.appendChild(out);
+      box.appendChild(line);
+    });
+    panel.appendChild(box);
+  }
+
   const status = el('p', 'ag-status');
   status.setAttribute('role', 'status');
   panel.appendChild(status);
@@ -195,7 +225,7 @@
     const right = Math.max(8, Math.round(window.innerWidth - anchor.right));
     panel.style.right = Math.min(right, Math.max(8, window.innerWidth - 8 - panel.offsetWidth)) + 'px';
   }
-  function focusables() { return Array.from(panel.querySelectorAll('a[href],button:not(:disabled)')).filter(n => n.offsetParent !== null); }
+  function focusables() { return Array.from(panel.querySelectorAll('a[href],button:not(:disabled),input:not(:disabled)')).filter(n => n.offsetParent !== null); }
   function open() {
     panel.hidden = false;
     button.setAttribute('aria-expanded', 'true');

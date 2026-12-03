@@ -8,7 +8,7 @@ function valueAtStar(values, star) {
 }
 
 function getDefinition(card) {
-    if (!card || card.type !== '각성') return null;
+    if (!card || !['각성', '광폭'].includes(card.type)) return null;
     const character = characters[Number(card.id)];
     return character ? definitions.find(entry => entry.name === character.name) || null : null;
 }

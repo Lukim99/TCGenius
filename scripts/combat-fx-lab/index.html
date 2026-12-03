@@ -42,6 +42,7 @@ body.no-panel #toggle,body.no-panel #status{bottom:10px}
 <script src="/static/combat-fx-kit.js"></script>
 <script src="/static/combat-fx-scenes.js"></script>
 <script src="/static/combat-fx-skills.js"></script>
+<script src="/static/combat-fx-berserk.js"></script>
 <script>
 (async function () {
     const query = new URLSearchParams(location.search), ui = file => '/rpg-ui?file=' + encodeURIComponent(file);
@@ -83,7 +84,11 @@ body.no-panel #toggle,body.no-panel #status{bottom:10px}
     window.lab = { fx, errors };
     if (!fx) { status.textContent = 'WebGL을 쓸 수 없습니다.'; return; }
     const catalog = await fetch('/lab/effects').then(response => response.json());
-    const all = Object.entries(catalog).flatMap(([kind, names]) => names.map(name => kind + ':' + name));
+    // 광폭 장면은 그림 폴더가 없으므로 장면집이 내놓은 목록을 그대로 쓴다.
+    const rage = CombatFX.berserk || { skills: [], procs: [] }, rageId = name => (rage.skills.includes(name) ? 'skill:' : 'berserk:') + name;
+    if (rage.skills.length) catalog.berserk = rage.skills.concat(rage.procs);
+    const idOf = (kind, name) => kind === 'berserk' ? rageId(name) : kind + ':' + name;
+    const all = Object.entries(catalog).flatMap(([kind, names]) => names.map(name => idOf(kind, name)));
     fx.preload([], CombatFX.commonSounds);
 
     function play(effectId, options) {
@@ -91,11 +96,12 @@ body.no-panel #toggle,body.no-panel #status{bottom:10px}
         let role = o.role;
         if (!role) {
             if (parsed.kind === 'skill') role = CombatEffects.SKILL_TARGETS[parsed.name] === 'actor' ? 'actor' : 'target';
+            else if (parsed.kind === 'berserk') role = parsed.name === 'ignite' ? 'actor' : 'target';
             else if (parsed.kind === 'summon') role = /강화/.test(parsed.name) ? 'actor' : 'target';
             else role = CombatEffects.effectIdsFor({ action: 'skill', effectTarget: 'both', effectIds: [effectId] }, 'actor').includes(effectId) ? 'actor' : 'target';
         }
         const received = effectId === 'summon:익테봇 피해대행' || o.received;
-        const result = fx.play([effectId], { role, src: received ? p.foe : p.me, dst: received ? p.me : p.foe, tags: received ? { a: 'foe', t: 'me' } : { a: 'me', t: 'foe' }, after: o.after, event: { action: 'skill', damage: role === 'target' ? 100 : 0 }, cool: 0 });
+        const result = fx.play([effectId], { role, src: received ? p.foe : p.me, dst: received ? p.me : p.foe, tags: received ? { a: 'foe', t: 'me' } : { a: 'me', t: 'foe' }, after: o.after, event: Object.assign({ action: 'skill', damage: role === 'target' ? 100 : 0 }, o.event), cool: 0 });
         if (role === 'target' && !received) setTimeout(() => { hitUntil = performance.now() + 220; }, result.delay);
         status.textContent = effectId + ' · ' + role + ' · 타격 ' + result.delay + 'ms';
         return result;
@@ -106,14 +112,14 @@ body.no-panel #toggle,body.no-panel #status{bottom:10px}
     window.lab.summon = name => { companions.add(name); sync(); };
     window.lab.dismiss = name => { companions.delete(name); sync(); };
 
-    const list = document.getElementById('list'), labels = { skill: '스킬', summon: '소환수', element: '속성', combat: '전투', set: '세트', equipment: '장비' };
+    const list = document.getElementById('list'), labels = { skill: '스킬', summon: '소환수', element: '속성', combat: '전투', set: '세트', equipment: '장비', berserk: '광폭' };
     function render(filter) {
         list.textContent = '';
         for (const [kind, names] of Object.entries(catalog)) {
             const shown = names.filter(name => !filter || name.includes(filter));
             if (!shown.length) continue;
             const title = document.createElement('h3'); title.textContent = labels[kind] + ' ' + shown.length; list.append(title);
-            shown.forEach(name => { const button = document.createElement('button'); button.textContent = name; button.onclick = () => play(kind + ':' + name); list.append(button); });
+            shown.forEach(name => { const button = document.createElement('button'); button.textContent = name; button.onclick = () => play(idOf(kind, name)); list.append(button); });
         }
     }
     render('');

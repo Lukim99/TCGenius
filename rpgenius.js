@@ -70,6 +70,7 @@ const WORLD_BOSS_PATH = path.join(__dirname, 'DB', 'RPGenius', 'WorldBoss.json')
 const PETSET_PATH = path.join(__dirname, 'DB', 'RPGenius', 'PetSet.json');
 const ORB_PATH = path.join(__dirname, 'DB', 'RPGenius', 'Orb.json');
 const SPECTER_PATH = path.join(__dirname, 'DB', 'RPGenius', 'Specter.json');
+const berserk = require('./berserk');
 const cardAwakening = require('./card_awakening');
 const ilionCards = require('./ilion_cards');
 const randoCharacters = require('./rando_characters');
@@ -109,6 +110,12 @@ const EVENT_DICE_END_TS = new Date('2026-07-10T23:59:00+09:00').getTime();
 const POINT_MINE_DROP_CHANCE = 0.10;
 const POINT_MINE_DROP_DAILY_LIMIT = 2;
 const AWAKENING_GEM_NAMES = ['용기의 보석', '희생의 보석', '투지의 보석', '권능의 보석', '지혜의 보석', '인내의 보석'];
+// 광폭조합: 같은 캐릭터의 일반·전직·각성 카드 1장씩과 광폭의 결정 6개. 결정은 조각 100개로 제작한다(Recipe).
+const BERSERK_CRYSTAL_NAME = '광폭의 결정';
+const BERSERK_FRAGMENT_NAME = '광폭의 결정 조각';
+const BERSERK_COMBINE_CRYSTALS = 6;
+const BERSERK_FRAGMENT_DROP_CHANCE = 0.01;
+const BERSERK_COMBINE_TYPES = ['일반', '전직', '각성'];
 const FRAGMENT_TIERS = {
     low: {
         name: '하급 편린',
@@ -142,7 +149,7 @@ const FRAGMENT_TIERS = {
     high: {
         name: '상급 편린',
         chance: 0.002,
-        minLevel: 101, maxLevel: 146,
+        minLevel: 101, maxLevel: 140,
         rewards: [
             { weight: 140,  type: 'gold', amount: 200000 },
             { weight: 20,  type: 'item', name: '강화석', count: 3000 },
@@ -153,6 +160,33 @@ const FRAGMENT_TIERS = {
             { weight: 2,   type: 'gold', amount: 1000000 },
             { weight: 3, type: 'item', name: '8성 카드팩', count: 1 },
             { weight: 1, type: 'item', name: '9성 카드팩', count: 1 }
+        ]
+    },
+    supreme: {
+        name: '최상급 편린',
+        chance: 0.002,
+        minLevel: 141, maxLevel: Infinity,
+        rewards: [
+            { weight: 330, type: 'gold', amount: 1000000 },
+            { weight: 150, type: 'gold', amount: 3000000 },
+            { weight: 65, type: 'gold', amount: 5000000 },
+            { weight: 15, type: 'gold', amount: 10000000 },
+            { weight: 110, type: 'item', name: '상급 강화석', count: 30 },
+            { weight: 60, type: 'item', name: '상급 강화석', count: 50 },
+            { weight: 20, type: 'item', name: '상급 강화석', count: 100 },
+            { weight: 55, type: 'card', display_star: 8, card_type: '일반' },
+            { weight: 15, type: 'card', display_star: 8, card_type: '전직' },
+            { weight: 20, type: 'card', display_star: 9, card_type: '일반' },
+            { weight: 5, type: 'card', display_star: 9, card_type: '전직' },
+            { weight: 50, type: 'item', name: '헬 초대장', count: 100 },
+            { weight: 22, type: 'item', name: '헬 초대장', count: 300 },
+            { weight: 10, type: 'item', name: '헬 초대장', count: 500 },
+            { weight: 3, type: 'item', name: '헬 초대장', count: 1000 },
+            { weight: 40, type: 'item', name: '헬 도전장', count: 50 },
+            { weight: 18, type: 'item', name: '헬 도전장', count: 150 },
+            { weight: 8, type: 'item', name: '헬 도전장', count: 250 },
+            { weight: 2, type: 'item', name: '헬 도전장', count: 500 },
+            { weight: 2, type: 'item', name: '초월 상자', count: 1 }
         ]
     }
 };
@@ -493,7 +527,7 @@ function ensureFieldEquipmentDotTimer(user, channel) {
     if (!user || !user.field || user.field.training) return;
     const deckStage = getIlionWeaponStage(user, '무한홀덤덱');
     const state = deckStage ? getEquipmentCombatState(user) : user.field.equipmentState || {};
-    if (!deckStage && !paradiseMechanics.hasTicks(user) && !user.field.kino?.dot && !state.burn && !state.hellfire && !state.judgment && !state.dragonRegen && !(Array.isArray(state.shadowQueue) && state.shadowQueue.length > 0)) return;
+    if (!deckStage && !user.field.rage?.name && !paradiseMechanics.hasTicks(user) && !user.field.kino?.dot && !state.burn && !state.hellfire && !state.judgment && !state.dragonRegen && !(Array.isArray(state.shadowQueue) && state.shadowQueue.length > 0)) return;
     if (deckStage) ilionCards.autoDrawAt(user.field, deckStage, Number(user.field.enteredAt || Date.now()));
     if (channel) activeFieldChannels[user.name] = channel;
     if (fieldEquipmentDotTimers[user.name]) return;
@@ -510,12 +544,15 @@ async function runFieldEquipmentDotTick(userName, trainingUser) {
     const channel = activeFieldChannels[userName] || worldBossChannels[userName];
     const deckStage = getIlionWeaponStage(user, '무한홀덤덱');
     const state = user && user.field && (deckStage ? getEquipmentCombatState(user) : user.field.equipmentState);
-    if (!user || !user.field || !state || (!deckStage && !paradiseMechanics.hasTicks(user) && !user.field.kino?.dot && !state.burn && !state.hellfire && !state.judgment && !state.dragonRegen && !(Array.isArray(state.shadowQueue) && state.shadowQueue.length > 0))) { clearFieldEquipmentDotTimer(userName); return; }
+    if (!user || !user.field || !state || (!deckStage && !user.field.rage?.name && !paradiseMechanics.hasTicks(user) && !user.field.kino?.dot && !state.burn && !state.hellfire && !state.judgment && !state.dragonRegen && !(Array.isArray(state.shadowQueue) && state.shadowQueue.length > 0))) { clearFieldEquipmentDotTimer(userName); return; }
     const context = getFieldCombatContext(user);
     if (context.error) { clearFieldEquipmentDotTimer(userName); return; }
     const tickTargetKey = getFieldCombatTargetKey(user, context);
     const now = Date.now();
     const pending = paradiseMechanics.takeTicks(user, now);
+    if (user.field.rage?.name) for (const hit of berserk.ticks(calculateUserStats(user), user.field, getFieldBerserkTarget(user.field, tickTargetKey), now)) {
+        pending.push({ ...hit, rageHit: true, element: hit.element || null });
+    }
     const ilionBefore = captureFieldTickState(user);
     const drawn = ilionCards.tick(user.field, user.field.skillCooldowns, deckStage, getIlionWeaponStage(user, '어머니의 마음'), Number(user.field.enteredAt || now), now, undefined, calculateCardSlotEffects(user));
     if (drawn) {
@@ -596,6 +633,8 @@ async function runFieldEquipmentDotTick(userName, trainingUser) {
         const effectContext = getFieldCombatContext(user);
         if (effectContext.error || getFieldCombatTargetKey(user, effectContext) !== tickTargetKey) break;
         const extra = { hitCount: 1, disableCritical: true, disableEquipmentBonusDamage: true, summonAttack: true, dotAttack: true, isBotAutoAttack: true, attackElement: effect.label === '카스 살포' || effect.element === null ? effect.element : effect.element || (effect.precalculated ? '암' : '화'), precalculatedDamage: !!effect.precalculated, skillName: effect.label === '카스 살포' ? effect.label : null };
+        if (effect.rageHit) Object.assign(extra, { disableCritical: !!effect.extra?.dotAttack, dotAttack: false, summonAttack: false }, effect.extra,
+            { rageHit: true, isSkill: true, skillName: effect.label, rageCue: effect.cue });
         if (effect.summon) { extra.paradiseSummon = true; extra.skillName = effect.label; }
         if (effect.paradiseDot || ['카스 살포', '화상', '겁화'].includes(effect.label)) { extra.paradiseDot = true; extra.skillName = effect.label; }
         const tickBefore = captureFieldTickState(user);
@@ -626,9 +665,9 @@ async function runFieldEquipmentDotTick(userName, trainingUser) {
             lines.push(effectMessage);
             tickDamage = parseFieldTickDamage(result);
         }
-        pushFieldTickEvent(userName, String(effect.label || '장비 효과'), tickBefore, user, tickDamage, effectMessage);
+        pushFieldTickEvent(userName, String(berserk.cueName(effect) || '장비 효과'), tickBefore, user, tickDamage, effectMessage);
     }
-    if (!deckStage && !paradiseMechanics.hasTicks(user) && !user.field?.kino?.dot && !state.burn && !state.hellfire && !state.judgment && !(Array.isArray(state.shadowQueue) && state.shadowQueue.length > 0)) clearFieldEquipmentDotTimer(userName);
+    if (!deckStage && !user.field?.rage?.name && !paradiseMechanics.hasTicks(user) && !user.field?.kino?.dot && !state.burn && !state.hellfire && !state.judgment && !(Array.isArray(state.shadowQueue) && state.shadowQueue.length > 0)) clearFieldEquipmentDotTimer(userName);
     if (!trainingUser) await user.save({ defer: true });
     if (channel && lines.length > 0) channel.sendChat(lines.join('\n'));
 }
@@ -1100,7 +1139,7 @@ function buildCharacterCardReward(entry) {
     const cardType = entry.card_type || entry.cardType || '일반';
     let id = getCharacterCardRewardId(entry);
     if (!Number.isInteger(id) || id < 0) {
-        const candidates = characterCards.map((_, i) => i).filter(i => cardType === '각성'
+        const candidates = characterCards.map((_, i) => i).filter(i => ['각성', '광폭'].includes(cardType)
             ? !!cardAwakening.getDefinition({ id: i, type: cardType }) : cardType !== '전직' || hasJobClass(i));
         if (!candidates.length) return null;
         id = candidates[randomInt(0, candidates.length - 1)];
@@ -1111,6 +1150,7 @@ function buildCharacterCardReward(entry) {
         star: getCharacterCardRewardStar(entry),
         type: cardType
     };
+    if (cardType === '광폭' && !berserk.definition(card)) return null;
     if (entry.skin) card.skin = String(entry.skin);
     return card;
 }
@@ -3342,7 +3382,7 @@ function getCardCombineSelection(user, numberArgs) {
     const star = Number(selected[0].star || 0);
     if (selected.some(card => Number(card.star || 0) != star)) return { error: '❌ 입력된 카드 3개는 모두 같은 등급이어야 합니다.' };
     const cardType = selected[0].type || '일반';
-    if (selected.some(card => (card.type || '일반') !== cardType)) return { error: '❌ 카드 3개는 모두 같은 종류(일반/전직/각성)여야 합니다.' };
+    if (selected.some(card => (card.type || '일반') !== cardType)) return { error: '❌ 카드 3개는 모두 같은 종류(일반/전직/각성/광폭)여야 합니다.' };
     const info = getCardCombineInfo(star);
     if (!info) return { error: '❌ 해당 등급은 카드조합을 할 수 없습니다.' };
     const isOmega = star === 11;
@@ -3397,7 +3437,7 @@ function getRandomCardCombineNumbers(user, starArg) {
     const byType = {};
     sameStar.forEach(entry => { const t = entry.card.type || '일반'; (byType[t] = byType[t] || []).push(entry.number); });
     const numbers = Object.values(byType).find(arr => arr.length >= 3) || [];
-    if (numbers.length < 3) return { error: '❌ 해당 등급의 같은 종류(일반/전직/각성) 카드가 3장 이상 필요합니다.' };
+    if (numbers.length < 3) return { error: '❌ 해당 등급의 같은 종류(일반/전직/각성/광폭) 카드가 3장 이상 필요합니다.' };
     for (let i = numbers.length - 1; i > 0; i--) {
         const j = randomInt(0, i);
         const temp = numbers[i];
@@ -3486,7 +3526,7 @@ function runCardCombine(user) {
     let resultId;
     if (selection.sameCardId != null) {
         resultId = selection.sameCardId;
-    } else if (['전직', '각성'].includes(selection.cardType)) {
+    } else if (['전직', '각성', '광폭'].includes(selection.cardType)) {
         const jobCandidates = characterCards.map((_, i) => i).filter(i => hasJobClass(i));
         resultId = jobCandidates.length > 0 ? jobCandidates[randomInt(0, jobCandidates.length - 1)] : randomInt(0, characterCards.length - 1);
     } else {
@@ -3516,7 +3556,7 @@ function runCardCombine(user) {
 function getBulkCardCombineFilters(stars, cardTypes) {
     stars = Array.isArray(stars) ? stars : [stars];
     cardTypes = Array.isArray(cardTypes) ? cardTypes : [cardTypes];
-    const types = ['일반', '전직', '각성'];
+    const types = ['일반', '전직', '각성', '광폭'];
     if (!stars.length || stars.length > CARD_COMBINE_TABLE.length || stars.some(star => !Number.isInteger(star) || !getCardCombineInfo(star))
         || new Set(stars).size !== stars.length || !cardTypes.length || cardTypes.length > types.length
         || cardTypes.some(type => !types.includes(type)) || new Set(cardTypes).size !== cardTypes.length) return { error: '조합할 성급과 카드 종류를 선택해주세요.' };
@@ -3638,6 +3678,42 @@ function runAwakeningCombine(user, numberArgs) {
     selection.numbers.slice().sort((a, b) => b - a).forEach(n => user.inventory.card.splice(n - 1, 1));
     user.inventory.card.push(resultCard);
     return { resultCard, message: '✨ 각성조합이 완료되었습니다!\n- ' + formatUserCard(resultCard) };
+}
+
+function getBerserkMaterials(user) {
+    const items = getDataCache('Item', []);
+    const find = name => items.findIndex(item => item && item.name === name);
+    const crystalId = find(BERSERK_CRYSTAL_NAME), fragmentId = find(BERSERK_FRAGMENT_NAME);
+    return {
+        crystal: { name: BERSERK_CRYSTAL_NAME, itemId: crystalId, count: crystalId >= 0 ? getInventoryItemCount(user, crystalId) : 0, required: BERSERK_COMBINE_CRYSTALS },
+        fragment: { name: BERSERK_FRAGMENT_NAME, itemId: fragmentId, count: fragmentId >= 0 ? getInventoryItemCount(user, fragmentId) : 0 }
+    };
+}
+
+function getBerserkCombineSelection(user, numberArgs) {
+    const cards = user.inventory && Array.isArray(user.inventory.card) ? user.inventory.card : [];
+    if (!Array.isArray(numberArgs) || numberArgs.length !== 3) return { error: '❌ 일반·전직·각성 카드를 1장씩 선택해주세요.' };
+    const numbers = numberArgs.map(Number);
+    if (numbers.some(n => !Number.isInteger(n) || n < 1 || n > cards.length) || new Set(numbers).size !== 3) return { error: '❌ 서로 다른 카드 3장을 선택해주세요.' };
+    const selected = numbers.map(n => cards[n - 1]);
+    const types = selected.map(card => card.type || '일반');
+    if (BERSERK_COMBINE_TYPES.some(type => types.filter(entry => entry === type).length !== 1)) return { error: '❌ 일반·전직·각성 카드가 1장씩 필요합니다.' };
+    const id = Number(selected[0].id), star = Number(selected[0].star || 0);
+    if (selected.some(card => Number(card.id) !== id || Number(card.star || 0) !== star)) return { error: '❌ 같은 캐릭터·같은 등급의 일반·전직·각성 카드가 필요합니다.' };
+    if (!Number.isInteger(star) || star > 11 || !berserk.definition({ id, star, type: '광폭' })) return { error: '❌ 광폭할 수 없는 카드입니다.' };
+    const { crystal } = getBerserkMaterials(user);
+    if (crystal.count < crystal.required) return { error: '❌ 재료가 부족합니다.\n- ' + crystal.name + ' ' + crystal.count + '/' + crystal.required };
+    return { numbers, selected, id, star, crystal };
+}
+
+function runBerserkCombine(user, numberArgs) {
+    const selection = getBerserkCombineSelection(user, numberArgs);
+    if (selection.error) return selection;
+    const resultCard = { id: selection.id, star: selection.star, type: '광폭' };
+    removeInventoryItem(user, selection.crystal.itemId, selection.crystal.required);
+    selection.numbers.slice().sort((a, b) => b - a).forEach(n => user.inventory.card.splice(n - 1, 1));
+    user.inventory.card.push(resultCard);
+    return { resultCard, message: '✨ 광폭조합이 완료되었습니다!\n- ' + formatUserCard(resultCard) };
 }
 
 function rollAwakeningGemDrop(user, name, chance) {
@@ -3886,7 +3962,7 @@ function convertCharacterCard(user, numberArg, confirmedFashion, can) {
     const characterCards = readJson(CHARACTER_CARDS_PATH, []);
     if (characterCards.length <= 1) return '❌ 변환할 수 있는 캐릭터 카드 데이터가 부족합니다.';
     const card = cards[number - 1];
-    if (card.type === '각성') return '❌ 각성 카드는 지정 캐릭터 변환석 또는 만능 캐릭터 변환석으로 변환할 수 있습니다.';
+    if (['각성', '광폭'].includes(card.type)) return '❌ ' + card.type + ' 카드는 지정 캐릭터 변환석 또는 만능 캐릭터 변환석으로 변환할 수 있습니다.';
     if (card.type === '전직') return '❌ 전직 카드는 캐릭터 변환석을 사용할 수 없습니다. (전직 변환석 사용)';
     const maxStar = CHARACTER_CONVERT_MAX_STAR[can] || 9;
     if (Number(card.star || 0) >= maxStar) return '❌ 해당 등급 카드는 캐릭터 변환석을 사용할 수 없습니다.';
@@ -3935,7 +4011,7 @@ function convertCharacterCardUniversal(user, numberArg, confirmedFashion) {
         return '❗ 패션 카드를 변환하시겠습니까?\n\n적용된 패션이 사라지고 일반 카드로 변환됩니다.\n/RPGenius 확인\n/RPGenius 사용취소';
     }
     const before = Object.assign({}, card);
-    if (['전직', '각성'].includes(card.type)) {
+    if (['전직', '각성', '광폭'].includes(card.type)) {
         const jobIds = characterCards.map((c, i) => i).filter(i => characterCards[i] && characterCards[i].class && i != Number(card.id));
         if (jobIds.length == 0) return '❌ 변환할 수 있는 다른 전직 캐릭터가 없습니다.';
         card.id = jobIds[randomInt(0, jobIds.length - 1)];
@@ -3968,19 +4044,19 @@ function convertJobCharacterCard(user, numberArg, can) {
     return '✅ 전직 캐릭터 카드가 변환되었습니다.\n- 이전: ' + formatUserCard(before) + '\n- 결과: ' + formatUserCard(card);
 }
 
-function convertAwakeningCharacterCard(user, numberArg, can) {
+function convertAdvancedCharacterCard(user, numberArg, can, type) {
     const card = getCharacterInventoryCard(user, numberArg);
     if (!card) return '❌ 존재하지 않는 카드 번호입니다.';
-    if (card.type !== '각성') return '❌ 각성 카드만 각성 캐릭터 변환석으로 변환할 수 있습니다.';
-    if (can && Number(card.star || 0) >= CHARACTER_CONVERT_MAX_STAR[can]) return '❌ 해당 등급 카드는 이 각성 변환석을 사용할 수 없습니다.';
+    if (card.type !== type) return '❌ ' + type + ' 카드만 ' + type + ' 캐릭터 변환석으로 변환할 수 있습니다.';
+    if (can && Number(card.star || 0) >= CHARACTER_CONVERT_MAX_STAR[can]) return '❌ 해당 등급 카드는 이 ' + type + ' 변환석을 사용할 수 없습니다.';
     const candidates = readJson(CHARACTER_CARDS_PATH, []).map((_, id) => id)
-        .filter(id => id !== Number(card.id) && cardAwakening.getDefinition({ id, type: '각성' }));
-    if (!candidates.length) return '❌ 변환할 수 있는 다른 각성 캐릭터가 없습니다.';
+        .filter(id => id !== Number(card.id) && cardAwakening.getDefinition({ id, type }));
+    if (!candidates.length) return '❌ 변환할 수 있는 다른 ' + type + ' 캐릭터가 없습니다.';
     const before = { ...card };
     card.id = candidates[randomInt(0, candidates.length - 1)];
     delete card.skin;
     user.pendingAction = null;
-    return '✅ 각성 캐릭터 카드가 변환되었습니다.\n- 이전: ' + formatUserCard(before) + '\n- 결과: ' + formatUserCard(card);
+    return '✅ ' + type + ' 캐릭터 카드가 변환되었습니다.\n- 이전: ' + formatUserCard(before) + '\n- 결과: ' + formatUserCard(card);
 }
 
 function getBaseStat(card) {
@@ -4232,9 +4308,10 @@ function calculateUserStats(user, _out) {
     if (paradisePower.context(user)) return { ...paradisePower.context(user).stats };
     const resources = paradise.getResources(user);
     const stats = getBaseStat(user.main_card);
-    if (user.main_card && ['전직', '각성'].includes(user.main_card.type)) {
-        ['atk', 'def', 'hp', 'mp', 'pnt'].forEach(k => { if (stats[k]) stats[k] = Math.round(stats[k] * 1.02); });
+    if (user.main_card && ['전직', '각성', '광폭'].includes(user.main_card.type)) {
+        ['atk', 'def', 'hp', 'mp', 'pnt'].forEach(k => { if (stats[k]) stats[k] = Math.round(stats[k] * (user.main_card.type === '광폭' ? 1.04 : 1.02)); });
     }
+    if (berserk.definition(user.main_card)) stats.berserkCard = { id: user.main_card.id, star: user.main_card.star, type: '광폭' };
     const plusStats = {};
     const awakeningSpecter = getCardAwakeningSpecter(user.main_card);
     if (awakeningSpecter) {
@@ -4475,6 +4552,7 @@ function calculateUserStats(user, _out) {
         gear181.liveStats(stats, state, getFieldShield(user)?.amount, Date.now());
     }
     const randoShield = !_out?.skipRandoRuntime && getFieldShield(user);
+    if (!_out?.skipRandoRuntime) berserk.liveStats(stats, user.field, Date.now());
     if (!_out?.skipRandoRuntime) randoCharacters.applyStats(stats, user.field, slotEffects, randoShield && randoShield.expired_at > Date.now() ? randoShield.amount : 0, Date.now());
     paradise.applyStats(user, stats);
     const blackWhite = findEquipWithPassiveId(user, transcendEquipment.uniquePassiveIds['흑백']);
@@ -5322,7 +5400,7 @@ function getMainCardSkills(user) {
     let skillIndices = card.skills || [];
     const hackedCard = paradise.active(user) && user.paradise.mode !== 'hell' && user.paradise.phase === 'combat' ? user.paradise.battle?.hackCard : null;
     if (hackedCard) skillIndices = [...new Set([...skillIndices, ...(characterCards[hackedCard.id]?.skills || [])])];
-    if (user.main_card && ['전직', '각성'].includes(user.main_card.type) && card.class && Array.isArray(card.class.skills)) {
+    if (user.main_card && ['전직', '각성', '광폭'].includes(user.main_card.type) && card.class && Array.isArray(card.class.skills)) {
         skillIndices = skillIndices.concat(card.class.skills);
     }
     // 스펙터 스킬은 항상 마지막 → isUltimateSkillForUser가 궁극기로 판정
@@ -5333,6 +5411,8 @@ function getMainCardSkills(user) {
         ? { index: 'paradise:stoneThrow', skill: { ...stone, desc: `공격력의 10%만큼 피해를 입히며 고정 피해 ${paradiseStones.flatDamage(user).toLocaleString('ko-KR')}을 추가합니다.` } }
         : { index, skill: skills[index] }).filter(data => data.skill);
     result.unshift(...getField181Skills(user).filter(bonus => !result.some(entry => entry.skill.name === bonus.skill.name)));
+    const rageSkill = berserk.definition(user.main_card);
+    if (rageSkill) result.splice(Math.min(2, result.length), 0, { index: 'berserk', skill: rageSkill });
     if (powerPreview) powerPreview.skills = result;
     return result;
 }
@@ -5382,7 +5462,7 @@ function getUltimateSkills(user) {
     const powerPreview = paradisePower.context(user);
     if (powerPreview?.ultimates) return powerPreview.ultimates;
     const card = readJson(CHARACTER_CARDS_PATH, [])[user.main_card?.id];
-    const indices = new Set(['전직', '각성'].includes(user.main_card?.type) ? card?.class?.skills || [] : []);
+    const indices = new Set(['전직', '각성', '광폭'].includes(user.main_card?.type) ? card?.class?.skills || [] : []);
     const specter = getCardSpecter(user.main_card);
     if (typeof specter?.skill === 'number') indices.add(specter.skill);
     const result = getMainCardSkills(user).filter(entry => indices.has(entry.index));
@@ -6195,7 +6275,7 @@ function getActiveDailyDungeonEffect(user, now) {
 function getFieldActionCooldownMs(user, now) {
     const base = getActiveDailyDungeonEffects(user, now).some(effect => effect.type == 'punch') ? 1000 : randomInt(2000, 3000);
     // 천상 결투 신청의 가속(10초) 동안에는 다 줄인 행동 쿨타임이 다시 절반이 된다.
-    return Math.round(Math.max(500, base - ilionCards.actionReduction({ ilion: Number(user.main_card?.id) === ilionCards.CARD_ID }, user.field, now) - Number(calculateCardSlotEffects(user).actionCooldownFlat || 0) * 1000 - paradisePrism.actionReduction(user)) * paradisePrism.actionMultiplier(user, now));
+    return Math.round(Math.max(500, base - ilionCards.actionReduction({ ilion: Number(user.main_card?.id) === ilionCards.CARD_ID }, user.field, now) - Number(calculateCardSlotEffects(user).actionCooldownFlat || 0) * 1000 - paradisePrism.actionReduction(user)) * paradisePrism.actionMultiplier(user, now) * berserk.actionRate(user.field, now));
 }
 
 function setNextFieldActionAt(user) {
@@ -6268,13 +6348,14 @@ function getActiveFieldDamageReduction(user) {
 }
 
 function getActiveFieldDamageMultiplier(user) {
+    const mitigation = berserk.incoming(user.field, Date.now());
     const buffs = getFieldBuffs(user);
     const buff = buffs.receivedDamageMultiplier;
     if (!buff || Number(buff.expired_at || 0) <= Date.now()) {
         if (buffs.receivedDamageMultiplier) delete buffs.receivedDamageMultiplier;
-        return 1;
+        return mitigation;
     }
-    return Math.max(0, Number(buff.value || 1));
+    return Math.max(0, Number(buff.value || 1)) * mitigation;
 }
 
 function getFieldShield(user, now = Date.now()) {
@@ -6307,6 +6388,7 @@ function applyFieldShieldAbsorption(user, damage, lines) {
     }
     if (!getFieldShield(user)) return damage;
     const result = combatShields.absorb(user.field, damage);
+    berserk.shieldBroken(user.field, result, paradise.getResources(user).hp ?? stats.hp);
     if (result.broken.length && stats.equipment181?.['금 간 새벽'] >= 3) getEquipmentCombatState(user).dawnBrokenUntil = Date.now() + gear181.duration(stats, 4);
     const shield = getFieldShield(user);
     if (lines && result.absorbed > 0) lines.push('🛡 보호막이 ' + combatAmounts.exact(Math.round(result.absorbed)) + ' 피해를 흡수했습니다! (잔여 ' + comma(Math.round(shield && shield.amount || 0)) + ')');
@@ -6666,7 +6748,7 @@ function applyEliteReward(user, dungeon, slotEffects, extra, lines) {
 function applyNmmStackGain(user, extra, hitResult) {
     if (!extra || !extra.buildNmmStack || !user || !user.field) return;
     const hits = Math.max(1, Number(hitResult && hitResult.attackUnitCount || 1));
-    user.field.nmmStacks = Math.min(9, Number(user.field.nmmStacks || 0) + hits);
+    user.field.nmmStacks = Math.min(9, Number(user.field.nmmStacks || 0) + hits * (extra.isBasic && berserk.active(user.field, '악몽', Date.now()) ? 3 : 1));
 }
 
 // 10번째 공격마다 공격력 증가: 이번 행동에서 실제로 발생한 히트 수만큼 카운터를 전진시켜 저장
@@ -6700,6 +6782,7 @@ function buildEliteHuntResult(user, dungeon, rawDamage, extra) {
     let remainHp = Math.max(0, currentHp - finalDamage);
     const executedByTaxationGun = remainHp > 0 && Number(elite.hp || 0) > 0 && remainHp / Number(elite.hp || 0) < TAXATION_GUN_EXECUTE_THRESHOLD && hasActiveSupportEquipment(user, TAXATION_GUN_NAME);
     if (executedByTaxationGun) remainHp = 0;
+    if (user.field.rage?.name) berserk.onHit(user.field, extra || {}, hitResult?.finalDamage ?? finalDamage, hitResult?.criticalCount, getFieldBerserkTarget(user.field, extra?.combatTargetKey), user.field.skillCooldowns, Date.now());
     randoCharacters.onHit(stats, user.field, hitResult.hitCount, extra || {}, remainHp === 0 ? 1 : 0, Date.now());
     const maxHp = Number(stats.hp || 0);
     const lines = hitResult.hitCount > 1 || hasSeparateDamageComponents(hitResult)
@@ -6774,7 +6857,7 @@ function buildEliteHuntResult(user, dungeon, rawDamage, extra) {
     fieldDamage = consumeNextDamageReduction(user, fieldDamage);
     if (isAwakeningInvincible(user.name, stats)) fieldDamage = 0;
     fieldDamage = applyFieldShieldAbsorption(user, fieldDamage, lines);
-    user.hp = resolveAwakeningHp(user.name, stats, beforeHp, Math.max(0, beforeHp - fieldDamage));
+    user.hp = resolveAwakeningHp(user.name, stats, beforeHp, berserk.survive(user.field, Math.max(0, beforeHp - fieldDamage), Date.now()));
     if (user.hp !== Math.max(0, beforeHp - fieldDamage)) fieldDamage = Math.max(0, beforeHp - user.hp);
     let eliteDefeatedByThorns = false;
     if (avoided) lines.push('💨 ' + elite.name + '의 공격을 회피했습니다!');
@@ -6948,6 +7031,7 @@ function buildHuntResult(user, dungeon, rawDamage, extra) {
         const remaining = Math.max(0, DAILY_DUNGEON_KILL_TARGET - Number(user.field.killCount || 0));
         killCount = Math.min(killCount, remaining);
     }
+    if (user.field.rage?.name) berserk.onHit(user.field, extra || {}, hitResult?.finalDamage ?? finalDamage, hitResult?.criticalCount, getFieldBerserkTarget(user.field, extra?.combatTargetKey), user.field.skillCooldowns, Date.now());
     randoCharacters.onHit(stats, user.field, hitResult.hitCount, extra || {}, killCount, Date.now());
     if (killCount > 0) recordQuestEvent(user, 'kill', { count: killCount, field: dungeon.name });
     const avoided = Number(stats.avd || 0) > 0 && Math.random() < Number(stats.avd);
@@ -6987,7 +7071,7 @@ function buildHuntResult(user, dungeon, rawDamage, extra) {
     fieldDamage = consumeNextDamageReduction(user, fieldDamage);
     if (isAwakeningInvincible(user.name, stats)) fieldDamage = 0;
     fieldDamage = applyFieldShieldAbsorption(user, fieldDamage, lines);
-    user.hp = resolveAwakeningHp(user.name, stats, beforeHp, Math.max(0, beforeHp - fieldDamage));
+    user.hp = resolveAwakeningHp(user.name, stats, beforeHp, berserk.survive(user.field, Math.max(0, beforeHp - fieldDamage), Date.now()));
     if (user.hp !== Math.max(0, beforeHp - fieldDamage)) fieldDamage = Math.max(0, beforeHp - user.hp);
     // 가시 반사: 받은 반격 히트 각각에 대해 개별적으로 반사 (몰아서 한 번에 계산하지 않음). 표시는 아래 피해 로그와 히트별로 이어붙인다.
     const thornsHitLines = [];
@@ -7143,6 +7227,8 @@ function buildHuntResult(user, dungeon, rawDamage, extra) {
         }
         const patienceGem = rollAwakeningGemDrop(user, '인내의 보석', 0.001 * dropMultiplier * levelMultiplier);
         if (patienceGem) lines.push('- 💎 ' + patienceGem.name + ' 획득!');
+        const rageFragment = rollAwakeningGemDrop(user, BERSERK_FRAGMENT_NAME, BERSERK_FRAGMENT_DROP_CHANCE * dropMultiplier * levelMultiplier);
+        if (rageFragment) lines.push('- 💢 ' + rageFragment.name + ' 획득!');
     }
 
     if (!(extra && extra.isBotAutoAttack)) setNextFieldActionAt(user);
@@ -7152,10 +7238,10 @@ function buildHuntResult(user, dungeon, rawDamage, extra) {
 }
 
 function getFragmentTierForDungeon(dungeon) {
-    if (!dungeon) return null;
+    if (!dungeon || dungeon.isHell || dungeon.worldBoss) return null;
     const lvl = Number(dungeon.requireLevel || 0);
     if (!lvl) return null;
-    for (const tier of ['low', 'mid', 'high']) {
+    for (const tier of Object.keys(FRAGMENT_TIERS)) {
         const cfg = FRAGMENT_TIERS[tier];
         if (lvl >= cfg.minLevel && lvl <= cfg.maxLevel) return tier;
     }
@@ -7203,6 +7289,7 @@ async function useBasicAttackInField(user, channel) {
     if (stats.wonyoddi) user.field.basicUntil = now + randoCharacters.basicCooldown(stats, user.field, slotEffects, getFieldActionCooldownMs(user, now));
     const buffs = getFieldBuffs(user);
     const isHellPillar = context.type == 'hell' && context.phase == 'pillar';
+    berserk.gauge(stats, user.field, user.field.enteredAt, now, 3);
     const nextBasicBuff = isHellPillar ? null : buffs.nextBasicDamageBonus;
     const nextBasicBonus = nextBasicBuff && Number(nextBasicBuff.value || 0) > 0 ? Number(nextBasicBuff.value || 0) : 0;
     if (nextBasicBuff) delete buffs.nextBasicDamageBonus;
@@ -7369,6 +7456,10 @@ function getCombatTargetHpRatio(user, context) {
     }
     if (context.type == 'elite') return Number(user.field.elite && user.field.elite.hp || context.dungeon.elite.hp) / Math.max(1, Number(context.dungeon.elite.hp || 1));
     return 1;
+}
+
+function getFieldBerserkTarget(field, key) {
+    return key?.startsWith('field:') && !field.training ? key + ':' + Number(field.killCount || 0) : key;
 }
 
 function getFieldCombatTargetKey(user, context) {
@@ -7926,7 +8017,7 @@ function applyFieldDamageAction(user, context, rawDamage, extra, actionType, ski
     if (actionType === 'skill') extra.isSkill = true;
     if (actionType === 'basic') extra.isBasic = true;
     extra.awakeningAttackKind = actionType === 'skill' && isUltimateSkillForUser(user, skill) ? 'ultimate' : actionType;
-    extra.attackElement = getAttackElement(user, actionType === 'skill' ? skill : null);
+    extra.attackElement = extra.rageElement || getAttackElement(user, actionType === 'skill' ? skill : null);
     if (actionType === 'basic' && cardAwakening.getPassive(user.main_card)?.effect === 'waterBasic') extra.attackElement = '수';
     extra.combatTargetKey = getFieldCombatTargetKey(user, context);
     if (skill) extra.skillName = skill.name;
@@ -8007,7 +8098,7 @@ function receiveParadiseDamage(user, received, receivedHits, stats, slots, lines
     paradiseCharacters.onDamage(user, stats, beforeShield - received, received);
     const prismThorns = !extra.dotAttack && !extra.summonAttack ? paradisePrism.thorns(user, stats, beforeShield) : 0;
     const beforeHp = Number(resources.hp);
-    resources.hp = paradise.survive(user, paradisePrism.rewind(user, stats, beforeHp, resolveAwakeningHp(user.name, stats, beforeHp, Math.max(0, beforeHp - received), at), at), stats.hp);
+    resources.hp = paradise.survive(user, paradisePrism.rewind(user, stats, beforeHp, resolveAwakeningHp(user.name, stats, beforeHp, berserk.survive(user.field, Math.max(0, beforeHp - received), Date.now()), at), at), stats.hp);
     const lostHp = Math.max(0, beforeHp - resources.hp);
     run.battle.comeback += lostHp / Math.max(1, stats.hp);
     paradise.onDamageTaken(user, lostHp);
@@ -8183,7 +8274,7 @@ function buildParadiseHuntResult(user, rawDamage, extra) {
         mirrorAbsorbed = (result.hits || []).filter(detail => ['absorbed', 'summonAbsorbed'].includes(detail.type));
         hit.finalDamage = result.damage; enemy.hp = result.hp;
         if (result.dodged) { hit.criticalCount = 0; hit.hitCount = 0; }
-        if (result.reflectedDamage) resources.hp = paradise.survive(user, resolveAwakeningHp(user.name, stats, resources.hp, Math.max(0, resources.hp - result.reflectedDamage), Date.now()), stats.hp);
+        if (result.reflectedDamage) resources.hp = paradise.survive(user, resolveAwakeningHp(user.name, stats, resources.hp, berserk.survive(user.field, Math.max(0, resources.hp - result.reflectedDamage), Date.now()), Date.now()), stats.hp);
     }
     extra.enemyShieldAbsorbed = Number(extra.routeShieldAbsorbed || 0) + mirrorAbsorbed.filter(detail => detail.type === 'absorbed').reduce((sum, detail) => sum + Number(detail.damage || 0), 0);
     const defeatedByReflection = resources.hp <= 0;
@@ -8193,6 +8284,7 @@ function buildParadiseHuntResult(user, rawDamage, extra) {
     if (!enemy.mirror) enemy.hp = Math.max(0, enemy.hp - hit.finalDamage);
     if (field.elite) field.elite.hp = enemy.hp;
     paradiseRoutes.afterHit(user, stats, extra);
+    if (field.rage?.name) berserk.onHit(field, extra, hit.finalDamage, hit?.criticalCount, extra?.combatTargetKey, field.skillCooldowns, Date.now());
     randoCharacters.onHit(stats, field, hit.hitCount, extra, enemy.hp === 0 ? 1 : 0, Date.now());
     paradiseCharacters.afterHit(user, stats, extra, hit);
     paradiseMechanics.afterHit(user, stats, extra, hit);
@@ -8267,7 +8359,8 @@ function buildParadiseHuntResult(user, rawDamage, extra) {
     run.combatSequence = Number(run.combatSequence || 0) + 1;
     const event = combatEffects.annotateEvent({
         id: run.id + ':' + run.combatSequence, at: Date.now(), enemyId: enemy.id,
-        action: manual ? extra.isBasic && !extra.prismSkill ? 'basic' : 'skill' : 'tick', skillName: extra.skillName || null,
+        action: manual ? extra.isBasic && !extra.prismSkill && !extra.rageHit ? 'basic' : 'skill' : 'tick', skillName: (!manual && extra.rageCue ? extra.skillName + ' ' + extra.rageCue : extra.skillName) || null,
+        berserkCutscene: manual && extra.rageHit ? berserk.scene(user.main_card, extra.skillName, user.field) : null,
         uniqueCutscene: manual && !extra.isBasic && extra.skillName ? getUniqueAvatarCutscene(user, extra.skillName) : null,
         ...(extra.stoneCast ? { stoneBranch: extra.stoneBranch || 'shared' } : {}),
         dot: !!extra.paradiseDot || !!extra.dotAttack && !extra.isBotAutoAttack,
@@ -8306,6 +8399,7 @@ function buildTrainingHuntResult(user, target, rawDamage, extra) {
     queueBlackShadow(user, extra, hit.finalDamage);
     recordFieldJudgmentDamage(user, attackExtra, hit.finalDamage);
     training.targetHp = Math.max(0, training.targetHp - hit.finalDamage);
+    if (user.field.rage?.name) berserk.onHit(user.field, extra, hit.finalDamage, hit?.criticalCount, extra?.combatTargetKey, user.field.skillCooldowns, Date.now());
     randoCharacters.onHit(stats, user.field, hit.hitCount, extra, training.targetHp === 0 ? 1 : 0, Date.now());
     const metrics = training.metrics;
     if (!metrics.startedAt) metrics.startedAt = Date.now();
@@ -8329,7 +8423,7 @@ function buildTrainingHuntResult(user, target, rawDamage, extra) {
             if (isAwakeningInvincible(user.name, stats)) received = 0;
             received = applyFieldShieldAbsorption(user, received, lines);
             const beforeHp = Number(user.hp);
-            user.hp = Math.max(1, resolveAwakeningHp(user.name, stats, beforeHp, Math.max(0, beforeHp - received)));
+            user.hp = Math.max(1, resolveAwakeningHp(user.name, stats, beforeHp, berserk.survive(user.field, Math.max(0, beforeHp - received), Date.now())));
             received = Math.max(0, beforeHp - user.hp);
             metrics.received += received;
             if (incoming) lines.push('❗ 훈련장 허수아비에게 ' + combatAmounts.exact(received) + ' 피해를 입었습니다!');
@@ -8468,6 +8562,8 @@ function executeParadiseSkillInField(user, skill) {
         if (equipmentSkill.selfShield) grantFieldShield(user, 'equipment:심해의 갑옷', equipmentSkill.selfShield);
     }
     field.paradiseMpCeiling = resources.mp;
+    berserk.gauge(stats, field, field.enteredAt, now, 8);
+    berserk.spendMp(field, stats.kino ? 0 : payment.cost, now);
     paradise.onSkillUsed(user, stats.kino ? 0 : payment.cost, skill.name);
     const extra = { ...equipmentSkill?.extra, isSkill: true, skillName: skill.name, mpCost: payment.cost, resourceLabel: stats.kino ? '정신력' : 'MP' };
     if (equipmentSkill?.shadowDamageRate) extra.shadowDamageRate = equipmentSkill.shadowDamageRate;
@@ -8551,6 +8647,7 @@ function executeSelfDestructInField(user) {
     if (context.error) return context.error;
     if (context.type == 'hell' && context.phase == 'pillar') return '❌ 기둥에는 자폭을 사용할 수 없습니다.';
     const stats = calculateUserStats(user);
+    berserk.gauge(stats, user.field, user.field.enteredAt, now, 8);
     const syntheticSkill = { name: '자폭', mp_cost: 0, cooltime: 0 };
     const equipmentSkill = prepareTranscendSkillEffects(user, syntheticSkill, stats);
     user.field.equipmentState = equipmentSkill.state;
@@ -8788,9 +8885,58 @@ function commitFieldSkillCooldown(user, skill, stats, equipmentSkill, now) {
         const ultimate = skills.length > 0 && skills[skills.length - 1].skill;
         if (ultimate) user.field.skillCooldowns[ultimate.name] = Math.max(now, Number(user.field.skillCooldowns[ultimate.name] || now) - Number(equipmentSkill.ultimateCooldownReduction));
     }
+    user.field.skillCooldowns[skill.name] = berserk.cooldown(user.field, skill.name, user.field.skillCooldowns[skill.name], now);
     field181SkillUsed(user, stats, skill.name, equipmentSkill.extra, now);
     activateFieldTcg(user, equipmentSkill.extra || {});
     if (!user.field.worldBoss) getFieldCooldowns(user).skillCooldowns = user.field.skillCooldowns;
+}
+
+function applyFieldWillMark(user, skill, stats, star, now) {
+    const emoticon = getEquippedNamed(user, '흐음티콘');
+    const emoticonStep = emoticon ? getTranscendStage(emoticon.ref.equip, emoticon.data) - 1 : 0;
+    const defDown = getSkillValue(skill, 0, star) + (emoticon ? .12 + .04 * emoticonStep : 0);
+    const dotMul = 1 + Number(stats.dotDamage || 0) + (emoticon ? .30 + .10 * emoticonStep : 0);
+    const dotDmg = Math.max(1, Math.round(Number(stats.atk || 0) * getSkillValue(skill, 1, star) * dotMul));
+    const duration = paradiseCharacters.has(user, 'willMargin') ? 20000 : 10000;
+    user.field.mark = { defReduce: defDown, dot: dotDmg, expired_at: now + duration };
+    startFieldMark(user.name, user.field.training ? user : null);
+    return { defDown, duration, dotDmg };
+}
+
+function castFieldBerserk(user, skill, context, stats, slots, now) {
+    const field = user.field, resources = paradise.getResources(user);
+    const summons = Number(field.iktaeBot?.hp > 0 && field.iktaeBot.expired_at > now) + Number(field.sunata?.expired_at > now);
+    const error = berserk.castError(stats, field, field.enteredAt, now, summons);
+    if (error) return '❌ ' + error;
+    const target = getFieldCombatTargetKey(user, context);
+    const ally = { runtime: field, resources, maxHp: stats.hp, maxMp: stats.mp, kino: stats.kino,
+        shield(amount, until) {
+            if (stats.disableShield) return false;
+            grantFieldShield(user, 'skill:구국의 결단', { amount, expired_at: until });
+        } };
+    const hits = berserk.cast({ stats, runtime: field, resources, cooldowns: field.skillCooldowns, slots, now, target: getFieldBerserkTarget(field, target), allies: [ally], summons,
+        deckStage: getIlionWeaponStage(user, '무한홀덤덱'), motherStage: getIlionWeaponStage(user, '어머니의 마음'),
+        mark() {
+            applyFieldWillMark(user, findUsableSkill(user, '유서새김').skill, stats, user.main_card.star, now);
+        } });
+    field.skillCooldowns[skill.name] = now + skill.cooltime;
+    if (!field.worldBoss) getFieldCooldowns(user).skillCooldowns = field.skillCooldowns;
+    ensureFieldEquipmentDotTimer(user);
+    if (!hits.length) {
+        if (field.worldBoss) setWorldBossNextActionAt(user); else setNextFieldActionAt(user);
+        return skill.name + ' 발동!';
+    }
+    const strike = hit => applyFieldDamageAction(user, context, Math.round(hit.rawDamage),
+        { ...hit.extra, rageHit: true, rageElement: hit.element, hitCount: 1 }, 'skill', skill);
+    if (hits.length === 1) return strike(hits[0]);
+    return (async () => {
+        const lines = [];
+        for (const hit of hits) {
+            if (user.field !== field || getFieldCombatTargetKey(user, getFieldCombatContext(user)) !== target) break;
+            lines.push(await strike(hit));
+        }
+        return lines.join('\n');
+    })();
 }
 
 function executeMainCardSkillInField(user, skillName) {
@@ -8818,6 +8964,7 @@ function executeMainCardSkillInField(user, skillName) {
     const boss = context.boss;
     const stats = calculateUserStats(user);
     const slotEffects = calculateCardSlotEffects(user);
+    if (skillData.index === 'berserk') return castFieldBerserk(user, skillData.skill, context, stats, slotEffects, now);
     applyAutoPotion(user, stats, null);
     const maxMp = Number(stats.mp || 0);
     const mp = typeof resources.mp == 'undefined' ? maxMp : Number(resources.mp || 0);
@@ -8837,6 +8984,9 @@ function executeMainCardSkillInField(user, skillName) {
     if (mechanicPayment.hpCost) resources.hp = Math.max(1, resources.hp - mechanicPayment.hpCost);
     if (equipmentSkill.selfShield) grantFieldShield(user, 'equipment:심해의 갑옷', equipmentSkill.selfShield);
     resources.mp = stats.kino ? 0 : mp - mpCost;
+    berserk.gauge(stats, user.field, user.field.enteredAt, now, isUltimateSkillForUser(user, skillData.skill) ? 40 : 8);
+    berserk.spendMp(user.field, stats.kino ? 0 : mpCost, now);
+    berserk.onSkill(user.field, skillName, now);
     if (user.field.paradise) {
         user.field.paradiseMpCeiling = resources.mp;
         paradise.onSkillUsed(user, stats.kino ? 0 : mpCost, skillData.skill.name);
@@ -9099,18 +9249,11 @@ function executeMainCardSkillInField(user, skillName) {
         return lines.join('\n');
     }
     if (skillData.skill.name == '유서새김') {
-        const emoticon = getEquippedNamed(user, '흐음티콘');
-        const emoticonStep = emoticon ? getTranscendStage(emoticon.ref.equip, emoticon.data) - 1 : 0;
-        const defDown = getSkillValue(skillData.skill, 0, star) + (emoticon ? .12 + .04 * emoticonStep : 0);
-        const dotMul = 1 + Number(stats.dotDamage || 0) + (emoticon ? .30 + .10 * emoticonStep : 0);
-        const dotDmg = Math.max(1, Math.round(Number(stats.atk || 0) * getSkillValue(skillData.skill, 1, star) * dotMul));
-        const duration = paradiseCharacters.has(user, 'willMargin') ? 20000 : 10000;
-        user.field.mark = { defReduce: defDown, dot: dotDmg, expired_at: Date.now() + duration };
+        const { defDown, duration, dotDmg } = applyFieldWillMark(user, skillData.skill, stats, star, now);
         const lines = ['✍️ 유서새김! 대상에게 표식을 새겼습니다.\n- ' + (duration / 1000) + '초간 방어력 ' + (Math.round(defDown * 1000) / 10) + '% 감소\n- 2초마다 지속 피해 ' + comma(dotDmg), '- MP ' + comma(mpCost) + ' 소모 (' + comma(resources.mp) + '/' + comma(maxMp) + ')'];
         commitFieldSkillCooldown(user, skillData.skill, stats, equipmentSkill, now);
         if (isWorldBoss) setWorldBossNextActionAt(user);
         else setNextFieldActionAt(user);
-        startFieldMark(user.name, user.field.training ? user : null);
         return lines.join('\n');
     }
     if (skillData.skill.name == '범인은 이 안에') {
@@ -9225,6 +9368,7 @@ function dealDamageToWorldBoss(user, boss, rawDamage, opts) {
     const before = Number(state.hp || 0);
     const dealt = Math.min(before, finalDamage);
     state.hp = Math.max(0, before - finalDamage);
+    if (user.field.rage?.name) berserk.onHit(user.field, extra, hitResult?.finalDamage ?? finalDamage, hitResult?.criticalCount, getFieldBerserkTarget(user.field, extra?.combatTargetKey), user.field.skillCooldowns, Date.now());
     randoCharacters.onHit(stats, user.field, hitResult ? hitResult.hitCount : 1, extra, state.hp === 0 ? 1 : 0, Date.now());
     state.contributions[user.name] = Number(state.contributions[user.name] || 0) + dealt;
     persistWorldBossState();
@@ -9282,7 +9426,9 @@ async function useWorldBossChosenSkill(user, skillName) {
     user.mp = stats.kino ? 0 : mp - mpCost;
     const cooltime = Math.max(0, (Number(skill.cooltime || 0) + Number(stats.skillCooldown || 0)) * getSkillCooldownRate(stats, true));
     user.field.skillCooldowns[skill.name] = now + cooltime;
-    const skillExtra = { isSkill: true, skillName: skill.name, attackElement: getAttackElement(user, skill) };
+    berserk.gauge(stats, user.field, user.field.enteredAt, now, 8);
+    berserk.spendMp(user.field, stats.kino ? 0 : mpCost, now);
+    const skillExtra = { isSkill: true, skillName: skill.name, combatTargetKey: 'worldBoss:' + boss.name, attackElement: getAttackElement(user, skill) };
     field181SkillUsed(user, stats, skill.name, skillExtra, now);
     if (stats.equipment181) gear181.prepareAttack(stats, getEquipmentCombatState(user), user, user.field.skillCooldowns, user.main_card?.id, skillExtra, now);
     const lines = [];
@@ -9470,7 +9616,7 @@ function resolveAwakeningHp(name, stats, hpBefore, nextHp, now) {
 function applyBlackCurtainFixedDamage(user, damage) {
     const before = Math.max(0, Number(user.hp || 0));
     const dealt = Math.min(before, Math.max(0, Math.round(Number(damage || 0))));
-    user.hp = resolveAwakeningHp(user.name, calculateUserStats(user), before, Math.max(0, before - dealt));
+    user.hp = resolveAwakeningHp(user.name, calculateUserStats(user), before, berserk.survive(user.field, Math.max(0, before - dealt), Date.now()));
     return Math.max(0, before - user.hp);
 }
 
@@ -9507,7 +9653,7 @@ function applyBlackCurtainIncomingHit(user, boss, rawDamage, options, lines) {
     if (isAwakeningInvincible(user.name, stats)) damage = 0;
     damage = applyFieldShieldAbsorption(user, damage, lines || []);
     const awakeningHpBefore = Number(user.hp || 0);
-    user.hp = resolveAwakeningHp(user.name, calculateUserStats(user), awakeningHpBefore, Math.max(0, awakeningHpBefore - damage));
+    user.hp = resolveAwakeningHp(user.name, calculateUserStats(user), awakeningHpBefore, berserk.survive(user.field, Math.max(0, awakeningHpBefore - damage), Date.now()));
     if (user.hp !== Math.max(0, awakeningHpBefore - damage)) damage = Math.max(0, awakeningHpBefore - user.hp);
     return { damage, avoided };
 }
@@ -9751,7 +9897,7 @@ async function runWorldBossSkillTick(userName, bossName) {
     finalDamage = consumeNextDamageReduction(latest, finalDamage);
     if (isAwakeningInvincible(latest.name, userStats)) finalDamage = 0;
     finalDamage = applyFieldShieldAbsorption(latest, finalDamage, tickLines);
-    latest.hp = resolveAwakeningHp(latest.name, userStats, beforeHp, Math.max(0, beforeHp - finalDamage));
+    latest.hp = resolveAwakeningHp(latest.name, userStats, beforeHp, berserk.survive(latest.field, Math.max(0, beforeHp - finalDamage), Date.now()));
     if (latest.hp !== Math.max(0, beforeHp - finalDamage)) finalDamage = Math.max(0, beforeHp - latest.hp);
     tickLines.unshift('💥 ' + boss.name + '의 ' + skill.name + '! ' + combatAmounts.exact(finalDamage) + ' 피해를 입었습니다!');
     applyDamageTakenSlotRecovery(latest, Number(userStats.hp || 0), finalDamage, slotEffects, userStats, tickLines);
@@ -11524,22 +11670,23 @@ function consumeFragment(user) {
     let chosenIdx = effective.length - 1;
     for (let i = 0; i < effective.length; i++) {
         roll -= effective[i];
-        if (roll <= 0) { chosenIdx = i; break; }
+        if (roll < 0) { chosenIdx = i; break; }
     }
     const chosen = cfg.rewards[chosenIdx];
-    counts[chosenIdx] = Number(counts[chosenIdx] || 0) + 1;
-    const remaining = computeEffective().reduce((a, b) => a + b, 0);
-    if (remaining <= 0) for (let i = 0; i < counts.length; i++) counts[i] = 0;
     const lines = ['✨ ' + cfg.name + '을(를) 사용했습니다.', '', '[ 획득 보상 ]'];
     if (chosen.type == 'gold') {
         const amount = Number(chosen.amount || 0);
         user.gold = Number(user.gold || 0) + amount;
         lines.push('- 🪙 +' + comma(amount));
+    } else if (chosen.type === 'card') {
+        const card = buildCharacterCardReward(chosen);
+        const summary = {};
+        grantCharacterCardReward(user, card, summary);
+        lines.push(...Object.entries(summary).map(([key, entry]) => formatRewardSummaryEntry(key, entry)));
     } else if (chosen.type == 'item') {
         const items = getDataCache('Item', []);
-        const itemId = items.findIndex(it => it.name == chosen.name);
+        const itemId = items.findIndex(it => it?.name == chosen.name);
         if (itemId == -1) {
-            user.pendingFragment = null;
             return '❌ 보상 아이템 \'' + chosen.name + '\'을(를) 찾을 수 없습니다.';
         }
         const count = Number(chosen.count || 1);
@@ -11548,6 +11695,8 @@ function consumeFragment(user) {
         user.pendingFragment = null;
         return '❌ 알 수 없는 보상 형식입니다.';
     }
+    counts[chosenIdx] = Number(counts[chosenIdx] || 0) + 1;
+    if (totalWeight === 1) counts.fill(0);
     user.pendingFragment = null;
     return lines.join('\n');
 }
@@ -13669,9 +13818,10 @@ async function useItem(user, itemName, countArg, options = {}) {
         if (item.use == '캐릭터변환' && useCount != 1) return '❌ 한 번에 1개만 사용할 수 있습니다.';
         if (item.use == '만능캐릭터변환' && useCount != 1) return '❌ 한 번에 1개만 사용할 수 있습니다.';
         if (item.use == '전직캐릭터변환' && useCount != 1) return '❌ 한 번에 1개만 사용할 수 있습니다.';
-        if (item.use === '각성캐릭터변환') {
+        if (['각성캐릭터변환', '광폭캐릭터변환'].includes(item.use)) {
+            const type = item.use.slice(0, 2);
             if (useCount !== 1) return '❌ 한 번에 1개만 사용할 수 있습니다.';
-            if (!(user.inventory?.card || []).some(card => card.type === '각성' && (!item.can || Number(card.star || 0) < CHARACTER_CONVERT_MAX_STAR[item.can]))) return '❌ 변환할 각성 카드가 없습니다.';
+            if (!(user.inventory?.card || []).some(card => card.type === type && (!item.can || Number(card.star || 0) < CHARACTER_CONVERT_MAX_STAR[item.can]))) return '❌ 변환할 ' + type + ' 카드가 없습니다.';
         }
         if (item.use == '전직프레스티지' && useCount != 1) return '❌ 한 번에 1개만 사용할 수 있습니다.';
         if (itemId == EQUIPMENT_UPGRADER_ITEM_ID && useCount != 1) return '❌ 한 번에 1개만 사용할 수 있습니다.';
@@ -13702,7 +13852,7 @@ async function useItem(user, itemName, countArg, options = {}) {
             const cards = user.inventory && Array.isArray(user.inventory.card) ? user.inventory.card : [];
             if (!cards.some(card => Number(card.id) != charId)) return '❌ 변환 가능한 캐릭터 카드가 없습니다.';
         }
-        if (item.use != '101레벨점핑' && item.use != '축복사용권' && item.use != '변환' && item.use != '캐릭터변환' && item.use != '만능캐릭터변환' && item.use != '전직캐릭터변환' && item.use != '각성캐릭터변환' && item.use != '전직프레스티지' && item.use != '스탯초기화' && item.use != '장신구선택권' && item.use != '보조장비리롤' && item.use != '아티팩트옵션변경' && item.use != '잠재능력부여' && item.use != '장비강화권' && item.use != '영혼석' && item.use != '보주' && item.use != '보주선택' && item.use != '스펙터' && item.use != '가위' && item.use != '생명수' && item.use != '초월업그레이드' && item.use != '초월선택' && item.use != '아이템선택' && itemId != EQUIPMENT_UPGRADER_ITEM_ID && item.name != '프레스티지 증표') return '❌ 사용할 수 없는 아이템입니다.';
+        if (item.use != '101레벨점핑' && item.use != '축복사용권' && item.use != '변환' && item.use != '캐릭터변환' && item.use != '만능캐릭터변환' && item.use != '전직캐릭터변환' && item.use != '각성캐릭터변환' && item.use != '광폭캐릭터변환' && item.use != '전직프레스티지' && item.use != '스탯초기화' && item.use != '장신구선택권' && item.use != '보조장비리롤' && item.use != '아티팩트옵션변경' && item.use != '잠재능력부여' && item.use != '장비강화권' && item.use != '영혼석' && item.use != '보주' && item.use != '보주선택' && item.use != '스펙터' && item.use != '가위' && item.use != '생명수' && item.use != '초월업그레이드' && item.use != '초월선택' && item.use != '아이템선택' && itemId != EQUIPMENT_UPGRADER_ITEM_ID && item.name != '프레스티지 증표') return '❌ 사용할 수 없는 아이템입니다.';
     }
     if (item.type == '소모품') {
         for (const func of (item.use_func || [])) {
@@ -14041,10 +14191,11 @@ async function useItem(user, itemName, countArg, options = {}) {
                 lines.push('', formatCharacterInventory(user));
             }
         }
-        if (item.use === '각성캐릭터변환') {
-            user.pendingAction = { type: '각성캐릭터변환', consumedItemId: itemId, consumedItemCount: useCount };
+        if (['각성캐릭터변환', '광폭캐릭터변환'].includes(item.use)) {
+            const type = item.use.slice(0, 2);
+            user.pendingAction = { type: item.use, consumedItemId: itemId, consumedItemCount: useCount };
             if (item.can) user.pendingAction.can = item.can;
-            lines.push('변환할 각성 캐릭터 카드를 선택해주세요.', '/RPGenius 선택 [카드번호]', '/RPGenius 사용취소', '', formatCharacterInventory(user));
+            lines.push('변환할 ' + type + ' 캐릭터 카드를 선택해주세요.', '/RPGenius 선택 [카드번호]', '/RPGenius 사용취소', '', formatCharacterInventory(user));
         }
     }
 
@@ -14129,10 +14280,11 @@ function getWebItemUsePending(user) {
             title = '변환할 카드 선택';
             options = makeCardOptions(() => true);
         }
-    } else if (pending.type === '각성캐릭터변환') {
-        title = '변환할 각성 카드 선택';
-        description = '등급과 각성 상태를 유지하고 다른 각성 캐릭터로 변환합니다. 적용된 아바타는 제거됩니다.';
-        options = makeCardOptions(entry => entry.card.type === '각성' && (!pending.can || Number(entry.card.star || 0) < CHARACTER_CONVERT_MAX_STAR[pending.can]));
+    } else if (['각성캐릭터변환', '광폭캐릭터변환'].includes(pending.type)) {
+        const type = pending.type.slice(0, 2);
+        title = '변환할 ' + type + ' 카드 선택';
+        description = '등급과 ' + type + ' 상태를 유지하고 다른 ' + type + ' 캐릭터로 변환합니다. 적용된 아바타는 제거됩니다.';
+        options = makeCardOptions(entry => entry.card.type === type && (!pending.can || Number(entry.card.star || 0) < CHARACTER_CONVERT_MAX_STAR[pending.can]));
     } else if (pending.type == '전직캐릭터변환') {
         const jobMaxStar = CHARACTER_CONVERT_MAX_STAR[pending.can] || 9;
         title = '변환할 전직 카드 선택';
@@ -14237,7 +14389,7 @@ function resolveWebItemUsePending(user, choice, confirmed) {
     if (pending.type == '캐릭터변환') return convertCharacterCard(user, pending.cardNumber || choice, confirmed === true, pending.can);
     if (pending.type == '만능캐릭터변환') return convertCharacterCardUniversal(user, pending.cardNumber || choice, confirmed === true);
     if (pending.type == '전직캐릭터변환') return convertJobCharacterCard(user, choice, pending.can);
-    if (pending.type === '각성캐릭터변환') return convertAwakeningCharacterCard(user, choice, pending.can);
+    if (['각성캐릭터변환', '광폭캐릭터변환'].includes(pending.type)) return convertAdvancedCharacterCard(user, choice, pending.can, pending.type.slice(0, 2));
     if (pending.type == '무료장비강화') {
         return formatEquipmentUpgradePreview(user, choice, { free: true, consumedItemId: pending.consumedItemId, consumedItemCount: pending.consumedItemCount });
     }
@@ -16160,10 +16312,10 @@ function buildGmMailGifts(specs) {
             const id = Number(spec.cardId);
             const data = characterCards[id];
             if (!data) return { error: '존재하지 않는 캐릭터 카드입니다. (id ' + spec.cardId + ')' };
-            const cardType = ['전직', '각성'].includes(spec.jobType) ? spec.jobType : '일반';
+            const cardType = ['전직', '각성', '광폭'].includes(spec.jobType) ? spec.jobType : '일반';
             if (cardType !== '일반' && !data.class) return { error: data.name + ' 카드는 전직이 없습니다.' };
             const star = Math.max(0, Math.min(11, Math.floor(Number(spec.star || 0))));
-            if (cardType === '각성' && star < 4) return { error: '각성 카드는 5성 이상이어야 합니다.' };
+            if (['각성', '광폭'].includes(cardType) && star < 4) return { error: cardType + ' 카드는 5성 이상이어야 합니다.' };
             gifts.push({ type: 'card', card: { id, star, type: cardType } });
         } else if (spec.type == 'equipment') {
             const equipType = String(spec.equipType || '');
@@ -16833,8 +16985,8 @@ async function handleRPGCommand(data, channel, context = {}) {
         return true;
     }
 
-    if (user.pendingAction && ['전직캐릭터변환', '각성캐릭터변환'].includes(user.pendingAction.type)) {
-        const cardType = user.pendingAction.type === '각성캐릭터변환' ? '각성' : '전직';
+    if (user.pendingAction && ['전직캐릭터변환', '각성캐릭터변환', '광폭캐릭터변환'].includes(user.pendingAction.type)) {
+        const cardType = user.pendingAction.type.slice(0, 2);
         if (args[0] == '사용취소') {
             const refund = refundPendingActionItem(user, user.pendingAction);
             user.pendingAction = null;
@@ -16846,7 +16998,7 @@ async function handleRPGCommand(data, channel, context = {}) {
             reply('❌ 변환할 ' + cardType + ' 카드를 먼저 선택해야 합니다.\n/RPGenius 선택 [카드번호]\n/RPGenius 사용취소');
             return true;
         }
-        const result = user.pendingAction.type === '각성캐릭터변환' ? convertAwakeningCharacterCard(user, args[1], user.pendingAction.can) : convertJobCharacterCard(user, args[1], user.pendingAction.can);
+        const result = cardType !== '전직' ? convertAdvancedCharacterCard(user, args[1], user.pendingAction.can, cardType) : convertJobCharacterCard(user, args[1], user.pendingAction.can);
         await user.save();
         reply(result);
         return true;
@@ -18611,6 +18763,7 @@ module.exports = {
     getUltimateSkills,
     isUltimateSkillForUser,
     ensureFieldEquipmentDotTimer,
+    berserk,
     cardAwakening,
     getCardAwakeningSpecter,
     resolveAwakeningHp,
@@ -18618,6 +18771,13 @@ module.exports = {
     getAwakeningMaterials,
     getAwakeningCombineSelection,
     runAwakeningCombine,
+    getBerserkMaterials,
+    getBerserkCombineSelection,
+    runBerserkCombine,
+    BERSERK_CRYSTAL_NAME,
+    BERSERK_FRAGMENT_NAME,
+    BERSERK_COMBINE_CRYSTALS,
+    BERSERK_FRAGMENT_DROP_CHANCE,
     rollAwakeningGemDrop,
     getSkillCooldownRate,
     prepareTranscendSkillEffects,

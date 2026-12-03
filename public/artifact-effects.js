@@ -13,7 +13,7 @@
         done: 'https://assets.mixkit.co/active_storage/sfx/1332/1332-preview.mp3',
         fail: sfx('sfx/fail.mp3')
     };
-    const VOLUME = .22, MUTE_KEY = 'artifact-fx-muted';
+    const VOLUME = .22;
     const TINT = { rare: '#6fa8dc', unique: '#b48cf0', legendary: '#e8b04b' };
     const RARITY_ALIAS = { '레어': 'rare', '유니크': 'unique', '레전더리': 'legendary' };
     const GOLD = '#f0cd87', TAU = Math.PI * 2, MARK = TAU / 8;
@@ -35,15 +35,15 @@
     };
 
     // ---- 효과음 ----
-    let muted = false;
-    try { muted = localStorage.getItem(MUTE_KEY) === '1'; } catch (_) {}
+    // 크기와 끄기는 계정 메뉴의 '전체 효과음'(sound-settings.js)이 정한다.
+    const muted = () => !!window.SoundSettings?.muted('sfx');
     const playing = new Set();
     function stopAll() {
         playing.forEach(a => { try { a.pause(); } catch (_) {} });
         playing.clear();
     }
     function play(name) {
-        if (muted || document.hidden) return;
+        if (muted() || document.hidden) return;
         try {
             const a = new Audio(SOUNDS[name]);
             a.volume = VOLUME;
@@ -54,24 +54,6 @@
         } catch (_) { /* 소리는 선택 사항 */ }
     }
     document.addEventListener('visibilitychange', () => { if (document.hidden) stopAll(); });
-
-    function syncSound(button) {
-        button.textContent = muted ? '효과음 꺼짐' : '효과음 켜짐';
-        button.setAttribute('aria-pressed', String(!muted));
-    }
-    function soundControl() {
-        const button = make('button', 'af-sound');
-        button.type = 'button';
-        button.setAttribute('aria-label', '아티팩트 효과음');
-        syncSound(button);
-        button.onclick = () => {
-            muted = !muted;
-            try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch (_) {}
-            if (muted) stopAll();
-            document.querySelectorAll('.af-sound').forEach(syncSound);
-        };
-        return button;
-    }
 
     // ---- 텍스처 (WebGL·Canvas 2D 공용) ----
     function ringCanvas(kind, tint, locked) {
@@ -377,5 +359,5 @@
         return { finish, dispose };
     }
 
-    window.ArtifactEffects = { begin, soundControl };
+    window.ArtifactEffects = { begin };
 })();

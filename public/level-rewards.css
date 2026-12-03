@@ -19,7 +19,6 @@
 .lr-header h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: .04em; }
 .lr-tool { width: max-content; background: none; border: 0; padding: 12px 4px; color: var(--muted) !important; white-space: nowrap; }
 .lr-tool:hover { color: var(--ink) !important; }
-.lr-sound { justify-self: end; font-size: 14px !important; }
 .lr-body { position: relative; height: calc(100% - 82px); }
 .lr-dial-control { --selection-x: calc(min(50vh,33vw) - 49px); position: absolute; top: 0; bottom: 0; left: 0; width: clamp(310px, 32vw, 520px); touch-action: none; outline-offset: -10px !important; }
 .lr-dial { --diameter: min(136vh,89.76vw); --radius: calc(min(68vh,44.88vw) - 49px); --base: 0deg; --direction: 1;

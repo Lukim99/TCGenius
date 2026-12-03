@@ -9,6 +9,7 @@ const gear181 = require('./equipment_181');
 const path = require('path');
 const crypto = require('crypto');
 const rpgenius = require('./rpgenius.js');
+const berserk = require('./berserk');
 const cardAwakening = require('./card_awakening');
 const ilionCards = require('./ilion_cards');
 const randoCharacters = require('./rando_characters');
@@ -104,7 +105,7 @@ function getMainCardSkillEntries(user) {
     if (!card) return [];
     const star = Number(user.main_card.star || 0);
     let skillIndices = card.skills || [];
-    if (['전직', '각성'].includes(user.main_card.type) && card.class && Array.isArray(card.class.skills)) {
+    if (['전직', '각성', '광폭'].includes(user.main_card.type) && card.class && Array.isArray(card.class.skills)) {
         skillIndices = skillIndices.concat(card.class.skills);
     }
     // 스펙터 스킬은 항상 마지막 → 궁극기 취급 (솔로 getMainCardSkills와 동일 규칙)
@@ -198,6 +199,7 @@ function getPartyLiveStats(member, room = getRoomOf(member?.name)) {
     require('./reggiero').applyBlackWhite(stats, room?.startedAt ?? member?.runtime?.equipmentState?.combatStartedAt);
     if (stats.cocktailEquipped) cocktail.applyStats(stats, member.runtime?.cocktail?.until ?? stats.cocktailUntil);
     attackStats.addPercent(stats, getPositionStatMul(room, member, 'finalAtk') - 1 + getPartyAttackBuffValue(member) + getPartyConditionalFinalAttack(member));
+    berserk.liveStats(stats, member?.runtime, Date.now());
     randoCharacters.tickMental(stats, member?.runtime, member?.baseSnapshot?.slotEffects, Date.now());
     randoCharacters.applyStats(stats, member?.runtime, member?.baseSnapshot?.slotEffects,
         member?.runtime ? refreshMemberShield(member) : 0, Date.now());
@@ -1170,6 +1172,7 @@ function serializeMember(m) {
             hpMax: Math.round(m.runtime.hpMax),
             mp: Math.max(0, Math.round(m.runtime.mp)),
             mpMax: Math.round(m.runtime.mpMax),
+            rage: berserk.gauge(m.baseSnapshot?.stats, m.runtime, m.runtime.equipmentState?.combatStartedAt, nowMs()),
             gauge: Math.max(0, Math.min(100, Math.round(m.runtime.gauge || 0))),
             cooldowns: serializeCooldownsFromUntil(m.runtime.cooldownsUntil),
             // 영구 디버프(remain 센티넬)는 remain: null로 내려 클라가 '몇십만 초'를 찍지 않게 한다
@@ -1203,7 +1206,7 @@ function publicSkillDefs(defs, member) {
             type: d.type || 'active',
             source: d.source || 'party',
             mp: Number(d.mp || 0),
-            mental: member?.baseSnapshot?.stats?.kino ? randoCharacters.mentalCost(member.baseSnapshot.stats, { mental_cost: d.mental, mp: d.mp }) : d.mental,
+            mental: member?.baseSnapshot?.stats?.kino ? (d.source === 'berserk' ? Number(member.runtime?.kino?.value || 0) * .60 : randoCharacters.mentalCost(member.baseSnapshot.stats, { mental_cost: d.mental, mp: d.mp })) : d.mental,
             cd: Number(d.cd || 0),
             target: d.target || 'enemy',
             desc: d.desc || ''
@@ -2131,6 +2134,11 @@ async function start(hostName) {
             m.skills.push('자폭');
             m.skillDefs['자폭'] = { type: 'active', source: 'equipment', mp: 0, cd: 0, target: 'enemy', desc: '소환 중인 익테봇·수나타를 파괴해 피해를 주고 해당 소환 스킬의 쿨타임을 5초 줄인다.' };
         }
+        const rageSkill = berserk.definition(m.baseSnapshot.stats.berserkCard);
+        if (rageSkill) {
+            m.skills.splice(Math.min(2, m.skills.length), 0, rageSkill.name);
+            m.skillDefs[rageSkill.name] = { type: 'active', source: 'berserk', cd: rageSkill.cooltime / 1000, desc: rageSkill.desc };
+        }
         m.pendingChoices = null;
     }
 
@@ -2419,6 +2427,7 @@ function attackMobPhase(name) {
         return birthdayRaid.lightAttack(room, me);
     }
     // 시벌론: 상태 중 일반 공격 쿨타임 0.5초, 상태가 아니면 충전 +1
+    berserk.gauge(randoStats, me.runtime, room.startedAt, nowMs(), 3);
     const sivalonActive = isPartySivalonActive(me);
     if (me.runtime) me.runtime.actionUntil = nowMs() + (sivalonActive ? 500 : getActionCooldownSeconds(me) * 1000);
     if (me.runtime && !sivalonActive && (me.skills?.includes('시벌론') || Object.hasOwn(partyGearSkills(me), '시벌론'))) {
@@ -2532,6 +2541,12 @@ function stepRoom(room) {
         if (!r) continue;
         if (!r.dead) {
             tickPartyIlion(room, m);
+            if (m.runtime.rage?.name) {
+                const target = partyBerserkTarget(room);
+                const hits = berserk.ticks(getPartyLiveStats(m, room), m.runtime, target, nowMs());
+                partyBerserkHits(room, m, hits, target);
+                if (room.state !== 'inProgress' || target !== partyBerserkTarget(room)) return;
+            }
             tickPartyKino(room, m);
             if (room.state !== 'inProgress') return;
             if (r.petHpRegenRate > 0 && r.hp > 0 && r.hp < r.hpMax && canPartyReceiveHealing(m)) {
@@ -3534,11 +3549,12 @@ function calculateOutgoingDamage(attacker, monster, room, rawDamage, extra) {
         : rawDamage * contextMul * dealtDmgMul * getFinalDamageMul(attacker, { summonAttack: !!extra.summonAttack }) * targetTakenMul;
     const hit = rpgenius.calculateAttackHitResult(adjustedRawDamage, monsterDef, penetration, hitStats, slotEffects, hitExtra, monsterStats);
     const attackUnits = hit.attackUnitCount;
+    if (runtime.rage?.name && !monster?.bossState?.casting) berserk.onHit(runtime, extra, hit.finalDamage, hit.criticalCount, partyBerserkTarget(room), runtime.cooldownsUntil, nowMs());
     randoCharacters.onHit(stats, runtime, hit.hitCount, extra, 0, Date.now());
     if (tenthAtkStart !== null) runtime.attackCounter = tenthAtkStart + attackUnits;
     if (!extra.summonAttack && !extra.dotAttack && extra.isBasic && (attacker.skills?.includes('나인 멘스 모리스') || Object.hasOwn(partyGearSkills(attacker), '나인 멘스 모리스'))) {
         if (!runtime.stackCounters) runtime.stackCounters = {};
-        runtime.stackCounters['나인멘스'] = Math.min(9, Number(runtime.stackCounters['나인멘스'] || 0) + attackUnits);
+        runtime.stackCounters['나인멘스'] = Math.min(9, Number(runtime.stackCounters['나인멘스'] || 0) + attackUnits * (berserk.active(runtime, '악몽', nowMs()) ? 3 : 1));
     }
     const hitDetails = hit.hitDetails.map(detail => Object.assign({}, detail, { crit: detail.isCritical, comboLastCrit: detail.isComboLastCrit }));
     const result = {
@@ -4943,6 +4959,13 @@ function applyDamageToMember(room, member, dmg, source) {
         pushCombat(room, source + ' → ' + member.name + ' [회피]', 'damage');
         return;
     }
+    dmg = Math.round(dmg * berserk.incoming(r, nowMs()));
+    const burden = room.members.find(m => m !== member && m.runtime && !m.runtime.dead && berserk.active(m.runtime, '햄이다', nowMs()));
+    if (burden && dmg > 0 && !incoming.rageRedirect) {
+        const redirected = Math.round(dmg * .15);
+        dmg -= redirected;
+        applyDamageToMember(room, burden, { damage: redirected, rageRedirect: true }, source);
+    }
     if (dmg > 0) {
         const protector = room.members.find(m => m !== member && m.runtime && !m.runtime.dead && Number(m.runtime.absorbAlly || 0) > 0);
         if (protector) {
@@ -4978,6 +5001,7 @@ function applyDamageToMember(room, member, dmg, source) {
     }
     if (r.shield > 0) {
         const result = combatShields.absorb(r, dmg);
+        berserk.shieldBroken(r, result, r.hp);
         if (result.broken.length && member.baseSnapshot?.stats?.equipment181?.['금 간 새벽'] >= 3) r.equipmentState.dawnBrokenUntil = nowMs() + gear181.duration(member.baseSnapshot.stats, 4);
         const absorbed = result.absorbed;
         refreshMemberShield(member);
@@ -5005,7 +5029,7 @@ function applyDamageToMember(room, member, dmg, source) {
         }
     }
     const hpBefore = r.hp;
-    r.hp = rpgenius.resolveAwakeningHp(member.name, member.baseSnapshot.stats, hpBefore, Math.max(0, hpBefore - dmg));
+    r.hp = rpgenius.resolveAwakeningHp(member.name, member.baseSnapshot.stats, hpBefore, berserk.survive(r, Math.max(0, hpBefore - dmg), nowMs()));
     emitPartyEffect(room, 'damage', null, member, Math.max(0, hpBefore - r.hp));
     if (r.hp !== Math.max(0, hpBefore - dmg)) dmg = Math.max(0, hpBefore - r.hp);
     const battleStats = getPartyBattleStats(member);
@@ -5178,6 +5202,7 @@ function useSkill(name, skillName, targetName) {
     if (def.type === 'passive') return { error: '패시브 스킬은 사용할 수 없습니다.' };
     if (nowMs() < (me.runtime.cooldownsUntil[skillName] || 0)) return { error: '쿨타임 중입니다.' };
     if (nowMs() < (me.runtime.actionUntil || 0)) return { error: '행동 쿨타임 중입니다.' };
+    if (def.source === 'berserk') return castPartyBerserk(room, me, skillName);
     if (skillName === '시벌론' && Number(me.runtime.sivalonCharge || 0) < 5) {
         return { error: '일반 공격을 5회 사용해야 시벌론이 활성화됩니다. (충전 ' + Number(me.runtime.sivalonCharge || 0) + '/5)' };
     }
@@ -5201,6 +5226,9 @@ function useSkill(name, skillName, targetName) {
     if (typeof equipmentSkill.hpAfter !== 'undefined') me.runtime.hp = Math.max(1, Number(equipmentSkill.hpAfter));
     commitPartySkillEquipmentSideEffects(room, equipmentSkill);
     me.runtime.mp = stats.kino ? 0 : me.runtime.mp - mp;
+    berserk.gauge(stats, me.runtime, room.startedAt, nowMs(), me.baseSnapshot.ultimateNames?.includes(skillName) ? 40 : 8);
+    for (const ally of room.members) if (!ally.runtime?.dead) berserk.spendMp(ally.runtime, stats.kino ? 0 : mp, nowMs());
+    berserk.onSkill(me.runtime, skillName, nowMs());
     me.runtime.actionUntil = nowMs() + getActionCooldownSeconds(me) * 1000;
     // 건력 상태에서 스킬 사용 시 해제 (건력 자체는 executeMainCardSkillEffect에서 토글 처리)
     if (skillName !== '건력') clearPartyGunryeokOnSkillUse(room, me);
@@ -5222,6 +5250,7 @@ function useSkill(name, skillName, targetName) {
     if (Number(equipmentSkill.selfShield || 0) > 0 && canPartyApplyShield(me, me)) {
         grantMemberShield(room, me, me, Number(equipmentSkill.selfShield), { source: 'equipment:심해의 갑옷', durationMs: Number(equipmentSkill.selfShieldDuration || 5) * 1000, hits: 99 });
     }
+    me.runtime.cooldownsUntil[skillName] = berserk.cooldown(me.runtime, skillName, me.runtime.cooldownsUntil[skillName], nowMs());
     gear181.skillUsed(stats, me.runtime.equipmentState, me.runtime, me.runtime.cooldownsUntil, skillName,
         key => me.baseSnapshot.ultimateNames?.includes(key), equipmentSkill.extra, nowMs());
     equipmentSkill.extra.skillName = skillName;
@@ -5235,6 +5264,57 @@ function useSkill(name, skillName, targetName) {
         uniqueCutscene: me.baseSnapshot.uniqueCutscene?.skillName === skillName ? me.baseSnapshot.uniqueCutscene : null
     });
     executeSkillEffect(room, me, skillName, def, targetName, equipmentSkill);
+    broadcastRoom(room);
+    return { ok: true };
+}
+
+function partyBerserkTarget(room) {
+    return 'party:' + room.phaseIndex + ':' + (getPhaseCombatMonster(room)?.name || '');
+}
+
+function partyBerserkHits(room, member, hits, target) {
+    for (const hit of hits) {
+        const monster = getPhaseCombatMonster(room);
+        if (!monster || target !== partyBerserkTarget(room) || room.state !== 'inProgress') break;
+        const extra = { ...hit.extra, rageHit: true, isSkill: true, skillName: hit.label, attackElement: hit.element, hitCount: 1 };
+        const positionBonus = extra.summonAttack || extra.precalculatedDamage || extra.isBasic ? 1 : getPositionStatMul(room, member, 'skillDmg');
+        const raw = Math.round(hit.rawDamage * positionBonus);
+        if (getQuestById(room.questId)?.phases[room.phaseIndex]?.type === 'mob') {
+            applyMobPhaseDamage(room, member, monster, calculateOutgoingDamage(member, monster, room, raw, extra), 'skill', hit.label, false);
+        } else {
+            const result = dealSkillDamageToMonster(room, member, raw, extra);
+            broadcast(room, 'hit', { by: member.name, type: 'skill', skill: hit.label, damage: result.damage, crit: result.isCrit, hitDetails: result.hitDetails, monster: serializeMonster(monster) });
+            if (monster.hp <= 0) onMonsterDefeated(room);
+        }
+    }
+}
+
+function castPartyBerserk(room, member, skillName) {
+    const stats = getPartyLiveStats(member, room), r = member.runtime, now = nowMs();
+    const skill = berserk.definition(stats.berserkCard);
+    if (!skill || skill.name !== skillName) return { error: '사용할 수 없는 광폭 스킬입니다.' };
+    const summons = Number(r.iktaeBot?.hp > 0 && r.iktaeBot.expired_at > now) + Number(r.sunata?.expired_at > now);
+    const error = berserk.castError(stats, r, room.startedAt, now, summons);
+    if (error) return { error };
+    const target = partyBerserkTarget(room);
+    const allies = room.members.filter(m => m.runtime && !m.runtime.dead).map(m => ({
+        runtime: m.runtime, resources: m.runtime, maxHp: m.runtime.hpMax, maxMp: m.runtime.mpMax, kino: m.baseSnapshot.stats.kino, canRecover: canPartyReceiveHealing(m),
+        shield(amount) {
+            if (!canPartyApplyShield(member, m)) return false;
+            grantMemberShield(room, member, m, amount, { source: 'skill:구국의 결단', durationMs: 8000, hits: 99 });
+        }
+    }));
+    const hits = berserk.cast({ stats, runtime: r, resources: r, cooldowns: r.cooldownsUntil, slots: member.baseSnapshot.slotEffects, now, target, allies, summons,
+        deckStage: getTranscendEquipmentEntry(member, '무한홀덤덱')?.stage, motherStage: getTranscendEquipmentEntry(member, '어머니의 마음')?.stage,
+        mark() { executeMainCardSkillEffect(room, member, '유서새김', resolveSkillDef(room, '유서새김', member), null, { extra: {} }); } });
+    r.actionUntil = now + getActionCooldownSeconds(member) * 1000;
+    r.cooldownsUntil[skillName] = now + skill.cooltime;
+    room.skillCastSerial = (room.skillCastSerial || 0) + 1;
+    broadcast(room, 'skill-cast', { id: room.id + ':' + room.startedAt + ':skill-' + room.skillCastSerial,
+        roomId: room.id, startedAt: room.startedAt, phaseIndex: room.phaseIndex, at: now, action: 'skill', skillName, actor: member.name,
+        cardName: member.card?.name, berserkCutscene: berserk.scene(stats.berserkCard, skillName, r) });
+    pushCombat(room, member.name + ' [' + skillName + ']', 'skill');
+    partyBerserkHits(room, member, hits, target);
     broadcastRoom(room);
     return { ok: true };
 }
@@ -5268,6 +5348,7 @@ function usePartySelfDestruct(room, member) {
     const stats = getPartyLiveStats(member, room);
     const slotEffects = member.baseSnapshot.slotEffects || {};
     const finalAtk = Number(stats.atk || 0);
+    berserk.gauge(stats, runtime, room.startedAt, now, 8);
     const ratio = getTranscendStageValue(member, '카카오의 계략', 3.30, .30);
     const rawDamage = Math.max(1, Math.round(finalAtk * ratio * (Number(botActive) + Number(sunataActive)) * (1 + Number(stats.afterSkill || 0) + Number(slotEffects.skillDamageBonus || 0)) * getPositionStatMul(room, member, 'skillDmg')));
     const extra = Object.assign({}, equipmentSkill.extra || {}, { isSkill: true, skillName: '자폭' });
@@ -5895,7 +5976,7 @@ const ACTION_GLOBAL_CD = 2.5; // 일반공격/스킬 공용 행동 쿨다운 (�
 
 function getActionCooldownSeconds(member) {
     const mul = member && member.runtime ? Number(member.runtime.actCdMul || 1) : 1;
-    return Math.max(0.5, ACTION_GLOBAL_CD * mul - ilionCards.actionReduction(member?.baseSnapshot?.stats || {}, member?.runtime, Date.now()) / 1000 - Number(member?.baseSnapshot?.slotEffects?.actionCooldownFlat || 0));
+    return Math.max(0.5, ACTION_GLOBAL_CD * mul - ilionCards.actionReduction(member?.baseSnapshot?.stats || {}, member?.runtime, Date.now()) / 1000 - Number(member?.baseSnapshot?.slotEffects?.actionCooldownFlat || 0)) * berserk.actionRate(member.runtime, nowMs());
 }
 
 function getItemDef(name) {

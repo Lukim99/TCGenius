@@ -175,6 +175,9 @@ if ($('#pointAddBtn')) $('#pointAddBtn').onclick = openPointChargeModal;
 
 const PAGE_LABELS = { home: '메인', chat: '채팅', info: '정보', inventory: '인벤토리', mail: '메일함', preset: '프리셋', event: '이벤트', '퀘스트': '게시판', '사냥': '사냥', '[H]필드': '[H]필드', pvp: 'PVP', '자물쇠': '자물쇠', combine: '카드조합', jobcombine: '전직조합', 'equipment-synthesis': '장비합성', dex: '도감', '레벨보상': '레벨보상', auction: '팝니다', buyorder: '삽니다', shop: '상점', ranking: '랭킹', patchnotes: '패치노트', party: '레이드' };
 PAGE_LABELS.awakeningcombine = '각성조합';
+PAGE_LABELS.berserkcombine = '광폭조합';
+// 조합 무대(fusion-stage.js): 네 조합이 한 전체 화면을 같이 쓴다. 페이지 이름 -> 무대의 모드.
+const FUSION_PAGES = { combine: 'combine', jobcombine: 'job', awakeningcombine: 'awaken', berserkcombine: 'berserk' };
 PAGE_LABELS['orb-fusion'] = '보주합성';
 PAGE_LABELS['낚시'] = '낚시';
 PAGE_LABELS.directtrade = '1:1거래';
@@ -196,7 +199,7 @@ const GROUPS = [
     { id: 'home',      label: '메인',     iconSvg: ICONS.home,      pages: ['home'] },
     { id: 'chat',      label: '채팅',     iconSvg: ICONS.chat,      pages: ['chat'] },
     { id: 'me',        label: '캐릭터',   iconSvg: ICONS.me,        pages: ['info', 'inventory', 'mail', 'preset'] },
-    { id: 'content',   label: '콘텐츠',   iconSvg: ICONS.content,   pages: ['퀘스트', '사냥', 'dispatch', '낚시', 'pvp', 'combine', 'jobcombine', 'awakeningcombine', 'orb-fusion', 'equipment-synthesis', 'dex', '레벨보상'] },
+    { id: 'content',   label: '콘텐츠',   iconSvg: ICONS.content,   pages: ['퀘스트', '사냥', 'dispatch', '낚시', 'pvp', 'combine', 'jobcombine', 'awakeningcombine', 'berserkcombine', 'orb-fusion', 'equipment-synthesis', 'dex', '레벨보상'] },
     { id: 'events',    label: '이벤트',   iconSvg: ICONS.event,     pages: ['포인트 광산', '익스프레스', '퍼스널뽑기', '자물쇠', ...(EVENT_DICE_ENDED ? [] : ['event'])] },
     { id: 'market',    label: '거래',     iconSvg: ICONS.market,    pages: ['shop', 'auction', 'buyorder', 'directtrade'] },
     { id: 'community', label: '커뮤니티', iconSvg: ICONS.community, pages: ['ranking', 'patchnotes'] },
@@ -288,10 +291,9 @@ function navigatePage(pageId) {
     if (pageId === '자물쇠') loadLockbox();
     if (pageId === '퀘스트') loadQuests();
     if (pageId === '사냥') renderHuntMenu();
-    if (pageId === 'combine') loadCombine();
     if (pageId === 'dispatch') window.DispatchUI.mount($('#dispatchRoot'), { api, postApi, onClose: () => activatePage('home') }); else window.DispatchUI?.unmount();
-    if (pageId === 'jobcombine') loadJobCombine();
-    if (pageId === 'awakeningcombine') loadAwakeningCombine();
+    if (FUSION_PAGES[pageId]) window.FusionStageUI.mount({ mode: FUSION_PAGES[pageId], api, postApi, alert: showAlert, onProfile: renderProfile, onClose: () => activatePage('home'), onMode: activatePage, bulk: openBulkCombine });
+    else window.FusionStageUI?.unmount();
     if (pageId === 'orb-fusion') window.OrbFusionUI.mount($('#orbFusionRoot'), { api, postApi }); else window.OrbFusionUI?.unmount();
     if (pageId === 'equipment-synthesis') loadEquipmentSynthesis();
     if (pageId === '레벨보상') window.LevelRewardsUI.mount($('#levelRewardRoot'), { api, postApi, onProfile: renderProfile, onClose: () => activatePage('home') });
@@ -1111,7 +1113,7 @@ function awakeningSpecterPanelNode(specter) {
 }
 
 function mainCardDetailNodes(card) {
-    const isJob = card && ['전직', '각성'].includes(card.type);
+    const isJob = card && ['전직', '각성', '광폭'].includes(card.type);
     const nodes = [];
     if (card && card.awakening) {
         nodes.push(cardSectionNode('각성 패시브'));
@@ -1124,6 +1126,12 @@ function mainCardDetailNodes(card) {
     if (isJob && card.classInfo && Array.isArray(card.classInfo.skills) && card.classInfo.skills.length > 0) {
         nodes.push(cardSectionNode('전직'));
         card.classInfo.skills.forEach(skill => nodes.push(skillPanelNode(skill)));
+    }
+    if (card?.berserkSkill) {
+        const skill = card.berserkSkill;
+        nodes.push(cardSectionNode('광폭 · ' + skill.name),
+            el('div', { class: 'mc-note' }, '충전 100% · 재사용 ' + skill.cooltime / 1000 + '초'),
+            ...skill.desc.split('\n').map(line => el('div', { class: 'mc-desc' }, line)));
     }
     if (card && card.specter) {
         nodes.push(cardSectionNode('스펙터 · ' + card.specter.name));
@@ -1480,7 +1488,7 @@ function equipmentModalView(eq, interactive) {
         const setBusy = busy => {
             modalLocked = busy;
             if (busy) {
-                $('#modalBg').querySelectorAll('button:not(.af-cell):not(.af-submit):not(.af-sound)').forEach(button => {
+                $('#modalBg').querySelectorAll('button:not(.af-cell):not(.af-submit)').forEach(button => {
                     controls.set(button, button.disabled);
                     button.disabled = true;
                 });
@@ -3636,22 +3644,6 @@ async function claimQuest(quest, skip) {
     }
 }
 
-// ===== 조합 =====
-
-let combineState = { cards: [], meta: { table: {}, protect: {}, lucky: [], gold: 0 }, slots: [null, null, null], protectIndex: null, luckyRate: null, result: null, busy: false, built: false, slotEls: null, search: '', compatibleOnly: false };
-
-function combineUi(file) { return '/combine-ui?file=' + encodeURIComponent(file); }
-
-function combineGrade() {
-    const filled = combineState.slots.find(Boolean);
-    return filled ? filled.star : null;
-}
-
-function combineType() {
-    const filled = combineState.slots.find(Boolean);
-    return filled ? (filled.type || '일반') : null;
-}
-
 // ===== 장비 강화 =====
 let enhanceState = { preview: null, busy: false, selectedProtectLevel: 'auto' };
 let enhanceFx = null, enhanceForge = null, enhanceReturnFocus = null, enhancePreviewRequest = 0;
@@ -3939,613 +3931,6 @@ $('#enhanceOverlay').addEventListener('keydown', e => {
         else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
     }
 });
-
-function buildCombineStage() {
-    const stage = $('#combineStage');
-    if (!stage) return;
-    stage.style.backgroundImage = 'url(' + combineUi('원본.png') + ')';
-    const mkSlot = (cls) => el('button', { type: 'button', class: 'combine-slot ' + cls + ' empty' },
-        el('img', { class: 'slot-card', alt: '' })
-    );
-    const lucky = mkSlot('lucky');
-    const result = mkSlot('result');
-    const m = [mkSlot('m0'), mkSlot('m1'), mkSlot('m2')];
-    lucky.classList.add('clickable');
-    lucky.onclick = onLuckyClick;
-    m.forEach((slot, i) => slot.onclick = () => removeFromSlotByIndex(i));
-    const btn = el('button', { type: 'button', class: 'combine-btn', id: 'combineBtn', 'aria-label': '카드 조합 실행', onclick: submitCombine });
-    btn.style.backgroundImage = 'url(' + combineUi('조합버튼.png') + ')';
-    stage.replaceChildren(lucky, result, m[0], m[1], m[2], btn);
-    const head = stage.closest('.combine-board').querySelector('.fusion-head');
-    if (!head.querySelector('.fusion-sound')) head.appendChild(window.FusionEffects.soundControl());
-    combineState.slotEls = { lucky, result, m };
-    combineState.built = true;
-}
-
-function renderCombineStage() {
-    if (!combineState.built) buildCombineStage();
-    const els = combineState.slotEls;
-    if (!els) return;
-    combineState.slots.forEach((card, i) => {
-        const slot = els.m[i];
-        const img = slot.querySelector('.slot-card');
-        slot.classList.add('clickable');
-        if (card) { img.src = card.imageUrl; slot.classList.remove('empty'); slot.title = card.formatted + ' 선택 해제'; slot.setAttribute('aria-label', card.formatted + ' 선택 해제'); }
-        else { img.removeAttribute('src'); slot.classList.add('empty'); slot.title = (i + 1) + '번째 재료 슬롯'; slot.setAttribute('aria-label', (i + 1) + '번째 재료 슬롯'); }
-    });
-    const limg = els.lucky.querySelector('.slot-card');
-    if (combineState.protectIndex != null && combineState.slots[combineState.protectIndex]) {
-        limg.src = combineUi((combineState.slots[combineState.protectIndex].star + 1) + '성 보호 카드.png');
-        els.lucky.classList.remove('empty');
-    } else if (combineState.luckyRate != null) {
-        limg.src = combineUi('럭키' + Math.round(combineState.luckyRate * 100) + '%.png');
-        els.lucky.classList.remove('empty');
-    } else { limg.removeAttribute('src'); els.lucky.classList.add('empty'); }
-    els.lucky.title = els.lucky.classList.contains('empty') ? '보호 또는 럭키 카드 선택' : '사용 중인 보조 카드 변경';
-    els.lucky.setAttribute('aria-label', els.lucky.title);
-    const rimg = els.result.querySelector('.slot-card');
-    if (combineState.result) { rimg.src = combineState.result.imageUrl; els.result.classList.remove('empty'); }
-    else { rimg.removeAttribute('src'); els.result.classList.add('empty'); }
-    const btn = $('#combineBtn');
-    if (btn) btn.disabled = !(combineState.slots.every(Boolean) && !combineState.busy);
-    const stage = $('#combineStage');
-    if (stage) stage.classList.toggle('ready', combineState.slots.every(Boolean));
-    renderCombineInfo();
-    renderCombinePool();
-}
-
-function renderCombineInfo() {
-    const info = $('#combineInfo');
-    if (!info) return;
-    const grade = combineGrade();
-    const filled = combineState.slots.filter(Boolean).length;
-    const progress = el('div', { class: 'fusion-progress' },
-        ...[0, 1, 2].map(index => el('span', { class: index < filled ? 'filled' : '' }, index + 1)),
-        el('b', null, filled + ' / 3 선택')
-    );
-    if (grade == null) {
-        info.replaceChildren(progress, el('div', { class: 'fusion-guide' }, '아래 목록에서 첫 번째 재료 카드를 선택하세요.'));
-        return;
-    }
-    const t = combineState.meta.table[grade];
-    const stats = el('div', { class: 'fusion-stat-row' });
-    if (t) {
-        const lucky = combineState.luckyRate != null;
-        const shownRate = Math.min(1, t.rate * (lucky ? 1 + combineState.luckyRate : 1) + Number(combineState.meta.petBonus || 0));
-        stats.appendChild(el('div', { class: 'fusion-stat' }, el('span', null, '조합 등급'), el('b', null, (grade + 1) + '성')));
-        stats.appendChild(el('div', { class: 'fusion-stat' }, el('span', null, '성공 확률'), el('b', { class: 'rate' }, (Math.round(shownRate * 1000) / 10) + '%')));
-        stats.appendChild(el('div', { class: 'fusion-stat' }, el('span', null, '필요 골드'), el('b', { class: 'gold' }, shopCurrNode('gold', 16), comma(t.gold))));
-        if (t.guarantee) stats.appendChild(el('div', { class: 'fusion-stat' }, el('span', null, '확정 보정'), el('b', null, comma(t.count) + ' / ' + comma(t.guarantee))));
-    } else {
-        stats.appendChild(el('div', { class: 'fusion-guide warn' }, '이 등급은 조합할 수 없습니다.'));
-    }
-    let support = null;
-    if (combineState.protectIndex != null) support = el('div', { class: 'fusion-support protect' }, '보호 카드 · ' + (combineState.protectIndex + 1) + '번째 재료 보존');
-    else if (combineState.luckyRate != null) support = el('div', { class: 'fusion-support lucky' }, '럭키 카드 · 성공 확률 ' + (Math.round(combineState.luckyRate * 1000) / 10) + '% 증가');
-    info.replaceChildren(...[progress, stats, support].filter(Boolean));
-}
-
-function renderCombinePool() {
-    const pool = $('#combinePool');
-    if (!pool) return;
-    if (!combineState.cards.length) { if ($('#combinePoolCount')) $('#combinePoolCount').textContent = '0장'; pool.replaceChildren(el('div', { class: 'empty' }, '보유한 캐릭터 카드가 없습니다.')); return; }
-    const grade = combineGrade();
-    const type = combineType();
-    const used = new Set(combineState.slots.filter(Boolean).map(c => c.number));
-    const query = String(combineState.search || '').trim().toLowerCase();
-    const entries = combineState.cards.map(card => {
-        const selected = used.has(card.number);
-        const cardType = card.type || '일반';
-        const disabled = !selected && (!card.combinable || (grade != null && card.star != grade) || (type != null && cardType !== type));
-        return { card, selected, disabled };
-    }).filter(entry => (!query || String(entry.card.formatted || entry.card.name || '').toLowerCase().includes(query)) && (!combineState.compatibleOnly || entry.selected || !entry.disabled))
-      .sort((a, b) => Number(b.selected) - Number(a.selected) || Number(a.disabled) - Number(b.disabled));
-    const count = $('#combinePoolCount');
-    if (count) count.textContent = entries.length + '장 표시';
-    if (!entries.length) { pool.replaceChildren(el('div', { class: 'fusion-pool-empty' }, '조건에 맞는 카드가 없습니다.')); return; }
-    pool.replaceChildren(...entries.map(({ card, selected, disabled }) => {
-        const node = cardNode(card, true, null);
-        node.classList.add('combine-pool-card');
-        if (selected) { node.classList.add('selected'); node.appendChild(el('span', { class: 'fusion-card-state selected' }, '선택됨')); }
-        else if (disabled) { node.classList.add('disabled'); node.appendChild(el('span', { class: 'fusion-card-state disabled' }, '조건 불일치')); }
-        else node.appendChild(el('span', { class: 'fusion-card-state ready' }, '선택 가능'));
-        node.onclick = () => {
-            if (combineState.busy) return;
-            if (selected) removeFromSlotByNumber(card.number);
-            else if (!disabled) addCardToSlot(card);
-        };
-        return node;
-    }));
-}
-
-function addCardToSlot(card) {
-    const grade = combineGrade();
-    const type = combineType();
-    if (!card.combinable) { showAlert('이 등급은 조합할 수 없습니다.'); return; }
-    if (grade != null && card.star != grade) { showAlert('같은 등급의 카드끼리만 조합할 수 있습니다.'); return; }
-    if (type != null && (card.type || '일반') !== type) { showAlert('같은 종류의 카드끼리만 조합할 수 있습니다.'); return; }
-    if (combineState.slots.some(c => c && c.number === card.number)) return;
-    const idx = combineState.slots.findIndex(c => !c);
-    if (idx === -1) { showAlert('재료 슬롯이 가득 찼습니다.'); return; }
-    combineState.slots[idx] = card;
-    combineState.result = null;
-    renderCombineStage();
-}
-
-function removeFromSlotByIndex(i) {
-    if (combineState.busy || !combineState.slots[i]) return;
-    combineState.slots[i] = null;
-    if (combineState.protectIndex === i) combineState.protectIndex = null;
-    combineState.result = null;
-    renderCombineStage();
-}
-
-function removeFromSlotByNumber(number) {
-    const idx = combineState.slots.findIndex(c => c && c.number === number);
-    if (idx !== -1) removeFromSlotByIndex(idx);
-}
-
-function onLuckyClick() {
-    if (combineState.busy) return;
-    if (!combineState.slots.every(Boolean)) { showAlert('재료 카드 3장을 먼저 선택하세요.'); return; }
-    const grade = combineGrade();
-    const hasProtect = !!combineState.meta.protect[grade];
-    const hasLucky = (combineState.meta.lucky || []).length > 0;
-    if (!hasProtect && !hasLucky) { showAlert('사용할 수 있는 보호/럭키 카드가 없습니다.'); return; }
-    openProtectModal(grade);
-}
-
-function openProtectModal(grade) {
-    const hasProtect = !!combineState.meta.protect[grade];
-    const luckyList = combineState.meta.lucky || [];
-    openModal('보호 / 럭키 카드', (grade + 1) + '성 조합 보조 카드를 선택하세요 (둘 중 하나만 사용 가능)', []);
-    const body = $('#modalBody');
-    body.replaceChildren();
-    if (luckyList.length) {
-        body.appendChild(el('div', { style: 'font-weight:800;color:#86efac;margin:4px 0 6px' }, '🍀 럭키 카드 — 성공 확률 상승'));
-        luckyList.forEach(l => {
-            const pct = Math.round(l.rate * 1000) / 10;
-            const row = el('div', { class: 'stat-line', style: 'cursor:pointer;display:flex;align-items:center;gap:10px' },
-                el('img', { src: combineUi('럭키' + Math.round(l.rate * 100) + '%.png'), alt: '', style: 'width:34px;border-radius:4px' }),
-                el('span', null, (l.name || '럭키 카드') + ' · 성공 확률 ' + pct + '% 증가 (곱연산)')
-            );
-            if (combineState.luckyRate != null && Math.abs(combineState.luckyRate - l.rate) < 1e-9) row.style.borderColor = '#fbbf24';
-            row.onclick = () => { combineState.luckyRate = l.rate; combineState.protectIndex = null; closeModal(); renderCombineStage(); };
-            body.appendChild(row);
-        });
-    }
-    if (hasProtect) {
-        body.appendChild(el('div', { style: 'font-weight:800;color:#93c5fd;margin:10px 0 6px' }, '🛡️ 보호 카드 — 실패 시 재료 1장 보존'));
-        body.appendChild(el('img', { src: combineUi((grade + 1) + '성 보호 카드.png'), alt: '', style: 'width:80px;display:block;margin:0 auto 8px' }));
-        combineState.slots.forEach((card, i) => {
-            const row = el('div', { class: 'stat-line', style: 'cursor:pointer;display:flex;align-items:center;gap:10px' },
-                card.imageUrl ? el('img', { src: card.imageUrl, alt: '', style: 'width:34px;border-radius:4px' }) : null,
-                el('span', null, (i + 1) + '번째 재료 · ' + card.formatted)
-            );
-            if (combineState.protectIndex === i) row.style.borderColor = '#fbbf24';
-            row.onclick = () => { combineState.protectIndex = i; combineState.luckyRate = null; closeModal(); renderCombineStage(); };
-            body.appendChild(row);
-        });
-    }
-    body.appendChild(el('button', { class: 'close', onclick: () => { combineState.protectIndex = null; combineState.luckyRate = null; closeModal(); renderCombineStage(); } }, '사용 안 함'));
-}
-
-async function submitCombine() {
-    if (combineState.busy || !combineState.slots.every(Boolean)) return;
-    combineState.busy = true;
-    const btn = $('#combineBtn');
-    if (btn) btn.disabled = true;
-    const payload = { numbers: combineState.slots.map(c => c.number), version: combineState.slots[0].version };
-    if (combineState.protectIndex != null) payload.protectIndex = combineState.protectIndex;
-    else if (combineState.luckyRate != null) payload.luckyRate = combineState.luckyRate;
-    let effect;
-    try {
-        effect = window.FusionEffects.begin($('#combineStage'), {
-            cards: combineState.slots.slice(), protectIndex: combineState.protectIndex, luckyRate: combineState.luckyRate
-        });
-        const data = await postApi('/api/combine', payload);
-        combineState.cards = data.cards || [];
-        combineState.meta = data.meta || combineState.meta;
-        combineState.slots = [null, null, null];
-        combineState.protectIndex = null;
-        combineState.luckyRate = null;
-        combineState.result = data.resultCard || null;
-        await effect.reveal(data);
-        addCombineAutoSelect();
-        renderCombineStage();
-        if (data.profile) renderProfile(data.profile);
-        renderCombineResult(data);
-    } catch (e) {
-        if (effect) effect.close();
-        renderCombineStage();
-        showAlert(e.message);
-    } finally {
-        if (effect) effect.close();
-        combineState.busy = false;
-        if (btn) btn.disabled = !combineState.slots.every(Boolean);
-    }
-}
-
-function renderCombineResult(data) {
-    const info = $('#combineInfo');
-    if (!info) return;
-    const msg = typeof data.message === 'string' ? data.message : '';
-    const omega = msg.startsWith('🌟 오메가');
-    const success = !!data.success || omega;
-    const guaranteed = msg.indexOf('확정') !== -1;
-    const rc = data.resultCard;
-    const headline = omega ? '🌟 오메가 조합 완료!' : guaranteed ? '⚜️ 확정 조합 성공!' : (success ? '🌟 조합 성공!' : '등급 상승 실패 · 같은 등급 카드 획득');
-    const notes = msg.includes('재료 카드 1장을 보존') ? ['보호 효과로 재료 카드 1장을 보존했습니다.'] : [];
-    info.replaceChildren(el('div', { class: 'combine-result ' + (success ? 'ok' : 'fail') },
-        el('div', { class: 'combine-result-head' }, headline),
-        rc ? el('div', { class: 'combine-result-card' },
-            rc.imageUrl ? el('img', { class: 'combine-result-img', src: rc.imageUrl, alt: rc.formatted || rc.name }) : null,
-            el('div', { class: 'combine-result-name' }, rc.formatted || rc.name || '')
-        ) : null,
-        ...notes.map(n => el('div', { class: 'combine-result-note' }, n))
-    ));
-}
-
-function bindCombineControls() {
-    const search = $('#combineSearch');
-    const compatible = $('#combineCompatibleOnly');
-    const clear = $('#combineClear');
-    if (search) {
-        search.value = combineState.search;
-        search.oninput = () => { combineState.search = search.value; renderCombinePool(); };
-    }
-    if (compatible) {
-        compatible.checked = combineState.compatibleOnly;
-        compatible.onchange = () => { combineState.compatibleOnly = compatible.checked; renderCombinePool(); };
-    }
-    if (clear) clear.onclick = () => {
-        if (combineState.busy) return;
-        combineState.slots = [null, null, null];
-        combineState.protectIndex = null;
-        combineState.luckyRate = null;
-        combineState.result = null;
-        renderCombineStage();
-    };
-}
-
-async function loadCombine() {
-    try {
-        const data = await api('/api/combine/cards');
-        combineState.cards = data.cards || [];
-        combineState.meta = data.meta || { table: {}, protect: {}, lucky: [], gold: 0 };
-        combineState.slots = [null, null, null];
-        combineState.protectIndex = null;
-        combineState.luckyRate = null;
-        combineState.result = null;
-        combineState.busy = false;
-        bindCombineControls();
-        addCombineAutoSelect();
-        renderCombineStage();
-    } catch (e) {
-        combineState.built = false;
-        const stage = $('#combineStage');
-        if (stage) stage.replaceChildren(el('div', { class: 'empty err' }, e.message));
-    }
-}
-
-// ===== 각성조합 =====
-
-const awakeningState = { cards: [], materials: [], slots: [null, null, null], result: null, revision: 0, requestId: null, busy: false, search: '', compatibleOnly: false };
-
-function awakeningUi(file) { return '/rpg-ui?file=' + encodeURIComponent('각성조합/' + file); }
-
-function renderAwakeningCombine() {
-    const state = awakeningState;
-    const stage = $('#awakeningStage');
-    if (!stage) return;
-    stage.style.backgroundImage = 'url(' + awakeningUi('원본.png') + ')';
-    const head = stage.closest('.awakening-board').querySelector('.fusion-head');
-    if (!head.querySelector('.fusion-sound')) head.appendChild(window.FusionEffects.soundControl(true));
-    const slots = state.slots.map((card, i) => el('button', {
-        type: 'button', class: 'awakening-slot material-' + i + ' m' + i + (card ? ' filled' : ' empty'), disabled: state.busy,
-        'aria-label': card ? card.formatted + ' 선택 해제' : (i + 1) + '번째 전직 카드 선택',
-        onclick: () => {
-            if (state.busy) return;
-            state.slots[i] = null; state.result = null; state.requestId = null;
-            renderAwakeningCombine();
-            if (!card) $('#awakeningPool').scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-    }, el('img', { class: 'slot-card', ...(card ? { src: card.imageUrl } : {}), alt: card ? card.formatted : '' })));
-    const result = el('div', { class: 'awakening-slot result' + (state.result ? ' obtained' : ' empty') },
-        el('img', { class: 'slot-card', ...(state.result ? { src: state.result.imageUrl } : {}), alt: state.result ? state.result.formatted : '' }));
-    const cardsPlaced = state.slots.every(Boolean);
-    const placeGems = cardsPlaced && stage.dataset.gemsPlaced !== 'true';
-    stage.dataset.gemsPlaced = String(cardsPlaced);
-    const gems = state.materials.map((item, i) => {
-        const placed = cardsPlaced && item.count >= item.required;
-        return el('div', {
-            class: 'awakening-gem-slot gem-slot-' + i + (placed ? ' placed' + (placeGems ? ' placing' : '') : ''),
-            role: 'img', 'aria-label': item.name + (placed ? ' 배치됨' : ' 미배치'),
-            title: item.name + ' · 보유 ' + comma(item.count) + '개 / 필요 ' + item.required + '개'
-        }, placed ? el('img', { src: item.iconUrl, alt: '' }) : null);
-    });
-    const ready = cardsPlaced && state.materials.length === 6 && state.materials.every(item => item.count >= item.required);
-    const submit = el('button', { id: 'awakeningSubmit', type: 'button', class: 'awakening-submit', disabled: state.busy || !ready, 'aria-label': state.busy ? '조합 중…' : '각성조합 실행', onclick: submitAwakeningCombine }, el('img', { src: awakeningUi('각성조합.png'), alt: '' }));
-    stage.replaceChildren(...gems, ...slots, result, submit);
-    const selectedCount = state.slots.filter(Boolean).length;
-    const gemCount = state.materials.filter(item => item.count >= item.required).length;
-    const progress = el('div', { class: 'fusion-progress' },
-        ...[0, 1, 2].map(index => el('span', { class: index < selectedCount ? 'filled' : '' }, index + 1)),
-        el('b', null, selectedCount + ' / 3 선택'));
-    const stats = el('div', { class: 'fusion-stat-row job' },
-        el('div', { class: 'fusion-stat' }, el('span', null, '성공 확률'), el('b', { class: 'rate' }, '100%')),
-        el('div', { class: 'fusion-stat' }, el('span', null, '보유 보석'), el('b', { class: gemCount === 6 ? 'rate' : '' }, gemCount + ' / 6종')),
-        el('div', { class: 'fusion-stat' }, el('span', null, '결과'), el('b', null, '각성 카드')));
-    const guide = !selectedCount ? el('div', { class: 'fusion-guide' }, '목록에서 첫 번째 전직 카드를 선택하세요.') :
-        cardsPlaced && !ready ? el('div', { class: 'fusion-guide warn' }, '보석이 부족합니다. 보석은 종류별로 1개씩 필요합니다.') : null;
-    $('#awakeningInfo').replaceChildren(...(state.result ? [el('div', { class: 'combine-result ok' },
-        el('div', { class: 'combine-result-head' }, '각성조합 완료'),
-        el('div', { class: 'combine-result-name' }, state.result.formatted + ' 획득!'))] : [progress, selectedCount ? stats : null, guide]).filter(Boolean));
-    const anchor = state.slots.find(Boolean);
-    const selected = new Set(state.slots.filter(Boolean).map(card => card.number));
-    const query = state.search.trim().toLowerCase();
-    const entries = state.cards.map(card => {
-        const chosen = selected.has(card.number);
-        const compatible = !anchor || (anchor.id === card.id && anchor.star === card.star);
-        return { card, chosen, incompatible: !chosen && !compatible };
-    }).filter(entry => (!query || entry.card.formatted.toLowerCase().includes(query)) && (!state.compatibleOnly || !entry.incompatible))
-      .sort((a, b) => Number(b.chosen) - Number(a.chosen) || Number(a.incompatible) - Number(b.incompatible));
-    $('#awakeningPool').replaceChildren(...entries.map(({ card, chosen, incompatible }) => {
-        const disabled = state.busy || (!chosen && (incompatible || cardsPlaced));
-        return el('button', { type: 'button', class: 'awakening-card card-tile compact combine-pool-card' + (chosen ? ' selected' : disabled ? ' disabled' : ''), disabled, 'aria-pressed': String(chosen), onclick: () => {
-            if (state.busy) return;
-            const index = chosen ? state.slots.findIndex(entry => entry && entry.number === card.number) : state.slots.findIndex(entry => !entry);
-            if (index < 0) return;
-            state.slots[index] = chosen ? null : card; state.result = null; state.requestId = null;
-            renderAwakeningCombine();
-        } }, el('img', { src: card.imageUrl, alt: '', loading: 'lazy' }), el('span', { class: 'card-name' }, card.formatted));
-    }));
-    $('#awakeningPoolCount').textContent = entries.length + '장 표시';
-    if (!entries.length) $('#awakeningPool').appendChild(el('div', { class: 'fusion-pool-empty' }, state.cards.length ? '조건에 맞는 카드가 없습니다.' : '각성조합에 사용할 5성 이상 전직 카드가 없습니다.'));
-    $('#awakeningClear').disabled = state.busy;
-    $('#awakeningSearch').disabled = state.busy;
-    $('#awakeningCompatibleOnly').disabled = state.busy;
-}
-
-async function loadAwakeningCombine() {
-    if (awakeningState.busy) return;
-    try {
-        const data = await api('/api/awakeningcombine/cards');
-        Object.assign(awakeningState, data, { slots: [null, null, null], requestId: null });
-        $('#awakeningSearch').oninput = event => { awakeningState.search = event.target.value; renderAwakeningCombine(); };
-        $('#awakeningCompatibleOnly').onchange = event => { awakeningState.compatibleOnly = event.target.checked; renderAwakeningCombine(); };
-        $('#awakeningClear').onclick = () => {
-            if (awakeningState.busy) return;
-            awakeningState.slots = [null, null, null]; awakeningState.result = null; awakeningState.requestId = null;
-            renderAwakeningCombine();
-        };
-        renderAwakeningCombine();
-    } catch (e) { $('#awakeningInfo').textContent = e.message; }
-}
-
-async function submitAwakeningCombine() {
-    const state = awakeningState;
-    if (state.busy || !state.slots.every(Boolean)) return;
-    state.busy = true;
-    if (!state.requestId) state.requestId = crypto.randomUUID();
-    renderAwakeningCombine();
-    let effect;
-    try {
-        effect = window.FusionEffects.begin($('#awakeningStage'), { awakening: true, materials: state.materials });
-        const data = await postApi('/api/awakeningcombine', { numbers: state.slots.map(card => card.number), revision: state.revision, requestId: state.requestId });
-        Object.assign(state, { cards: data.cards, materials: data.materials, revision: data.revision, result: data.resultCard, slots: [null, null, null], requestId: null });
-        await effect.reveal(data);
-        if (data.profile) renderProfile(data.profile);
-    } catch (e) { if (effect) effect.close(); showAlert(e.message); }
-    finally { if (effect) effect.close(); state.busy = false; renderAwakeningCombine(); }
-}
-
-let jobCombineState = { cards: [], gold: 0, slots: [null, null, null], result: null, busy: false, built: false, slotEls: null, search: '', compatibleOnly: false };
-
-function buildJobCombineStage() {
-    const stage = $('#jobCombineStage');
-    if (!stage) return;
-    stage.style.backgroundImage = 'url(' + combineUi('전직조합원본.jpg') + ')';
-    const mkSlot = (cls) => el('button', { type: 'button', class: 'jobcombine-slot ' + cls + ' empty' },
-        el('img', { class: 'slot-card', alt: '' })
-    );
-    const result = mkSlot('result');
-    const m = [mkSlot('m0'), mkSlot('m1'), mkSlot('m2')];
-    m.forEach((slot, i) => slot.onclick = () => removeFromJobSlotByIndex(i));
-    const btn = el('button', { type: 'button', class: 'jobcombine-btn', id: 'jobCombineBtn', 'aria-label': '전직 카드 조합 실행', onclick: submitJobCombine });
-    btn.style.backgroundImage = 'url(' + combineUi('전직조합버튼.png') + ')';
-    stage.replaceChildren(result, m[0], m[1], m[2], btn);
-    const head = stage.closest('.jobcombine-board').querySelector('.fusion-head');
-    if (!head.querySelector('.fusion-sound')) head.appendChild(window.FusionEffects.soundControl());
-    jobCombineState.slotEls = { result, m };
-    jobCombineState.built = true;
-}
-
-function renderJobCombineStage() {
-    if (!jobCombineState.built) buildJobCombineStage();
-    const els = jobCombineState.slotEls;
-    if (!els) return;
-    jobCombineState.slots.forEach((card, i) => {
-        const slot = els.m[i];
-        const img = slot.querySelector('.slot-card');
-        slot.classList.add('clickable');
-        if (card) { img.src = card.imageUrl; slot.classList.remove('empty'); slot.title = card.formatted + ' 선택 해제'; slot.setAttribute('aria-label', card.formatted + ' 선택 해제'); }
-        else { img.removeAttribute('src'); slot.classList.add('empty'); slot.title = (i + 1) + '번째 재료 슬롯'; slot.setAttribute('aria-label', (i + 1) + '번째 재료 슬롯'); }
-    });
-    const rimg = els.result.querySelector('.slot-card');
-    if (jobCombineState.result) { rimg.src = jobCombineState.result.imageUrl; els.result.classList.remove('empty'); }
-    else { rimg.removeAttribute('src'); els.result.classList.add('empty'); }
-    const btn = $('#jobCombineBtn');
-    if (btn) btn.disabled = !(jobCombineState.slots.every(Boolean) && !jobCombineState.busy);
-    const stage = $('#jobCombineStage');
-    if (stage) stage.classList.toggle('ready', jobCombineState.slots.every(Boolean));
-    renderJobCombineInfo();
-    renderJobCombinePool();
-}
-
-function jobCombineSelectedId() {
-    const filled = jobCombineState.slots.find(Boolean);
-    return filled ? filled.id : null;
-}
-function jobCombineSelectedStar() {
-    const filled = jobCombineState.slots.find(Boolean);
-    return filled ? filled.star : null;
-}
-
-function renderJobCombineInfo() {
-    const info = $('#jobCombineInfo');
-    if (!info) return;
-    const filled = jobCombineState.slots.filter(Boolean).length;
-    const star = jobCombineSelectedStar();
-    const characterId = jobCombineSelectedId();
-    const progress = el('div', { class: 'fusion-progress job' },
-        ...[0, 1, 2].map(index => el('span', { class: index < filled ? 'filled' : '' }, index + 1)),
-        el('b', null, filled + ' / 3 선택')
-    );
-    let detail;
-    if (star == null) detail = el('div', { class: 'fusion-guide' }, '아래 목록에서 첫 번째 전직 재료를 선택하세요.');
-    else {
-        const filledCards = jobCombineState.slots.filter(Boolean);
-        const allSame = filledCards.every(c => c.id === characterId && c.star === star);
-        if (!allSame) detail = el('div', { class: 'fusion-guide warn' }, '같은 캐릭터와 같은 등급의 카드 3장이 필요합니다.');
-        else detail = el('div', { class: 'fusion-stat-row job' },
-            el('div', { class: 'fusion-stat' }, el('span', null, '재료 등급'), el('b', null, (star + 1) + '성')),
-            el('div', { class: 'fusion-stat' }, el('span', null, '성공 확률'), el('b', { class: 'rate' }, '100%')),
-            el('div', { class: 'fusion-stat' }, el('span', null, '결과'), el('b', null, (star + 1) + '성 전직 카드'))
-        );
-    }
-    info.replaceChildren(progress, detail);
-}
-
-function renderJobCombinePool() {
-    const pool = $('#jobCombinePool');
-    if (!pool) return;
-    if (!jobCombineState.cards.length) { if ($('#jobCombinePoolCount')) $('#jobCombinePoolCount').textContent = '0장'; pool.replaceChildren(el('div', { class: 'empty' }, '전직조합 가능한 카드가 없습니다. (같은 캐릭터 5성↑ 일반 카드 3장 필요)')); return; }
-    const selectedId = jobCombineSelectedId();
-    const selectedStar = jobCombineSelectedStar();
-    const used = new Set(jobCombineState.slots.filter(Boolean).map(c => c.number));
-    const query = String(jobCombineState.search || '').trim().toLowerCase();
-    const entries = jobCombineState.cards.map(card => {
-        const selected = used.has(card.number);
-        const disabled = !selected && (
-            (selectedId != null && card.id !== selectedId) ||
-            (selectedStar != null && card.star !== selectedStar)
-        );
-        return { card, selected, disabled };
-    }).filter(entry => (!query || String(entry.card.formatted || entry.card.name || '').toLowerCase().includes(query)) && (!jobCombineState.compatibleOnly || entry.selected || !entry.disabled))
-      .sort((a, b) => Number(b.selected) - Number(a.selected) || Number(a.disabled) - Number(b.disabled));
-    const count = $('#jobCombinePoolCount');
-    if (count) count.textContent = entries.length + '장 표시';
-    if (!entries.length) { pool.replaceChildren(el('div', { class: 'fusion-pool-empty' }, '조건에 맞는 카드가 없습니다.')); return; }
-    pool.replaceChildren(...entries.map(({ card, selected, disabled }) => {
-        const node = cardNode(card, true, null);
-        node.classList.add('combine-pool-card');
-        if (selected) { node.classList.add('selected'); node.appendChild(el('span', { class: 'fusion-card-state selected' }, '선택됨')); }
-        else if (disabled) { node.classList.add('disabled'); node.appendChild(el('span', { class: 'fusion-card-state disabled' }, '조건 불일치')); }
-        else node.appendChild(el('span', { class: 'fusion-card-state ready' }, '선택 가능'));
-        node.onclick = () => {
-            if (jobCombineState.busy) return;
-            if (selected) removeFromJobSlotByIndex(jobCombineState.slots.findIndex(c => c && c.number === card.number));
-            else if (!disabled) addJobCardToSlot(card);
-        };
-        return node;
-    }));
-}
-
-function addJobCardToSlot(card) {
-    const selectedId = jobCombineSelectedId();
-    const selectedStar = jobCombineSelectedStar();
-    if (selectedId != null && card.id !== selectedId) { showAlert('같은 캐릭터 카드끼리만 조합할 수 있습니다.'); return; }
-    if (selectedStar != null && card.star !== selectedStar) { showAlert('같은 등급의 카드끼리만 조합할 수 있습니다.'); return; }
-    if (jobCombineState.slots.some(c => c && c.number === card.number)) return;
-    const idx = jobCombineState.slots.findIndex(c => !c);
-    if (idx === -1) { showAlert('재료 슬롯이 가득 찼습니다.'); return; }
-    jobCombineState.slots[idx] = card;
-    jobCombineState.result = null;
-    renderJobCombineStage();
-}
-
-function removeFromJobSlotByIndex(i) {
-    if (jobCombineState.busy || !jobCombineState.slots[i]) return;
-    jobCombineState.slots[i] = null;
-    jobCombineState.result = null;
-    renderJobCombineStage();
-}
-
-async function submitJobCombine() {
-    if (jobCombineState.busy || !jobCombineState.slots.every(Boolean)) return;
-    jobCombineState.busy = true;
-    const btn = $('#jobCombineBtn');
-    if (btn) btn.disabled = true;
-    let effect;
-    try {
-        effect = window.FusionEffects.begin($('#jobCombineStage'), { job: true });
-        const data = await postApi('/api/jobcombine', { numbers: jobCombineState.slots.map(c => c.number) });
-        jobCombineState.cards = data.cards || [];
-        jobCombineState.gold = data.gold != null ? data.gold : jobCombineState.gold;
-        jobCombineState.slots = [null, null, null];
-        jobCombineState.result = data.resultCard || null;
-        await effect.reveal(data);
-        renderJobCombineStage();
-        if (data.profile) renderProfile(data.profile);
-        const info = $('#jobCombineInfo');
-        if (info && data.resultCard) {
-            const rc = data.resultCard;
-            info.replaceChildren(el('div', { class: 'combine-result ok' },
-                el('div', { class: 'combine-result-head' }, '✨ 전직조합 성공!'),
-                el('div', { class: 'combine-result-card' },
-                    rc.imageUrl ? el('img', { class: 'combine-result-img', src: rc.imageUrl, alt: rc.formatted || rc.name }) : null,
-                    el('div', { class: 'combine-result-name' }, rc.formatted || rc.name || '')
-                )
-            ));
-        }
-    } catch (e) {
-        if (effect) effect.close();
-        renderJobCombineStage();
-        showAlert(e.message);
-    } finally {
-        if (effect) effect.close();
-        jobCombineState.busy = false;
-        if (btn) btn.disabled = !jobCombineState.slots.every(Boolean);
-    }
-}
-
-function bindJobCombineControls() {
-    const search = $('#jobCombineSearch');
-    const compatible = $('#jobCombineCompatibleOnly');
-    const clear = $('#jobCombineClear');
-    if (search) {
-        search.value = jobCombineState.search;
-        search.oninput = () => { jobCombineState.search = search.value; renderJobCombinePool(); };
-    }
-    if (compatible) {
-        compatible.checked = jobCombineState.compatibleOnly;
-        compatible.onchange = () => { jobCombineState.compatibleOnly = compatible.checked; renderJobCombinePool(); };
-    }
-    if (clear) clear.onclick = () => {
-        if (jobCombineState.busy) return;
-        jobCombineState.slots = [null, null, null];
-        jobCombineState.result = null;
-        renderJobCombineStage();
-    };
-}
-
-async function loadJobCombine() {
-    try {
-        const data = await api('/api/jobcombine/cards');
-        jobCombineState.cards = data.cards || [];
-        jobCombineState.gold = data.gold != null ? data.gold : 0;
-        jobCombineState.slots = [null, null, null];
-        jobCombineState.result = null;
-        jobCombineState.busy = false;
-        bindJobCombineControls();
-        renderJobCombineStage();
-    } catch (e) {
-        jobCombineState.built = false;
-        const stage = $('#jobCombineStage');
-        if (stage) stage.replaceChildren(el('div', { class: 'empty err' }, e.message));
-    }
-}
 
 // ===== 장비합성 =====
 
@@ -6160,10 +5545,10 @@ function renderCharacterDex(grid) {
 
     function select(entry) {
         characterDexState.id = entry.id;
-        const forms = ['일반', ...(entry.hasJobClass ? ['전직'] : []), ...(entry.awakening ? ['각성'] : [])];
+        const forms = ['일반', ...(entry.hasJobClass ? ['전직'] : []), ...(entry.awakening ? ['각성'] : []), ...(entry.berserk ? ['광폭'] : [])];
         if (!forms.includes(characterDexState.form)) characterDexState.form = '일반';
-        const form = characterDexState.form, awake = form === '각성', job = form !== '일반';
-        const source = (awake ? entry.awakeningCoverUrl : job ? entry.jobCoverUrl : entry.coverUrl) || entry.coverUrl;
+        const form = characterDexState.form, rage = form === '광폭', awake = form === '각성' || rage, job = form !== '일반';
+        const source = (rage ? entry.berserk.cover : awake ? entry.awakeningCoverUrl : job ? entry.jobCoverUrl : entry.coverUrl) || entry.coverUrl;
         cover.src = wall.src = source;
         cover.alt = entry.name + ' ' + form + ' 표지';
         position.textContent = (entries.indexOf(entry) + 1) + ' / ' + entries.length;
@@ -6174,7 +5559,7 @@ function renderCharacterDex(grid) {
             }
         }, value)));
         const skills = awake ? entry.awakening.skills : [...(entry.skills || []), ...(job ? entry.jobClass?.skills || [] : [])];
-        const effects = awake ? entry.awakening.slotEffects : job ? entry.jobClass?.slotEffects || [] : [entry.slotEffect].filter(Boolean);
+        const effects = rage ? entry.berserk.slots : awake ? entry.awakening.slotEffects : job ? entry.jobClass?.slotEffects || [] : [entry.slotEffect].filter(Boolean);
         info.replaceChildren(
             el('header', { class: 'dca-heading' }, el('h3', null, entry.name),
                 el('p', { class: 'dca-introduction' }, entry.description)),
@@ -6186,6 +5571,9 @@ function renderCharacterDex(grid) {
                         el('span', null, '재사용 ' + skill.cooltimeText)),
                     ...(skill.descLines || []).map(line => el('p', null, dexRichText(line))));
             }),
+            ...(rage ? [el('section', { class: 'dca-ability' }, el('div', { class: 'dca-kicker' }, '광폭 스킬'),
+                el('h4', null, entry.berserk.skill.name), el('p', null, '충전 100% · 재사용 ' + entry.berserk.skill.cooltime / 1000 + '초'),
+                el('p', null, entry.berserk.skill.desc))] : []),
             ...(awake ? [el('section', { class: 'dca-ability' }, el('h4', null, '각성 패시브'),
                 ...entry.awakening.descLines.map(line => el('p', null, dexRichText(line))))] : []),
             el('section', { class: 'dca-ability dca-effects' }, el('h4', null, '고유 슬롯 효과'),

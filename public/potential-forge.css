@@ -52,22 +52,13 @@
 
 /* ===== 머리판 ===== */
 .potential-forge .pf-head{display:grid;grid-template-columns:minmax(78px,auto) minmax(0,1fr) minmax(78px,auto);align-items:center;gap:10px;padding:16px 18px 10px}
-.potential-forge .pf-title{display:flex;flex-direction:column;align-items:center;min-width:0;text-align:center}
+.potential-forge .pf-title{grid-column:2;display:flex;flex-direction:column;align-items:center;min-width:0;text-align:center}
 .potential-forge .pf-title-text{display:flex;align-items:center;gap:12px;font-family:var(--pf-display);font-weight:400;font-size:24px;letter-spacing:.04em;line-height:1.15;color:var(--pf-brass-hi);text-shadow:0 1px 0 #5b3d0d,0 0 18px rgba(232,176,75,.35)}
 .potential-forge .pf-title-text::before,.potential-forge .pf-title-text::after{content:'';flex:0 0 auto;width:34px;height:8px;background:
   linear-gradient(var(--pf-brass),var(--pf-brass)) center/100% 1px no-repeat,
   linear-gradient(45deg,transparent 35%,var(--pf-brass) 36% 64%,transparent 65%) center/8px 8px no-repeat;opacity:.75}
 .potential-forge .pf-title-sub{margin-top:3px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--pf-text-2);font-size:12px;font-weight:700}
-.potential-forge .pf-sound{justify-self:start;display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 12px 0 9px;border:1px solid #33363f;border-radius:999px;background:var(--pf-iron-2);color:var(--pf-text-3);font-size:11px;font-weight:800;cursor:pointer}
-.potential-forge .pf-sound:hover:not(:disabled){background:var(--pf-iron-3);color:var(--pf-text-2)}
-.potential-forge .pf-sound:disabled{opacity:.45;cursor:not-allowed}
-.potential-forge .pf-sound[aria-pressed=true]{border-color:var(--pf-brass-lo);color:var(--pf-brass-hi);box-shadow:0 0 12px rgba(232,176,75,.18)}
-/* 작은 종 모양: 켜면 금빛, 끄면 빗금 */
-.potential-forge .pf-sound-ico{position:relative;width:12px;height:12px;flex:0 0 auto;border-radius:6px 6px 2px 2px;background:currentColor;opacity:.8}
-.potential-forge .pf-sound-ico::after{content:'';position:absolute;left:50%;bottom:-3px;width:4px;height:3px;margin-left:-2px;border-radius:0 0 3px 3px;background:currentColor}
-.potential-forge .pf-sound[aria-pressed=false] .pf-sound-ico::before{content:'';position:absolute;left:-2px;top:50%;width:16px;height:2px;margin-top:-1px;background:var(--pf-iron-2);box-shadow:0 1px 0 currentColor;transform:rotate(-40deg)}
-.potential-forge .pf-sound[aria-pressed=true] .pf-sound-ico{opacity:1;filter:drop-shadow(0 0 4px rgba(232,176,75,.7))}
-.potential-forge .pf-x{justify-self:end;width:44px;height:44px;min-height:0;padding:0;border:1px solid #3a3d47;border-radius:50%;background:radial-gradient(circle at 50% 35%,#2b2e37,#15171c);color:var(--pf-text-2);font-size:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 3px 0 #07080a}
+.potential-forge .pf-x{grid-column:3;justify-self:end;width:44px;height:44px;min-height:0;padding:0;border:1px solid #3a3d47;border-radius:50%;background:radial-gradient(circle at 50% 35%,#2b2e37,#15171c);color:var(--pf-text-2);font-size:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 3px 0 #07080a}
 .potential-forge .pf-x:hover{background:radial-gradient(circle at 50% 35%,#363a45,#1a1c22);color:#fff}
 .potential-forge .pf-x-spacer{width:44px}
 
@@ -467,7 +458,6 @@
   .potential-forge .pf-head{padding:12px 12px 6px;gap:6px;grid-template-columns:auto minmax(0,1fr) auto}
   .potential-forge .pf-title-text{font-size:20px;gap:8px}
   .potential-forge .pf-title-text::before,.potential-forge .pf-title-text::after{width:18px}
-  .potential-forge .pf-sound{padding:0 9px;font-size:10px}
   .potential-forge .pf-body{grid-template-columns:minmax(0,1fr);gap:12px;padding:4px 12px 14px}
   .potential-forge .pf-core{--core:196px}
   .potential-forge .pf-inset{padding:14px 12px}

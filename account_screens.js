@@ -24,6 +24,7 @@ ${fonts.map(href => `<link rel="preload" href="${href}" as="font" type="font/wof
 <link rel="stylesheet" href="/static/game-font.css?v=20261123">
 <link rel="stylesheet" href="/static/nickname-colors.css">
 <script src="/static/nickname-colors.js"></script>
+<script src="/static/sound-settings.js"></script>
 ${transfer ? '<link rel="stylesheet" href="/static/account-transfer.css?v=' + VERSION + '">' : ''}
 </head>`;
 }

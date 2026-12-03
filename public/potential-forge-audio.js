@@ -2,9 +2,8 @@
 (() => {
     'use strict';
     const FILES = ['select', 'charge', 'impact', 'resonance', 'bloom', 'victory'];
-    const PREF = 'potential-forge-sound';
-    let enabled = true;
-    try { enabled = localStorage.getItem(PREF) !== 'off'; } catch (_) { }
+    // 크기와 끄기는 계정 메뉴의 '전체 효과음'(sound-settings.js)이 정한다. 0이면 아예 틀지 않는다.
+    const off = () => !!window.SoundSettings?.muted('sfx');
     let context, master, epoch = 0;
     const buffers = new Map(), loading = new Map(), voices = new Set();
 
@@ -24,7 +23,7 @@
 
     // 사용자 입력 안에서 AudioContext를 열고 재개한다. 재생 준비가 게임 동작을 막지 않는다.
     function unlock() {
-        if (!enabled) return Promise.resolve();
+        if (off()) return Promise.resolve();
         const Audio = window.AudioContext || window.webkitAudioContext;
         if (!Audio) return Promise.resolve();
         if (!context) {
@@ -57,7 +56,7 @@
 
     function sample(name, volume, rate, delay, token) {
         load(name).then(buffer => {
-            if (!buffer || !enabled || token !== epoch || document.hidden || context.state !== 'running') return;
+            if (!buffer || off() || token !== epoch || document.hidden || context.state !== 'running') return;
             while (voices.size >= 10) {
                 const oldest = voices.values().next().value;
                 fade(oldest); voices.delete(oldest);
@@ -75,7 +74,7 @@
     }
 
     function play(name, grade) {
-        if (!enabled || !context || document.hidden) return;
+        if (off() || !context || document.hidden) return;
         if (name === 'win' || name === 'tier') stop();
         const token = epoch;
         const cue = (file, volume = 0.5, rate = 1, delay = 0) => sample(file, volume, rate, delay, token);
@@ -94,14 +93,7 @@
         }
     }
 
-    function toggle() {
-        enabled = !enabled;
-        try { localStorage.setItem(PREF, enabled ? 'on' : 'off'); } catch (_) { }
-        if (enabled) unlock(); else stop();
-        return enabled;
-    }
-
     window.addEventListener('pagehide', stop);
     document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
-    window.PotentialForgeAudio = { get enabled() { return enabled; }, unlock, toggle, play, stop };
+    window.PotentialForgeAudio = { unlock, play, stop };
 })();

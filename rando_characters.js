@@ -74,6 +74,11 @@ function applyStats(stats, runtime, slots, shield, now, combatStartedAt) {
         const equipmentState = runtime?.equipmentState || runtime?.equipment || {};
         const lastSkillAt = equipmentState.lastSkillAt ?? combatStartedAt ?? runtime?.enteredAt ?? equipmentState.combatStartedAt;
         if (stage > 0 && lastSkillAt != null && now - lastSkillAt >= 10000) stats.afterBasic += .20;
+        const fever = runtime?.rage;
+        if (fever?.mode && fever.until > now) {
+            const rate = .50 + .02 * fever.rank;
+            stats.feverBasic = ({ '즐리': .60, '쉐비': 1, '럭키비키': .77, '원영적사고': 1 + .10 * star }[fever.mode] || 0) * rate;
+        }
         if (mode === '쉐비') stats.modeDefReduction = .30;
         if (mode === '럭키비키') stats.crit = Number(stats.crit || 0) + .77;
         if (mode === '원영적사고') { stats.crit = Number(stats.crit || 0) + .10 + .02 * star; stats.critMul = Number(stats.critMul || 0) + .30 + .02 * star; }
@@ -88,6 +93,7 @@ function applyStats(stats, runtime, slots, shield, now, combatStartedAt) {
 
 function switchMode(stats, runtime, cooldowns, skillName, now, rng = Math.random) {
     const s = runtime.wonyoddi || (runtime.wonyoddi = { mode: '기본', cycle: 0 });
+    s.previous = s.mode;
     if (skillName === '원영적사고 모드 전환') s.mode = '원영적사고';
     else { s.cycle = (Number(s.cycle || 0) + 1) % 3; s.mode = rng() < .07 ? '럭키비키' : modes[s.cycle]; }
     s.firstDamage = .30 + .03 * stats.randoStar;
@@ -120,6 +126,17 @@ function prepareAttack(stats, runtime, extra) {
     if (stats.wonyoddi) {
         extra.defReductionBonus = Number(extra.defReductionBonus || 0) + Number(stats.modeDefReduction || 0);
         const s = runtime.wonyoddi;
+        if (direct && extra.isBasic && runtime?.rage?.mode && stats.feverBasic != null) {
+            const fever = runtime.rage, rate = .50 + .02 * fever.rank;
+            extra.damageBonusMul = (extra.damageBonusMul || 0) + stats.feverBasic;
+            if (fever.mode === '쉐비') extra.defReductionBonus += .30 * rate;
+            if (fever.mode === '럭키비키') extra.critChanceBonus = (extra.critChanceBonus || 0) + .77 * rate;
+            if (fever.mode === '원영적사고') {
+                extra.critChanceBonus = (extra.critChanceBonus || 0) + (.10 + .02 * stats.randoStar) * rate;
+                extra.critMulBonus = (extra.critMulBonus || 0) + (.30 + .02 * stats.randoStar) * rate;
+            }
+            delete fever.mode;
+        }
         if (direct && s?.firstDamage) { extra.finalDamageBonus = Number(extra.finalDamageBonus || 0) + s.firstDamage; s.firstDamage = 0; }
         if (direct && extra.isBasic && s?.nextBasicExtra) { extra.extraDamageBonus = Number(extra.extraDamageBonus || 0) + s.nextBasicExtra; s.nextBasicExtra = 0; }
     }
@@ -163,4 +180,4 @@ function view(stats, runtime) {
     return {};
 }
 
-module.exports = { WONYODDI_ID, KINO_ID, configureStats, tickMental, recoverMental, spendMental, mentalCost, applyStats, switchMode, prepareAttack, basicCooldown, cooldownMultiplier, sprayDamageMultiplier, startSpray, sprayTicks, onHit, view };
+module.exports = { WONYODDI_ID, KINO_ID, configureStats, mentalState, tickMental, recoverMental, spendMental, mentalCost, applyStats, switchMode, prepareAttack, basicCooldown, cooldownMultiplier, sprayDamageMultiplier, startSpray, sprayTicks, onHit, view };
