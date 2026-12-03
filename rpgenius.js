@@ -2055,6 +2055,7 @@ function applyOrbToEquipment(user, numberArg, confirmed) {
 }
 
 function getSpecterTargetTypes(specter) {
+    if (specter?.type === '광폭') return ['일반', '전직', '각성'];
     return specter && specter.type === '각성' ? ['일반', '전직'] : ['일반'];
 }
 
@@ -2070,13 +2071,13 @@ function getSpecterTargets(user, specter) {
 function formatSpecterTargetList(targets) {
     const lines = ['[ 스펙터 부여 대상 ]', VIEWMORE];
     targets.forEach(target => {
-        const specterMark = [target.card.specter, target.card.awakeningSpecter].filter(Boolean).map(name => ' [' + name + ']').join('');
+        const specterMark = [target.card.specter, target.card.awakeningSpecter, target.card.berserkSpecter].filter(Boolean).map(name => ' [' + name + ']').join('');
         lines.push('[' + target.number + '] ' + formatUserCard(target.card) + specterMark);
     });
     return lines.join('\n');
 }
 
-// 전직/각성 스펙터를 각각 1개씩 부여한다. 같은 타입만 확인 후 교체한다.
+// 전직·각성·광폭 스펙터를 각각 1개씩 부여한다. 같은 타입만 확인 후 교체한다.
 function applySpecterToCard(user, numberArg, confirmed) {
     const pending = user.pendingAction;
     if (!pending || pending.type != '스펙터부여') return '❌ 진행 중인 스펙터 사용이 없습니다.';
@@ -2089,7 +2090,7 @@ function applySpecterToCard(user, numberArg, confirmed) {
     if (!card) return '❌ 존재하지 않는 카드 번호입니다.';
     const types = getSpecterTargetTypes(specterData);
     if (!types.includes(card.type || '일반')) return '❌ 이 스펙터는 ' + types.join('·') + ' 카드에만 부여할 수 있습니다.';
-    const specterKey = specterData.type === '각성' ? 'awakeningSpecter' : 'specter';
+    const specterKey = { 각성: 'awakeningSpecter', 광폭: 'berserkSpecter' }[specterData.type] || 'specter';
     if (card[specterKey] && !confirmed) {
         pending.cardNumber = number;
         const existing = findSpecterByName(card[specterKey]);
@@ -2955,6 +2956,7 @@ function getCardAwakeningSpecter(card) {
 }
 
 function getSpecterSkill(specter) {
+    if (specter?.berserkSkill) return specter.berserkSkill;
     if (!specter || typeof specter.skill != 'number') return null;
     const skills = readJson(SKILLS_PATH, []);
     return skills[specter.skill] || null;
@@ -4315,7 +4317,11 @@ function calculateUserStats(user, _out) {
     if (user.main_card && ['전직', '각성', '광폭'].includes(user.main_card.type)) {
         ['atk', 'def', 'hp', 'mp', 'pnt'].forEach(k => { if (stats[k]) stats[k] = Math.round(stats[k] * (user.main_card.type === '광폭' ? 1.04 : 1.02)); });
     }
-    if (berserk.definition(user.main_card)) stats.berserkCard = { id: user.main_card.id, star: user.main_card.star, type: '광폭' };
+    if (berserk.definition(user.main_card)) {
+        const { id, star, type = '일반', berserkSpecter } = user.main_card;
+        stats.berserkCard = { id, star, type };
+        if (berserkSpecter) stats.berserkCard.berserkSpecter = berserkSpecter;
+    }
     const plusStats = {};
     const awakeningSpecter = getCardAwakeningSpecter(user.main_card);
     if (awakeningSpecter) {
@@ -12376,7 +12382,8 @@ function cardPresetSignature(card) {
         prestige: !!card.prestige,
         fashion: (typeof card.skin == 'string' && card.skin.trim()) || null,
         specter: card.specter || null,
-        awakeningSpecter: card.awakeningSpecter || null
+        awakeningSpecter: card.awakeningSpecter || null,
+        berserkSpecter: card.berserkSpecter || null
     };
 }
 
@@ -12385,6 +12392,7 @@ function cardMatchesPresetSignature(card, sig, exact) {
     if (!cs || !sig) return false;
     if (cs.id != Number(sig.id) || cs.star != Number(sig.star || 0) || cs.type != (sig.type || '일반') || cs.prestige != !!sig.prestige) return false;
     if ('specter' in sig && cs.specter !== (sig.specter || null)) return false;
+    if ('berserkSpecter' in sig && cs.berserkSpecter !== (sig.berserkSpecter || null)) return false;
     if ('awakeningSpecter' in sig && cs.awakeningSpecter !== (sig.awakeningSpecter || null)) return false;
     return exact ? cs.fashion == (sig.fashion || null) : true;
 }
@@ -14215,7 +14223,7 @@ function webItemCardOption(number, card) {
         kind: 'card',
         name: data ? data.name : '알 수 없는 캐릭터',
         meta: formatUserCard(card),
-        card: { id: Number(card.id), star: Number(card.star || 0), type: card.type || '일반', skin: card.skin || '', specter: card.specter || '', awakeningSpecter: card.awakeningSpecter || '' }
+        card: { id: Number(card.id), star: Number(card.star || 0), type: card.type || '일반', skin: card.skin || '', specter: card.specter || '', awakeningSpecter: card.awakeningSpecter || '', berserkSpecter: card.berserkSpecter || '' }
     };
 }
 
@@ -14361,6 +14369,7 @@ function getWebItemUsePending(user) {
             options = getSpecterTargets(user, specter).map(target => {
                 const option = webItemCardOption(target.number, target.card);
                 if (target.card.specter) option.meta += ' · [' + target.card.specter + ']';
+                if (target.card.berserkSpecter) option.meta += ' · [' + target.card.berserkSpecter + ']';
                 if (target.card.awakeningSpecter) option.meta += ' · [' + target.card.awakeningSpecter + ']';
                 return option;
             });
@@ -18565,6 +18574,7 @@ module.exports = {
     formatValue,
     getStatPointInfo,
     formatStatPointStatus,
+    getGoldPotionBonus,
     buyStatPoint,
     investStatPoint,
     STAT_POINT_BUY_MAX,

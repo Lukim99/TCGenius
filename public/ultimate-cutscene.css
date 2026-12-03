@@ -33,6 +33,9 @@
     width: min(40vw, 460px);
     transform: none;
 }
+@media (min-width: 701px) {
+    .ultimate-cutscene[data-berserk="true"] img { width: min(72vw, 828px); }
+}
 @media (max-width: 700px) {
     .ultimate-cutscene img { top: 38%; }
 }

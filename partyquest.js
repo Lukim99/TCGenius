@@ -1202,11 +1202,16 @@ function publicSkillDefs(defs, member) {
     if (!defs) return out;
     for (const name of Object.keys(defs)) {
         const d = defs[name];
+        let mental = d.mental;
+        if (member?.baseSnapshot?.stats?.kino) {
+            const rageCost = name === '정신붕괴' ? Number(member.runtime?.kino?.value || 0) * .60 : 0;
+            mental = d.source === 'berserk' ? rageCost : randoCharacters.mentalCost(member.baseSnapshot.stats, { mental_cost: d.mental, mp: d.mp });
+        }
         out[name] = {
             type: d.type || 'active',
             source: d.source || 'party',
             mp: Number(d.mp || 0),
-            mental: member?.baseSnapshot?.stats?.kino ? (d.source === 'berserk' ? Number(member.runtime?.kino?.value || 0) * .60 : randoCharacters.mentalCost(member.baseSnapshot.stats, { mental_cost: d.mental, mp: d.mp })) : d.mental,
+            mental,
             cd: Number(d.cd || 0),
             target: d.target || 'enemy',
             desc: d.desc || ''

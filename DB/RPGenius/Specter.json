@@ -10,6 +10,15 @@
             "type": "각성",
             "stat": { "hp": 100 },
             "plusStat": { "pnt": 0.05, "crit": 0.05, "cooldown": 0.05 }
+        },
+        {
+            "name": "광폭모드 스펙터",
+            "type": "광폭",
+            "berserkSkill": {
+                "name": "광폭모드",
+                "cooltime": 60000,
+                "desc": "12초간 공격력이 15% 증가합니다."
+            }
         }
     ]
 }

@@ -208,13 +208,13 @@ function resolveCardLayers(card) {
     if (!character) return null;
 
     // 프레임 (배경 필수, 테두리는 있으면 사용)
-    const frameKind = isBerserk || isAwakening ? '각성카드' : isJob ? '전직카드' : '일반카드';
+    const frameKind = isBerserk ? '광폭카드' : isAwakening ? '각성카드' : isJob ? '전직카드' : '일반카드';
     const frameDir = path.join(FRAME_DIR, frameKind);
     let bgLabel, borderLabel;
     if (prestige) {
         bgLabel = '프레스티지 ' + greek;
         borderLabel = '프레스티지 ' + greek;
-    } else if (isJob) {
+    } else if (isJob || isBerserk) {
         bgLabel = greek || s + '성';
         borderLabel = greek || s + '성';
     } else {
@@ -250,6 +250,7 @@ function getCardImageInput(card) {
         const gems = [];
         if (card.specter) gems.push({ file: path.join(SPECTER_GEM_DIR, 'job.png'), y: 20 });
         if (card.awakeningSpecter) gems.push({ file: path.join(SPECTER_GEM_DIR, 'awakening.png'), y: 94 });
+        if (card.berserkSpecter) gems.push({ file: path.join(SPECTER_GEM_DIR, 'berserk.png'), y: 168 });
         const key = JSON.stringify({ renderer: RENDERER_VERSION, layers: files.map(fileVersion),
             square: card.square === true, gems: gems.map(gem => [fileVersion(gem.file), gem.y]) });
         return { files, gems, key };

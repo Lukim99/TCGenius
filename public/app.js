@@ -271,7 +271,12 @@ function navigatePage(pageId) {
     if (pageId === 'home') { loadHomeBanners(); refreshGameHome().catch(e => { $('#gameHome').textContent = e.message; }); }
     if (pageId === '낚시') loadFishing();
     if (pageId === 'chat') loadWebChat();
-    if (pageId === 'info' && !suppressInfoSelfReset && currentProfileName && myName && currentProfileName !== myName) loadProfile(myName).catch(e => showAlert(e.message));
+    if (pageId === 'info' && !suppressInfoSelfReset && myName) {
+        const previousName = currentProfileName;
+        api('/api/profile').then(data => {
+            if (activePage === 'info' && currentProfileName === previousName) renderProfile(data);
+        }).catch(e => showAlert(e.message));
+    }
     if (pageId === 'inventory') {
         if (currentProfileName && myName && currentProfileName !== myName) {
             currentInventoryName = currentProfileName;
@@ -1122,7 +1127,7 @@ function mainCardDetailNodes(card) {
     }
     if (card?.berserkSkill) {
         const skill = card.berserkSkill;
-        nodes.push(skillPanelNode({ name: skill.name, cooltimeText: skill.cooltime / 1000 + '초', descLines: skill.desc.split('\n') }, '광폭 스킬', 'berserk'));
+        nodes.push(skillPanelNode({ name: skill.name, cooltimeText: skill.cooltime / 1000 + '초', descLines: skill.desc.split('\n') }, card.berserkSpecter?.name || '광폭 스킬', 'berserk'));
     }
     if (card && card.specter) {
         nodes.push(card.specter.skill ? skillPanelNode(card.specter.skill, card.specter.name, 'specter')
@@ -2302,9 +2307,8 @@ function itemUseCardResult(target) {
         return itemUseResultSection({ title: '변환 완료', sub: before.name + ' 카드가 ' + after.name + ' 카드로 변환되었습니다.', tone: 'violet', mark: '⇄' },
             el('div', { class: 'iur-transform' }, itemUseCardFigure(before, 'before'), el('span', { class: 'iur-arrow', 'aria-hidden': 'true' }, '➜'), itemUseCardFigure(after, 'after')));
     }
-    const awakened = (after.awakeningSpecter && after.awakeningSpecter.name) !== (before.awakeningSpecter && before.awakeningSpecter.name);
-    const granted = awakened ? after.awakeningSpecter : after.specter;
-    const replaced = awakened ? before.awakeningSpecter : before.specter;
+    const key = ['specter', 'awakeningSpecter', 'berserkSpecter'].find(slot => after[slot]?.name === target.specterName && after[slot]);
+    const granted = after[key], replaced = before[key];
     const skill = granted && granted.skill;
     const lines = granted ? (skill ? skill.descLines : granted.descLines) || [] : [];
     return itemUseResultSection(ITEM_USE_TARGET_HEADS['스펙터부여'],
@@ -4671,8 +4675,7 @@ document.addEventListener('keydown', e => {
 async function loadProfile(name) {
     const url = name && name !== myName ? '/api/profile/' + encodeURIComponent(name) : '/api/profile';
     const data = await api(url);
-    // activatePage('info')는 navigatePage에서 '다른 사람 보던 중 정보 탭 진입 시 내 정보로 복귀' 로직을 트리거한다.
-    // 특정 프로필을 불러오는 중에는 그 복귀 로직을 막아, 클릭한 대상이 자기 자신으로 덮어쓰이지 않게 한다.
+    // 선택한 프로필을 열 때 내 정보 탭의 자동 갱신을 생략한다.
     suppressInfoSelfReset = true;
     activatePage('info');
     suppressInfoSelfReset = false;

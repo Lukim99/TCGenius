@@ -512,7 +512,7 @@
         if(event.defeated){audio.play('fail',.72);hud.showBanner('전투 패배','도전을 마쳤습니다.');}
         else if(event.bossDefeated){audio.play('clear',.82);hud.showBanner('월드보스 처치','흑막');}
         // 시전하는 동안에는 입력과 갱신을 쉬게 해 전투가 잠시 멈춘다(보스의 반격은 장면이 끝난 뒤에 보인다).
-        if(event.action==='skill'&&renderer.fx&&cast>0)castingUntil=Math.max(castingUntil,performance.now()+cast);
+        if(event.action==='skill'&&!event.berserkCutscene&&renderer.fx&&cast>0)castingUntil=Math.max(castingUntil,performance.now()+cast);
     }
     async function mutate(path,body){if(busy||casting()||rewardDialog.open)return;audio.unlock();busy=true;potionShortcuts.refresh();renderSelection();try{if(syncing)await syncing;const result=await request(path,body||{});const next=result.state||result;applyState(next);(next.events||[]).forEach(presentEvent);if(result.message)addLog(result.message,result.ok?'good':'bad');if(result.ok&&result.event)presentEvent(result.event);if(!result.ok)showNotice(result.message);return result;}catch(error){addLog(error.message,'bad');showNotice(error.message);return{ok:false,message:error.message};}finally{busy=false;potionShortcuts.refresh();renderSelection();}}
     const enterBoss=name=>mutate('/api/worldboss/enter',{bossName:name});

@@ -1,0 +1,187 @@
+[
+  {
+    "category": "cardImage",
+    "file": "카드분리/프레임/광폭카드/광폭카드 5성 배경.png",
+    "sha256": "634964b36f9ed9be22125ac8844eb2f24eaf48a96a0437cf8247d2ed4f29592c"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/프레임/광폭카드/광폭카드 5성 테두리.png",
+    "sha256": "28f485cbdd701bd0040104caea8315f351a1de4a3e651a1b1e9be366172e2f61"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/프레임/광폭카드/광폭카드 6성 배경.png",
+    "sha256": "ac9d393a69cd56fac6fd60057e3ee1d2f57f08f2dbdd8a81f4ec4ff829549c4f"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/프레임/광폭카드/광폭카드 6성 테두리.png",
+    "sha256": "0291682aac79b36047a39ef9451cbf2d24ad4d6d594549d1435f1c06ca66c286"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/프레임/광폭카드/광폭카드 7성 배경.png",
+    "sha256": "91e3c6151285f55b8ca79852dc48029e38f38dcb089312591377312ec7114a50"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/프레임/광폭카드/광폭카드 7성 테두리.png",
+    "sha256": "6716c00da1305ff4f86c5b711a11e8b4ddc25a1b994eb2cff03c593f89f830af"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/프레임/광폭카드/광폭카드 8성 배경.png",
+    "sha256": "787d3e3572ce8996a05d529b6f1226b15fca4b64c1aa6e45aef9ef84f0fcb252"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/프레임/광폭카드/광폭카드 8성 테두리.png",
+    "sha256": "cf1e716f2a0b38fbfb16a652dc4a7009d9a40068203ce25fdf95284b07f1b895"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/프레임/광폭카드/광폭카드 9성 배경.png",
+    "sha256": "2032b896fe759a94251936dfe01e65ee1efc25136a6dac0e288b7f5ad4bc85f1"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/프레임/광폭카드/광폭카드 9성 테두리.png",
+    "sha256": "167c7f2a5c7bc21e2c33e22aa63dc90d97ff146c534931640ea1f09f060d9588"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/프레임/광폭카드/광폭카드 제타 배경.png",
+    "sha256": "56bba373d972afe668a0f34be01badb9083bedf410c91af6fb5bba4b617cdee0"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/프레임/광폭카드/광폭카드 제타 테두리.png",
+    "sha256": "6114dd5bb0395a6f5e07120e548e6a44d84e4fca3e4c28b6b9666f4126c8480c"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/프레임/광폭카드/광폭카드 시그마 배경.png",
+    "sha256": "520b29f579daeda931ee97336366f086479485c86f8fbc5d6431d5cf3cd43bde"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/프레임/광폭카드/광폭카드 시그마 테두리.png",
+    "sha256": "46b8e2438e507ae4011e16553f37b74c6bb5f45c57a4dbba764ec43f843a4433"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/프레임/광폭카드/광폭카드 오메가 배경.png",
+    "sha256": "47d2f616c263d008ae5abeb8d7c813b47a702807c6db25a8de3b4eb9457db184"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/프레임/광폭카드/광폭카드 오메가 테두리.png",
+    "sha256": "2cc114d45d0a2fbd5a025752dfa63eaf835ab1517d8bd866c2b5691da397560c"
+  },
+  {
+    "category": "itemImage",
+    "file": "번들/5성 각성 카드팩.png",
+    "sha256": "66b49f4ecaa5b646c1bf229526fae90e545ca6b03d962693fc9913b474ede4ed"
+  },
+  {
+    "category": "itemImage",
+    "file": "번들/5성 광폭 카드팩.png",
+    "sha256": "0b8b672f98145a37863d788af357e50dd29048136336846e640c54e216465f70"
+  },
+  {
+    "category": "itemImage",
+    "file": "번들/6성 각성 카드팩.png",
+    "sha256": "2d96ec83e696dc53aae8229c2e5d97c0fe1ee10a3ded992399df7bdf567dfb96"
+  },
+  {
+    "category": "itemImage",
+    "file": "번들/6성 광폭 카드팩.png",
+    "sha256": "1608209be31d70f4f0bd062e7268978153b700883b8e4ec31907c90d69cf1893"
+  },
+  {
+    "category": "itemImage",
+    "file": "번들/7성 각성 카드팩.png",
+    "sha256": "2a781ed0cde30b54942830c3bb7591bc8f341ae8d36b2febfb1770599684e767"
+  },
+  {
+    "category": "itemImage",
+    "file": "번들/7성 광폭 카드팩.png",
+    "sha256": "441c2a5ce304da46be88d45f98f771b3985c8e647e3ae9a414647417381bc345"
+  },
+  {
+    "category": "itemImage",
+    "file": "번들/8성 각성 카드팩.png",
+    "sha256": "0934b822b15183bd9d1e4afa836b59872dd45378b712497b23ccbda91f811e58"
+  },
+  {
+    "category": "itemImage",
+    "file": "번들/8성 광폭 카드팩.png",
+    "sha256": "3f812224d3609dd734622e6f48ea5c596bb431c035ca626d56017de04331e352"
+  },
+  {
+    "category": "itemImage",
+    "file": "번들/9성 각성 카드팩.png",
+    "sha256": "a0b06dc8a906b1517e84e4d1578dcead916a6d87196617b4f51938ef10130eaf"
+  },
+  {
+    "category": "itemImage",
+    "file": "번들/9성 광폭 카드팩.png",
+    "sha256": "27198583a7d1677b7873f8c31e6a269d0a49c2bd64ca29087d066c397d307aec"
+  },
+  {
+    "category": "itemImage",
+    "file": "스펙터/광폭모드 스펙터.png",
+    "sha256": "03acbe84db62eb8f9105f50dd4e9f6984e6dbf4e87d2a2df2a23d79d74fcb540"
+  },
+  {
+    "category": "itemImage",
+    "file": "번들/광폭출시기념패키지1.png",
+    "sha256": "562255bb3ffc4bc56ce50a4398d0c59ac6613965e8db5430bb8628a468cca4c2"
+  },
+  {
+    "category": "itemImage",
+    "file": "번들/광폭출시기념패키지2.png",
+    "sha256": "99635c5f02021bd2c35e678ca84e0142f43dcd81bdabb648da47810dea3944ad"
+  },
+  {
+    "category": "itemImage",
+    "file": "번들/광폭출시기념패키지3.png",
+    "sha256": "4c07eed136a4625a3136b87d044ae5238a01f6390cf2540c4ee55b3337070241"
+  },
+  {
+    "category": "itemImage",
+    "file": "번들/미니광폭패키지.png",
+    "sha256": "08a21bc83bd52ac087f5ea758b22d3a4f90adf2741584faee76eedc013c44892"
+  },
+  {
+    "category": "itemImage",
+    "file": "번들/시그마 각성 카드팩.png",
+    "sha256": "273a4b55496bb0d85097c584d10d74913d6b883df8bf546e99afad899e87bee1"
+  },
+  {
+    "category": "itemImage",
+    "file": "번들/시그마 광폭 카드팩.png",
+    "sha256": "b6c3a97f1450fd8353db7a0f00fc6f89f2154f073331d6e10cc74ce6f2b734cd"
+  },
+  {
+    "category": "itemImage",
+    "file": "번들/오메가 각성 카드팩.png",
+    "sha256": "38eaa755c14714618d2906e41f8d8d6be90da74b3702e2c862c85b2e7079df0f"
+  },
+  {
+    "category": "itemImage",
+    "file": "번들/오메가 광폭 카드팩.png",
+    "sha256": "9ce91a315615254561c4d4617bfc84bb5c612ed159e701abe76178ee6ff0e795"
+  },
+  {
+    "category": "itemImage",
+    "file": "번들/제타 각성 카드팩.png",
+    "sha256": "1cbb6e33485418fd153621194cea14b1fb8d73568255397123ca2323d90123c2"
+  },
+  {
+    "category": "itemImage",
+    "file": "번들/제타 광폭 카드팩.png",
+    "sha256": "b9fcedf98da87a676dbb8aa1e54e94f71d19e3a959d50c07aea9961cbcf9f2ba"
+  }
+]

@@ -4029,7 +4029,7 @@ server.get('/api/cards/avatars', requireUser, async (req, res) => {
             uniqueOptions: option.grade === '유니크' ? require('./unique_avatar').OPTIONS.map(({ id, label }) => ({ id, label })) : [],
             selectedAvatarId: card.statSkin === option.name ? card.statAvatarId : card.avatarId,
             statLines: buildAvatarStatLines(option.fashion),
-            imageUrl: getCardImageUrl({ id: Number(card.id), star: Number(card.star || 0), type: card.type || '일반', skin: option.name, specter: card.specter, awakeningSpecter: card.awakeningSpecter }, user),
+            imageUrl: getCardImageUrl({ id: Number(card.id), star: Number(card.star || 0), type: card.type || '일반', skin: option.name, specter: card.specter, awakeningSpecter: card.awakeningSpecter, berserkSpecter: card.berserkSpecter }, user),
             shop: findAvatarShopListing(user, option.name, now)
         }));
         res.json({ avatars, current: typeof card.skin == 'string' ? card.skin : '' });
@@ -5458,7 +5458,8 @@ server.get('/card-image', requireUser, async (req, res) => {
             prestige: req.query.prestige == '1',
             square: req.query.square === '1',
             specter: req.query.specter === '1',
-            awakeningSpecter: req.query.awakeningSpecter === '1'
+            awakeningSpecter: req.query.awakeningSpecter === '1',
+            berserkSpecter: req.query.berserkSpecter === '1'
         };
         const etag = cardComposite.getCardImageEtag(card);
         if (!etag) return res.status(404).end();
@@ -6448,8 +6449,10 @@ function getCardImageUrl(card, user, square = false, characterData) {
     if (!cardComposite.canCompose(spec)) return null;
     const params = ['name=' + encodeURIComponent(spec.name), 'star=' + spec.star, 'type=' + encodeURIComponent(spec.type)];
     if (square) params.push('square=1');
+    else if (type === '광폭') params.push('frame=2');
     if (spec.skin) params.push('skin=' + encodeURIComponent(spec.skin), 'skinArt=2');
     if (spec.prestige) params.push('prestige=1');
+    if (card.berserkSpecter) params.push('berserkSpecter=1');
     if (card.specter) params.push('specter=1');
     if (rpgenius.getCardAwakeningSpecter(card)) params.push('awakeningSpecter=1');
     return '/card-image?' + params.join('&');
@@ -6718,6 +6721,7 @@ function serializeCard(card, user, context) {
         slotEffects: rpgenius.getCardSlotEffectDefinitions(card).map(effect => buildSlotEffectInfo(card, { slot_effect: effect })),
         skills: buildSkillInfo(card, user, context),
         berserkSkill: rpgenius.berserk.definition(card),
+        berserkSpecter: card.berserkSpecter ? { name: card.berserkSpecter, descLines: rpgenius.formatSpecterLines(rpgenius.findSpecterByName(card.berserkSpecter), card.star).slice(1) } : null,
         classInfo,
         awakening: rpgenius.cardAwakening.getDefinition(card) ? {
             descLines: rpgenius.cardAwakening.formatPassive(card).split('\n'),
@@ -7549,6 +7553,24 @@ const SHOP_CURR_IMG = {
     point:  '/item-image?dir=' + encodeURIComponent('화폐') + '&file=' + encodeURIComponent('포인트.png'),
 };
 
+function cardRewardGrade(entry) {
+    let starText, starForImg, exactStar = true;
+    if (entry.display_star != null || entry.star_display != null) {
+        const s = Number(entry.display_star != null ? entry.display_star : entry.star_display);
+        starText = s + '성'; starForImg = Math.max(0, s - 1);
+    } else if (entry.star && typeof entry.star === 'object') {
+        const min = Number(entry.star.min || 1), max = Number(entry.star.max || entry.star.min || 1);
+        starText = (min === max ? min : min + '~' + max) + '성'; starForImg = Math.max(0, min - 1); exactStar = min === max;
+    } else if (entry.range && typeof entry.range === 'object') {
+        const min = Number(entry.range.min || 1), max = Number(entry.range.max || entry.range.min || 1);
+        starText = (min === max ? min : min + '~' + max) + '성'; starForImg = Math.max(0, min - 1); exactStar = min === max;
+    } else {
+        starForImg = Math.max(0, Number(entry.star || 0)); starText = (starForImg + 1) + '성';
+    }
+    if (exactStar && starForImg === 9) starText = '제타';
+    return { starText, starForImg, exactStar };
+}
+
 function buildBundleContents(data) {
     const bundles = rpgenius.getDataCache('Bundle', []);
     const items = rpgenius.getDataCache('Item', []);
@@ -7603,22 +7625,8 @@ function buildBundleContents(data) {
             const characterCards = readJson(CHARACTER_CARDS_PATH, []);
             const cardId = entry.card_id != null ? Number(entry.card_id) : (entry.character_card_id != null ? Number(entry.character_card_id) : (entry.id != null ? Number(entry.id) : -1));
             const cardData = Number.isInteger(cardId) && cardId >= 0 ? characterCards[cardId] : null;
-            // 성급 표기/이미지: 랜덤 범위는 최소 성급 기준 (지급 시 실제 롤은 grantPackReward에서)
-            let starText, starForImg, exactStar = true;
-            if (entry.display_star != null || entry.star_display != null) {
-                const s = Number(entry.display_star != null ? entry.display_star : entry.star_display);
-                starText = s + '성'; starForImg = Math.max(0, s - 1);
-            } else if (entry.star && typeof entry.star === 'object') {
-                const min = Number(entry.star.min || 1), max = Number(entry.star.max || entry.star.min || 1);
-                starText = (min === max ? min : min + '~' + max) + '성'; starForImg = Math.max(0, min - 1); exactStar = min === max;
-            } else if (entry.range && typeof entry.range === 'object') {
-                const min = Number(entry.range.min || 1), max = Number(entry.range.max || entry.range.min || 1);
-                starText = (min === max ? min : min + '~' + max) + '성'; starForImg = Math.max(0, min - 1); exactStar = min === max;
-            } else {
-                starForImg = Math.max(0, Number(entry.star || 0)); starText = (starForImg + 1) + '성';
-            }
+            const { starText, starForImg, exactStar } = cardRewardGrade(entry);
             const cardType = entry.card_type || entry.cardType || '일반';
-            if (exactStar && starForImg === 9) starText = '제타';
             if (!cardData) return shopCatalog.randomCardPreview(starText, cardType, countStr, getItemImageUrl);
             const iconUrl = getCardIconUrl({ id: cardId, star: starForImg, type: cardType, skin: entry.skin ? String(entry.skin) : '' }, { prestige: false });
             const name = exactStar ? rpgenius.formatUserCard({ id: cardId, star: starForImg, type: cardType, skin: entry.skin ? String(entry.skin) : '' }) : '[' + starText + '] ' + (cardType === '일반' ? '' : cardType + ' ') + cardData.name;
@@ -7679,12 +7687,9 @@ function buildDetailRewardDisplay(entry) {
         const cards = readJson(CHARACTER_CARDS_PATH, []);
         const cardId = entry.card_id != null ? Number(entry.card_id) : (entry.character_card_id != null ? Number(entry.character_card_id) : Number(entry.id));
         const data = cards[cardId];
-        let star = 0;
-        if (entry.display_star != null || entry.star_display != null) star = Math.max(0, Number(entry.display_star ?? entry.star_display) - 1);
-        else if (entry.star && typeof entry.star == 'object') star = Math.max(0, Number(entry.star.min || 1) - 1);
-        else if (entry.range && typeof entry.range == 'object') star = Math.max(0, Number(entry.range.min || 1) - 1);
-        else star = Math.max(0, Number(entry.star || 0));
+        const { starText, starForImg: star } = cardRewardGrade(entry);
         const cardType = entry.card_type || entry.cardType || '일반';
+        if (cardId < 0 || Number.isNaN(cardId)) return shopCatalog.randomCardPreview(starText, cardType, count, getItemImageUrl);
         if (!data) return { type: '캐릭터카드', name: '알 수 없는 캐릭터 카드', count, label: '카드' };
         return {
             type: '캐릭터카드',
@@ -7985,7 +7990,7 @@ function readItemUseTarget(user, kind, number) {
     if (kind === 'card') {
         const card = user.inventory && Array.isArray(user.inventory.card) ? user.inventory.card[number - 1] : null;
         const s = card ? serializeCard(card, user) : null;
-        return { total: 0, entry: s ? { name: s.name, starText: s.starText, type: s.type, imageUrl: s.imageUrl, specter: s.specter, awakeningSpecter: s.awakeningSpecter } : null };
+        return { total: 0, entry: s ? { name: s.name, starText: s.starText, type: s.type, imageUrl: s.imageUrl, specter: s.specter, awakeningSpecter: s.awakeningSpecter, berserkSpecter: s.berserkSpecter } : null };
     }
     const list = kind === 'equipment' ? buildInventoryEquipment(user) : buildInventoryPets(user);
     return { total: list.length, entry: list.find(entry => entry.number === number) || null };
@@ -8000,7 +8005,7 @@ function captureItemUseTarget(user, choice) {
         number = buildInventoryEquipment(user).find(entry => entry.artifact?.uid === uid)?.number;
     }
     if (!kind || !Number.isInteger(number) || number < 1) return null;
-    return Object.assign({ kind, number, action: action.type }, readItemUseTarget(user, kind, number));
+    return Object.assign({ kind, number, action: action.type, specterName: action.specterName }, readItemUseTarget(user, kind, number));
 }
 
 function buildItemUseTargetResult(captured, user, upgradeFailed) {
@@ -8009,6 +8014,7 @@ function buildItemUseTargetResult(captured, user, upgradeFailed) {
     const destroyed = captured.kind === 'equipment' && current.total < captured.total;
     const after = destroyed ? null : current.entry;
     const result = { kind: captured.kind, action: captured.action, before: captured.entry, after, destroyed };
+    if (captured.specterName) result.specterName = captured.specterName;
     if (captured.action === '장비강화' || captured.action === '장비강화권') {
         const diff = after ? Number(after.level || 0) - Number(captured.entry.level || 0) : 0;
         result.outcome = destroyed ? 'destroy' : upgradeFailed ? 'down' : diff >= 2 && captured.action === '장비강화' ? 'great' : diff > 0 ? 'success'
@@ -8213,6 +8219,7 @@ function buildShopItemDisplay(shopItem) {
             isAvatar: true
         };
     }
+    if (shopItem.type === '캐릭터카드') return buildDetailRewardDisplay(shopItem);
     if (shopItem.type === '가넷') {
         return { name: '가넷 ' + shopItem.count + '개', iconUrl: SHOP_CURR_IMG.garnet, frameUrl: null, isCurrency: true };
     }
@@ -9745,6 +9752,7 @@ function buildUserProfile(user) {
     const plusStats = _bd.plusStats || {};
     const slotEffects = rpgenius.calculateCardSlotEffects(user);
     const dispStats = applySlotEffectsToStats(stats, slotEffects);
+    dispStats.gold = Number(dispStats.gold || 0) + rpgenius.getGoldPotionBonus(user);
     const cp = rpgenius.calculateCombatPower(user);
     const maxHp = Number(stats.hp || 0);
     const maxMp = Number(stats.mp || 0);

@@ -353,7 +353,7 @@ function findSideSkill(side, skillName) {
 function skillMpCost(side, skill, t = now()) {
     const stats = side.snapshot.stats;
     const slotEffects = side.snapshot.slotEffects;
-    if (skill === berserk.definition(stats.berserkCard)) return stats.kino ? randoCharacters.mentalState(stats, side.runtime, t).value * .60 : 0;
+    if (skill === berserk.definition(stats.berserkCard)) return skill.name === '정신붕괴' ? randoCharacters.mentalState(stats, side.runtime, t).value * .60 : 0;
     if (stats.kino) return randoCharacters.mentalCost(stats, skill);
     return Math.max(0, Math.round(Number(skill.mp_cost || 0) * (1 - Math.min(1, Number(slotEffects.mpCostReduction || 0))) * (1 + Number(stats.mpReduce || 0)) * ilionCards.mpMultiplier(stats, side.runtime, skill.name, t)));
 }

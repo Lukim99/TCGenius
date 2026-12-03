@@ -26,6 +26,7 @@
         '시간 접기': [id('combat', '버프')],
         '판돈 뒤집기': [id('combat', '버프')],
         '헤즈업': [id('combat', '버프')],
+        '광폭모드': [id('combat', '공격력 강화')],
         '자인': [id('combat', '버프'), id('combat', '공격력 강화')],
         '시벌론': [id('combat', '행동 가속')],
         '글버지': [id('combat', '보호막 부여')],
@@ -76,7 +77,7 @@
         '정권': 'target', '빙결': 'target', '피의 맛': 'both', '가속': 'actor', '카운터': 'actor',
         '000': 'target', '럭키펀치': 'target', '갈취': 'target', '카르마': 'target', '자폭': 'actor',
         // 광폭 스킬: 시전에 타격이 있으면 대상, 없으면(강화, 보호막, 지속 효과) 시전자에게 그린다.
-        '유드 베트': 'target', '수성못박기': 'target', '햄이다': 'target', '클라이맥스': 'target', '11수': 'target',
+        '광폭모드': 'actor', '유드 베트': 'target', '수성못박기': 'target', '햄이다': 'target', '클라이맥스': 'target', '11수': 'target',
         '윌리더키드 암살': 'target', '이중인격': 'target', '상트페테르부르크 역설': 'target', '의미있는 도전': 'target', '정신붕괴': 'target',
         '구국의 결단': 'actor', '불사조 : 임계점': 'actor', '남아있는 온기': 'actor', '청정해역': 'actor', '악몽': 'actor', '샷 업': 'actor', '나이트피버': 'actor'
     });

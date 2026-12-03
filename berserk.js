@@ -4,8 +4,13 @@ const cards = require('./DB/RPGenius/CharacterCards.json');
 const skills = require('./DB/RPGenius/Berserk.json');
 const ilion = require('./ilion_cards');
 const rando = require('./rando_characters');
+const attackStats = require('./attack_stats');
+const modeSpecter = require('./DB/RPGenius/Specter.json').specters.find(specter => specter.type === '광폭');
 
 function definition(card) {
+    if (card?.berserkSpecter === modeSpecter.name && cards[card.id] && ['일반', '전직', '각성'].includes(card.type || '일반')) {
+        return modeSpecter.berserkSkill;
+    }
     return card?.type === '광폭' && card.star >= 4 ? skills[cards[card.id]?.name] : null;
 }
 
@@ -14,7 +19,7 @@ function scene(card, name, runtime) {
     if (!skill || skill.name !== name) return null;
     const character = cards[card.id].name;
     const path = '/static/assets/berserk/cutscenes/' + encodeURIComponent(character);
-    return { character, skill: name, url: path + '.webp', posterUrl: path + '-still.webp', duration: skill.cutsceneMs, berserk: true,
+    return { character, skill: name, url: path + '.webp', posterUrl: path + '-still.webp', duration: skills[character].cutsceneMs, berserk: true,
         detail: runtime?.rage?.shown?.skill === name ? runtime.rage.shown : null };
 }
 
@@ -53,6 +58,7 @@ function cast({ stats, runtime, resources, cooldowns, slots, now, target, allies
     const hit = (rate, element, extra = {}, power = s.power) => hits.push({ rawDamage: power * rate, element, extra, label: skill.name });
     const duration = seconds => { s.until = now + seconds * 1000; };
     switch (skill.name) {
+    case '광폭모드': duration(12); break;
     case '유드 베트':
         duration(8); s.echo = 0; s.count = 0; s.previous = 'skill'; hit(val(2, .1)); break;
     case '수성못박기': {
@@ -135,6 +141,7 @@ function spendMp(runtime, amount, now) {
 }
 function liveStats(stats, runtime, now) {
     const s = runtime?.rage;
+    if (active(runtime, '광폭모드', now)) attackStats.addPercent(stats, .15);
     if (s?.dotUntil > now) stats.dotDamage = (stats.dotDamage || 0) + .40 + .03 * s.rank;
     if (active(runtime, '불사조 : 임계점', now) && s.stackUntil > now) {
         stats.finalDamage = (stats.finalDamage || 0) + s.stacks * (.02 + .002 * s.rank);
@@ -154,7 +161,7 @@ function onSkill(runtime, name, now) {
     }
 }
 function cooldown(runtime, name, until, now) {
-    if (name === '불사조' && active(runtime, '불사조 : 임계점', now)) return now + 6000;
+    if (name === '불사조' && active(runtime, '불사조 : 임계점', now)) return now + 4000;
     if (name === '백억이요' && active(runtime, '11수', now)) return Math.max(now, until - 1000);
     return until;
 }
