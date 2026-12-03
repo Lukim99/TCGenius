@@ -176,6 +176,30 @@ test('광폭 변환석은 광폭 카드만 선택해 성급을 유지하고 다�
     assert.ok(rpg.berserk.definition(u.inventory.card[1]));
 });
 
+test('광폭 변환석은 이름의 등급까지만 쓸 수 있고 등급 표시가 없으면 제타 미만에만 쓴다', async () => {
+    await rpg.initRpgeniusData();
+    const items = rpg.getDataCache('Item', []), itemId = name => items.findIndex(item => item?.name === name);
+    // 변환석마다 쓸 수 있는 가장 높은 등급. 8은 9성, 9는 제타, 10은 시그마, 11은 오메가다.
+    for (const [name, top] of [['광폭 캐릭터 변환석', 8], ['제타 광폭 캐릭터 변환석', 9], ['시그마 광폭 캐릭터 변환석', 10], ['오메가 광폭 캐릭터 변환석', 11]]) {
+        const u = new rpg.RPGUser('광폭등급검증' + top, 'rage-stone-' + top);
+        u.inventory.card = [{ id: 0, type: '광폭', star: top + 1 }, { id: 0, type: '광폭', star: top }];
+        rpg.addInventoryItem(u, itemId(name), 2);
+        await rpg.useItem(u, name, 1);
+        assert.deepEqual(rpg.getWebItemUsePending(u).options.map(option => option.value), [2], name);
+        if (top < 11) assert.match(rpg.resolveWebItemUsePending(u, 1), /해당 등급 카드는/, name);
+        assert.match(rpg.resolveWebItemUsePending(u, 2), /변환되었습니다/, name);
+        assert.equal(u.inventory.card[1].star, top);
+        u.inventory.card = [{ id: 0, type: '광폭', star: top + 1 }];
+        if (top < 11) assert.match(await rpg.useItem(u, name, 1), /변환할 광폭 카드가 없습니다/, name);
+    }
+    // 등급 표시가 없는 각성 변환석은 예전처럼 오메가 각성 카드에도 쓸 수 있다.
+    const u = new rpg.RPGUser('각성등급검증', 'awaken-stone');
+    u.inventory.card = [{ id: 0, type: '각성', star: 11 }];
+    rpg.addInventoryItem(u, itemId('각성 캐릭터 변환석'), 1);
+    await rpg.useItem(u, '각성 캐릭터 변환석', 1);
+    assert.match(rpg.resolveWebItemUsePending(u, 1), /변환되었습니다/);
+});
+
 test('샷 업은 고정 덱의 남은 시간을 보존하고 실제 조커 교체에만 제외 효과를 적용한다', t => {
     const deck = require('../ilion_cards');
     const runtime = { ilion: { deck: [{ name: '별', until: 4000 }], balanceHits: 0 } };

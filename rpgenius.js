@@ -3954,6 +3954,10 @@ function removeCharacterCardSlot(user, slotArg) {
 }
 
 const CHARACTER_CONVERT_MAX_STAR = { '제타': 10, '시그마': 11, '오메가': 12 };
+// 각성·광폭 변환석을 쓸 수 있는 등급의 위쪽 경계(이 값 미만). 등급 표시가 없으면 광폭은 제타 미만까지, 각성은 제한이 없다.
+function advancedConvertStarLimit(type, can) {
+    return CHARACTER_CONVERT_MAX_STAR[can] || (type === '광폭' ? 9 : Infinity);
+}
 
 function convertCharacterCard(user, numberArg, confirmedFashion, can) {
     const number = Number(numberArg);
@@ -4048,7 +4052,7 @@ function convertAdvancedCharacterCard(user, numberArg, can, type) {
     const card = getCharacterInventoryCard(user, numberArg);
     if (!card) return '❌ 존재하지 않는 카드 번호입니다.';
     if (card.type !== type) return '❌ ' + type + ' 카드만 ' + type + ' 캐릭터 변환석으로 변환할 수 있습니다.';
-    if (can && Number(card.star || 0) >= CHARACTER_CONVERT_MAX_STAR[can]) return '❌ 해당 등급 카드는 이 ' + type + ' 변환석을 사용할 수 없습니다.';
+    if (Number(card.star || 0) >= advancedConvertStarLimit(type, can)) return '❌ 해당 등급 카드는 이 ' + type + ' 변환석을 사용할 수 없습니다.';
     const candidates = readJson(CHARACTER_CARDS_PATH, []).map((_, id) => id)
         .filter(id => id !== Number(card.id) && cardAwakening.getDefinition({ id, type }));
     if (!candidates.length) return '❌ 변환할 수 있는 다른 ' + type + ' 캐릭터가 없습니다.';
@@ -13821,7 +13825,7 @@ async function useItem(user, itemName, countArg, options = {}) {
         if (['각성캐릭터변환', '광폭캐릭터변환'].includes(item.use)) {
             const type = item.use.slice(0, 2);
             if (useCount !== 1) return '❌ 한 번에 1개만 사용할 수 있습니다.';
-            if (!(user.inventory?.card || []).some(card => card.type === type && (!item.can || Number(card.star || 0) < CHARACTER_CONVERT_MAX_STAR[item.can]))) return '❌ 변환할 ' + type + ' 카드가 없습니다.';
+            if (!(user.inventory?.card || []).some(card => card.type === type && Number(card.star || 0) < advancedConvertStarLimit(type, item.can))) return '❌ 변환할 ' + type + ' 카드가 없습니다.';
         }
         if (item.use == '전직프레스티지' && useCount != 1) return '❌ 한 번에 1개만 사용할 수 있습니다.';
         if (itemId == EQUIPMENT_UPGRADER_ITEM_ID && useCount != 1) return '❌ 한 번에 1개만 사용할 수 있습니다.';
@@ -14284,7 +14288,7 @@ function getWebItemUsePending(user) {
         const type = pending.type.slice(0, 2);
         title = '변환할 ' + type + ' 카드 선택';
         description = '등급과 ' + type + ' 상태를 유지하고 다른 ' + type + ' 캐릭터로 변환합니다. 적용된 아바타는 제거됩니다.';
-        options = makeCardOptions(entry => entry.card.type === type && (!pending.can || Number(entry.card.star || 0) < CHARACTER_CONVERT_MAX_STAR[pending.can]));
+        options = makeCardOptions(entry => entry.card.type === type && Number(entry.card.star || 0) < advancedConvertStarLimit(type, pending.can));
     } else if (pending.type == '전직캐릭터변환') {
         const jobMaxStar = CHARACTER_CONVERT_MAX_STAR[pending.can] || 9;
         title = '변환할 전직 카드 선택';

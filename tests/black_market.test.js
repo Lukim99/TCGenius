@@ -110,10 +110,10 @@ before(async () => {
 });
 after(async () => { Date.now = realNow; await new Promise(resolve => http.close(resolve)); });
 
-test('카드 5~9성 일반·전직·각성과 재화별 요청 아이템을 로테이션한다', () => {
+test('카드 5~9성 일반·전직·각성·광폭과 재화별 요청 아이템을 로테이션한다', () => {
     const cards = cardPool();
     assert.ok(cards.every(card => card.payload.star >= 4 && card.payload.star <= 8));
-    assert.deepEqual([...new Set(cards.map(card => card.payload.type))], ['일반', '전직', '각성']);
+    assert.deepEqual([...new Set(cards.map(card => card.payload.type))], ['일반', '전직', '각성', '광폭']);
     for (const currency of ['gold', 'garnet']) {
         const pool = itemPool(data.Item, currency);
         for (const name of ITEM_NAMES[currency]) assert.ok(pool.some(item => item.name === name), name);

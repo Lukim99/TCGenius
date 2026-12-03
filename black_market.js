@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 const characters = require('./DB/RPGenius/CharacterCards.json');
 const awakening = require('./card_awakening');
+const berserk = require('./berserk');
 
 const SECTORS = [
     { id: 'card-garnet', kind: 'card', currency: 'garnet' },
@@ -18,6 +19,8 @@ const ITEM_NAMES = {
     gold: ['장비 보호권', '캐릭터 변환석', '전직 캐릭터 변환석', '각성 캐릭터 변환석',
         '제타 캐릭터 변환석', '전직 제타 캐릭터 변환석', '제타 각성 캐릭터 변환석',
         '시그마 캐릭터 변환석', '전직 시그마 캐릭터 변환석', '시그마 각성 캐릭터 변환석',
+        '광폭 캐릭터 변환석', '제타 광폭 캐릭터 변환석', '시그마 광폭 캐릭터 변환석', '오메가 광폭 캐릭터 변환석', '광폭의 결정',
+        '용기의 보석', '희생의 보석', '투지의 보석', '권능의 보석', '지혜의 보석', '인내의 보석',
         '보주 상자', '유생의 축복 사용권 (1일)', '루킴의 축복 사용권 (1일)', '지정 캐릭터 변환석 주머니']
 };
 const fail = (message, status = 400) => { throw Object.assign(new Error(message), { status }); };
@@ -63,8 +66,9 @@ function itemPool(items, currency) {
 }
 
 function cardPool(admin = false) {
-    return characters.flatMap((character, id) => ['일반', '전직', '각성'].flatMap(type => {
-        if (type === '전직' && !character.class || type === '각성' && !awakening.getDefinition({ id, type })) return [];
+    return characters.flatMap((character, id) => ['일반', '전직', '각성', '광폭'].flatMap(type => {
+        if (type === '전직' && !character.class || type === '각성' && !awakening.getDefinition({ id, type })
+            || type === '광폭' && !berserk.definition({ id, star: 4, type })) return [];
         const firstStar = admin && type === '일반' ? 0 : 4, lastStar = admin ? 11 : 8;
         return Array.from({ length: lastStar - firstStar + 1 }, (_, index) => ({ payload: { id, star: firstStar + index, type }, count: 1, name: character.name }));
     }));

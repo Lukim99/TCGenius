@@ -6486,6 +6486,7 @@ function getItemIconUrl(item) {
     if (item.name === '아바타 상자') return getItemImageUrl(String(item.type), '아바타 상자.png') || getItemImageUrl(String(item.type), '패션 상자.png');
     if (item.use === '전직프레스티지') return getItemImageUrl(String(item.type), '전직 프레스티지 증표.png');
     if (['제타 각성 캐릭터 변환석', '시그마 각성 캐릭터 변환석'].includes(item.name)) return getItemImageUrl('사용', '각성 캐릭터 변환석.png');
+    if (['제타 광폭 캐릭터 변환석', '시그마 광폭 캐릭터 변환석', '오메가 광폭 캐릭터 변환석'].includes(item.name)) return getItemImageUrl('사용', '광폭 캐릭터 변환석.png');
     const paradiseRewardIcons = { '천상의 회랑 입장권': 'ticket', '천상의 증표': 'heaven-token', '지옥 열쇠': 'hell-key', '화려한 지옥 열쇠': 'hell-key-ornate', '찬란한 지옥 열쇠': 'hell-key-radiant' };
     if (paradiseRewardIcons[item.name]) {
         // 관리자 아이템 이미지를 우선하고, 아직 등록되지 않은 아이템만 기존 낙원 에셋을 사용한다.

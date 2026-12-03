@@ -52,8 +52,8 @@ async function main() {
     const berserkOnly = process.argv.includes('--berserk-stone'), crystalOnly = process.argv.includes('--berserk-crystal');
     const itemsOnly = berserkOnly || crystalOnly || process.argv.includes('--items-only'), keys = crystalOnly ? ['Item', 'Recipe'] : itemsOnly ? ['Item'] : ['Item', 'Shop'];
     const local = names => names.flatMap(name => require('../DB/RPGenius/Item.json').filter(item => item?.name === name));
-    const items = berserkOnly ? local(['광폭 캐릭터 변환석']) : crystalOnly ? local(['광폭의 결정 조각', '광폭의 결정']) : definitions;
-    if (berserkOnly && items.length !== 1) throw new Error('광폭 캐릭터 변환석 정의를 확인하세요.');
+    const items = berserkOnly ? local(['광폭 캐릭터 변환석', '제타 광폭 캐릭터 변환석', '시그마 광폭 캐릭터 변환석', '오메가 광폭 캐릭터 변환석']) : crystalOnly ? local(['광폭의 결정 조각', '광폭의 결정']) : definitions;
+    if (berserkOnly && items.length !== 4) throw new Error('광폭 캐릭터 변환석 정의를 확인하세요.');
     if (crystalOnly && items.length !== 2) throw new Error('광폭의 결정 정의를 확인하세요.');
     const read = async key => (await db.send(new GetCommand({ TableName: 'rpgenius_data', Key: { key }, ConsistentRead: true }))).Item?.data;
     const before = Object.fromEntries(await Promise.all(keys.map(async key => [key, await read(key)])));
