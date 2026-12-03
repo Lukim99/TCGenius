@@ -78,7 +78,7 @@ function run(seconds) {
 }
 const src = { x: .5, y: .45 };
 function layout(mode, withResult) {
-    const sockets = mode === 'awaken' || mode === 'berserk' ? 6 : 0;
+    const sockets = mode === 'awaken' ? 6 : mode === 'berserk' ? 1 : 0;
     return {
         W: 880, H: 720, bar: 52, dais: { x: 440, y: 454, rx: 300, ry: 44 }, core: { x: 440, y: 300 },
         slots: [0, 1, 2].map(i => ({ x: 440 + (i - 1) * 190, y: 320, w: 170, h: 238, url: '/card' + i + '.png' })),

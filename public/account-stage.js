@@ -1119,7 +1119,8 @@
             const entry = el('section', 'as-create-skill');
             entry.append(el('p', 'as-create-kicker', skill.kind), el('h4', '', skill.name));
             const facts = el('div', 'as-create-facts');
-            facts.append(el('span', '', skill.resource + ' ' + skill.cost), el('span', '', '재사용 ' + skill.cooldown));
+            if (skill.resource) facts.appendChild(el('span', '', skill.resource + ' ' + skill.cost));
+            facts.appendChild(el('span', '', '재사용 ' + skill.cooldown));
             entry.appendChild(facts);
             String(skill.description || '').split('\n').filter(Boolean).forEach(line => entry.appendChild(el('p', 'as-create-copy', line)));
             abilities.appendChild(entry);

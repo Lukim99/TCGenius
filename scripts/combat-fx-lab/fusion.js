@@ -33,7 +33,7 @@ module.exports = function fusionLab({ ROOT, json, readBody, debugHook }) {
     const jobView = () => ({ cards: list(card => card.type === '일반' && card.star >= 4), gold: state.gold });
     const awakenView = () => ({ cards: list(card => card.type === '전직' && card.star >= 4), materials: GEMS.map((name, i) => ({ name, itemId: i, count: state.gems[i], required: 1, iconUrl: item('재료', name) })), revision: state.awaken });
     const berserkView = () => ({ cards: list(card => card.type !== '광폭' && card.star >= 4),
-        crystal: { name: '광폭의 결정', count: state.crystal, iconUrl: '/static/assets/berserk/items/' + encodeURIComponent('광폭의 결정.png'), required: 6 },
+        crystal: { name: '광폭의 결정', count: state.crystal, iconUrl: '/static/assets/berserk/items/' + encodeURIComponent('광폭의 결정.png'), required: 1 },
         fragment: { name: '광폭의 결정 조각', count: state.fragment, iconUrl: '/static/assets/berserk/items/' + encodeURIComponent('광폭의 결정 조각.png'), perCrystal: 100, craftable: Math.floor(state.fragment / 100), recipe: '광폭의 결정' },
         revision: state.berserk });
     // 재료를 꺼낸다. 번호가 어긋나지 않게 큰 번호부터 뺀다.
@@ -86,10 +86,10 @@ module.exports = function fusionLab({ ROOT, json, readBody, debugHook }) {
         'GET /api/berserkcombine/cards': () => berserkView(),
         'POST /api/berserkcombine': body => {
             let first;
-            if (state.crystal < 6) return { error: '광폭의 결정이 부족합니다.' };
+            if (state.crystal < 1) return { error: '광폭의 결정이 부족합니다.' };
             const taken = take(body.numbers, picked => { first = picked[0]; return picked.some(card => card.id !== first.id || card.star !== first.star) || ['일반', '전직', '각성'].some(type => !picked.some(card => card.type === type)) ? '같은 캐릭터와 등급의 일반, 전직, 각성 카드가 1장씩 필요합니다.' : null; });
             if (taken.error) return taken;
-            state.crystal -= 6; state.berserk++;
+            state.crystal -= 1; state.berserk++;
             return Object.assign({ ok: true, message: '광폭조합 성공', resultCard: give({ id: first.id, star: first.star, type: '광폭' }) }, berserkView(), { profile: null });
         },
         'POST /api/inventory/craft': body => {

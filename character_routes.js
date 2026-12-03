@@ -80,7 +80,7 @@ function registerCharacterRoutes(server, deps) {
                     cost: Number(skill.mental_cost ?? skill.mp_cost ?? 0), resource: skill.mental_cost != null ? '정신력' : 'MP',
                     cooldown: rpg.formatCooltime(skill.cooltime) } : null;
             }).filter(Boolean)).concat(type === '광폭' && rpg.berserk?.skills[data.name] ? [{
-                name: rpg.berserk.skills[data.name].name, kind: '광폭 스킬', description: rpg.berserk.skills[data.name].desc, cost: 100, resource: '% 충전', cooldown: rpg.formatCooltime(rpg.berserk.skills[data.name].cooltime)
+                name: rpg.berserk.skills[data.name].name, kind: '광폭 스킬', description: rpg.berserk.skills[data.name].desc, cooldown: rpg.formatCooltime(rpg.berserk.skills[data.name].cooltime)
             }] : []),
             passive: ['각성', '광폭'].includes(type) ? rpg.cardAwakening.formatPassive(card) : '',
             effects: rpg.getCardSlotEffectDefinitions(card).map(effect => {

@@ -110,10 +110,10 @@ const EVENT_DICE_END_TS = new Date('2026-07-10T23:59:00+09:00').getTime();
 const POINT_MINE_DROP_CHANCE = 0.10;
 const POINT_MINE_DROP_DAILY_LIMIT = 2;
 const AWAKENING_GEM_NAMES = ['용기의 보석', '희생의 보석', '투지의 보석', '권능의 보석', '지혜의 보석', '인내의 보석'];
-// 광폭조합: 같은 캐릭터의 일반·전직·각성 카드 1장씩과 광폭의 결정 6개. 결정은 조각 100개로 제작한다(Recipe).
+// 광폭조합: 같은 캐릭터의 일반, 전직, 각성 카드 1장씩과 광폭의 결정 1개. 결정은 조각 100개로 제작한다(Recipe).
 const BERSERK_CRYSTAL_NAME = '광폭의 결정';
 const BERSERK_FRAGMENT_NAME = '광폭의 결정 조각';
-const BERSERK_COMBINE_CRYSTALS = 6;
+const BERSERK_COMBINE_CRYSTALS = 1;
 const BERSERK_FRAGMENT_DROP_CHANCE = 0.005;
 const BERSERK_COMBINE_TYPES = ['일반', '전직', '각성'];
 const FRAGMENT_TIERS = {

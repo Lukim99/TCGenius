@@ -235,23 +235,23 @@ test('최상급 편린 한 주기의 보상 1,000회와 141 이상 일반 필드
     });
 });
 
-test('광폭조합은 같은 캐릭터·같은 등급의 일반·전직·각성 1장씩과 결정 6개를 소모하고 잘못된 조합은 차감하지 않는다', async () => {
+test('광폭조합은 같은 캐릭터, 같은 등급의 일반, 전직, 각성 1장씩과 결정 1개를 소모하고 잘못된 조합은 차감하지 않는다', async () => {
     await rpg.initRpgeniusData();
     const items = rpg.getDataCache('Item', []);
     const crystalId = items.findIndex(item => item?.name === rpg.BERSERK_CRYSTAL_NAME);
-    assert.ok(crystalId >= 0 && rpg.BERSERK_COMBINE_CRYSTALS === 6);
+    assert.ok(crystalId >= 0 && rpg.BERSERK_COMBINE_CRYSTALS === 1);
     const user = new rpg.RPGUser('광폭조합검증', 'rage-combine-test');
     const card = (type, star = 4, id = 0) => ({ id, star, type });
     user.inventory.card = [card('일반'), card('전직'), card('각성'), card('각성', 5), card('일반', 4, 1), card('전직')];
-    user.inventory.item = [{ id: crystalId, count: 7 }];
+    user.inventory.item = [{ id: crystalId, count: 2 }];
     const before = structuredClone(user.inventory);
     // 장수 부족, 중복 번호, 없는 번호, 종류 중복, 등급 불일치, 캐릭터 불일치
     for (const numbers of [[1, 2], [1, 1, 3], [1, 2, 9], [1, 2, 6], [1, 2, 4], [5, 2, 3]]) assert.ok(rpg.runBerserkCombine(user, numbers).error, numbers.join());
     assert.deepEqual(user.inventory, before);
-    user.inventory.item[0].count = 5;
-    assert.match(rpg.runBerserkCombine(user, [3, 1, 2]).error, /광폭의 결정 5\/6/);
+    user.inventory.item[0].count = 0;
+    assert.match(rpg.runBerserkCombine(user, [3, 1, 2]).error, /광폭의 결정 0\/1/);
     assert.equal(user.inventory.card.length, 6);
-    user.inventory.item[0].count = 7;
+    user.inventory.item[0].count = 2;
     // 4성 이하는 광폭이 될 수 없다.
     user.inventory.card.push(card('일반', 3), card('전직', 3), card('각성', 3));
     assert.ok(rpg.runBerserkCombine(user, [7, 8, 9]).error);

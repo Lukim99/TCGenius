@@ -1066,24 +1066,18 @@ function openRichModal(title, sub, nodes) {
     $('#modalBg').classList.add('active');
 }
 
-function cardSectionNode(label) {
-    return el('div', { class: 'mc-section' },
-        el('span', { class: 'mc-section-line' }),
-        el('span', { class: 'mc-section-label' }, label),
-        el('span', { class: 'mc-section-line' })
-    );
-}
-
-function skillPanelNode(skill) {
-    return el('div', { class: 'mc-panel skill' },
+// 카드 설명 모달의 한 칸: 종류 표시, 이름, 소모 자원과 재사용 시간, 줄 단위 설명. tone은 칸의 색(job, awaken, berserk, specter).
+function skillPanelNode(skill, kind, tone) {
+    return el('div', { class: 'mc-panel skill' + (tone ? ' ' + tone : '') },
+        el('div', { class: 'mc-kicker' }, kind),
         el('div', { class: 'mc-head' },
             el('span', { class: 'mc-name' }, skill.name),
             el('div', { class: 'mc-chips' },
-                el('span', { class: 'mc-chip mp' }, (skill.resourceLabel || 'MP') + ' ' + comma(skill.mpCost)),
+                skill.mpCost == null ? null : el('span', { class: 'mc-chip mp' }, (skill.resourceLabel || 'MP') + ' ' + comma(skill.mpCost)),
                 el('span', { class: 'mc-chip cd' }, '⏱ ' + skill.cooltimeText)
             )
         ),
-        el('div', { class: 'mc-desc' }, ...(skill.descLines || []).map(d => el('span', null, d)))
+        el('div', { class: 'mc-desc' }, ...(skill.descLines || []).map(line => dexRichText(line)))
     );
 }
 
@@ -1116,26 +1110,23 @@ function mainCardDetailNodes(card) {
     const isJob = card && ['전직', '각성', '광폭'].includes(card.type);
     const nodes = [];
     if (card && card.awakening) {
-        nodes.push(cardSectionNode('각성 패시브'));
-        card.awakening.descLines.forEach(line => nodes.push(el('div', { class: 'mc-desc' }, line)));
+        nodes.push(el('div', { class: 'mc-panel awaken' }, el('div', { class: 'mc-kicker' }, '각성 패시브'),
+            el('div', { class: 'mc-desc' }, ...card.awakening.descLines.map(line => dexRichText(line)))));
     }
     if (card && Array.isArray(card.skills) && card.skills.length > 0) {
-        card.skills.forEach(skill => nodes.push(skillPanelNode(skill)));
+        card.skills.forEach(skill => nodes.push(skillPanelNode(skill, '기본 스킬')));
     }
     // 전직 카드만 전직 스킬을 추가로 사용 (일반 스킬 + 전직 스킬 둘 다)
     if (isJob && card.classInfo && Array.isArray(card.classInfo.skills) && card.classInfo.skills.length > 0) {
-        nodes.push(cardSectionNode('전직'));
-        card.classInfo.skills.forEach(skill => nodes.push(skillPanelNode(skill)));
+        card.classInfo.skills.forEach(skill => nodes.push(skillPanelNode(skill, '궁극기', 'job')));
     }
     if (card?.berserkSkill) {
         const skill = card.berserkSkill;
-        nodes.push(cardSectionNode('광폭 · ' + skill.name),
-            el('div', { class: 'mc-note' }, '충전 100% · 재사용 ' + skill.cooltime / 1000 + '초'),
-            ...skill.desc.split('\n').map(line => el('div', { class: 'mc-desc' }, line)));
+        nodes.push(skillPanelNode({ name: skill.name, cooltimeText: skill.cooltime / 1000 + '초', descLines: skill.desc.split('\n') }, '광폭 스킬', 'berserk'));
     }
     if (card && card.specter) {
-        nodes.push(cardSectionNode('스펙터 · ' + card.specter.name));
-        if (card.specter.skill) nodes.push(skillPanelNode(card.specter.skill));
+        nodes.push(card.specter.skill ? skillPanelNode(card.specter.skill, card.specter.name, 'specter')
+            : el('div', { class: 'mc-panel specter' }, el('div', { class: 'mc-kicker' }, '스펙터'), el('div', { class: 'mc-name' }, card.specter.name)));
     }
     if (card && card.awakeningSpecter) {
         nodes.push(awakeningSpecterPanelNode(card.awakeningSpecter));
@@ -1220,7 +1211,7 @@ function openAvatarDetailModal(av, avatarRef) {
 
 function openMainCardModal(card, avatarRef) {
     const nodes = mainCardDetailNodes(card);
-    openRichModal(card && card.formatted ? cardNameContent(card.formatted) : '메인 캐릭터 카드', card && card.starText ? card.starText + ' · 스킬' : '스킬', nodes);
+    openRichModal(card && card.formatted ? cardNameContent(card.formatted) : '메인 캐릭터 카드', '스킬', nodes);
     if (avatarRef) appendAvatarSection(avatarRef);
 }
 
@@ -5572,8 +5563,9 @@ function renderCharacterDex(grid) {
                     ...(skill.descLines || []).map(line => el('p', null, dexRichText(line))));
             }),
             ...(rage ? [el('section', { class: 'dca-ability' }, el('div', { class: 'dca-kicker' }, '광폭 스킬'),
-                el('h4', null, entry.berserk.skill.name), el('p', null, '충전 100% · 재사용 ' + entry.berserk.skill.cooltime / 1000 + '초'),
-                el('p', null, entry.berserk.skill.desc))] : []),
+                el('h4', null, entry.berserk.skill.name),
+                el('div', { class: 'dca-facts' }, el('span', null, '재사용 ' + entry.berserk.skill.cooltime / 1000 + '초')),
+                ...entry.berserk.skill.desc.split('\n').map(line => el('p', null, dexRichText(line))))] : []),
             ...(awake ? [el('section', { class: 'dca-ability' }, el('h4', null, '각성 패시브'),
                 ...entry.awakening.descLines.map(line => el('p', null, dexRichText(line))))] : []),
             el('section', { class: 'dca-ability dca-effects' }, el('h4', null, '고유 슬롯 효과'),

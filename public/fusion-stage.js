@@ -15,7 +15,7 @@
         combine: { page: 'combine', tab: '카드', go: '조합', bg: 'sanctum', dais: [.5, .651, .335, .042], sockets: 0, url: '/api/combine/cards', post: '/api/combine', done: '조합 성공' },
         job: { page: 'jobcombine', tab: '전직', go: '전직', bg: 'oath', dais: [.5, .70, .30, .034], sockets: 0, url: '/api/jobcombine/cards', post: '/api/jobcombine', done: '전직 완료' },
         awaken: { page: 'awakeningcombine', tab: '각성', go: '각성', bg: 'observatory', dais: [.5, .70, .288, .043], sockets: 6, url: '/api/awakeningcombine/cards', post: '/api/awakeningcombine', done: '각성 완료' },
-        berserk: { page: 'berserkcombine', tab: '광폭', go: '광폭', bg: 'pit', dais: [.5, .70, .353, .049], sockets: 6, url: '/api/berserkcombine/cards', post: '/api/berserkcombine', done: '광폭 완료' }
+        berserk: { page: 'berserkcombine', tab: '광폭', go: '광폭', bg: 'pit', dais: [.5, .70, .353, .049], sockets: 1, url: '/api/berserkcombine/cards', post: '/api/berserkcombine', done: '광폭 완료' }
     };
     const ORDER = ['combine', 'job', 'awaken', 'berserk'], TYPES = ['일반', '전직', '각성'];
     const SVG = 'http://www.w3.org/2000/svg';
@@ -122,6 +122,8 @@
             const a = Math.PI * (1 - (i + .5) / cfg.sockets);
             return { x: dais.x + Math.cos(a) * reach, y: dais.y + Math.sin(a) * dais.ry * 1.7 + r * .5, r };
         });
+        // 결정 자리 하나(광폭)는 받침 앞 한가운데라 좁은 화면에서 아래 계기에 가려진다: 계기 위로 올린다.
+        if (sockets.length === 1) sockets[0].y = Math.min(sockets[0].y, M.el.hud.offsetTop - r - 4);
         return { W, H, bar, dais, slots, sockets, core: { x: dais.x, y: floor - ch * .58 }, result: { x: dais.x, y: floor - rh / 2, w: rh * RATIO, h: rh },
             image: { x: W / 2 - d[0] * IMAGE[0] * scale, y: anchor - d[1] * IMAGE[1] * scale, w: IMAGE[0] * scale, h: IMAGE[1] * scale } };
     }

@@ -270,19 +270,17 @@
             S.shake(8 + b * 5, .2, t);
             S.shape('glow', { x: c.x, y: c.y, w: u * 1.6, h: u * 1.6, color: m.tone, alpha: .22 + b * .06, p0: 1.2, z: 2 }, t).to({ alpha: 0 }, .34, 'out').end();
             nodes.forEach((node, i) => { if (node) node.at(t).to({ size: L.slots[i].h * 1.13, chroma: .012 }, .06, 'out').to({ size: L.slots[i].h * 1.04, chroma: 0 }, .22, 'out'); });
-            // 결정이 두 개씩 깨져 번개가 카드를 친다.
-            [b * 2, b * 2 + 1].forEach((index, n) => {
-                const socket = L.sockets[index], target = L.slots[(index + b) % L.slots.length];
-                if (!socket) return;
-                const stone = gem(S, socket, null, 0);
-                if (stone) stone.at(t).to({ flash: 1, size: socket.r * 2.6 }, .05, 'out').to({ alpha: 0, dis: 1 }, .1).end();
-                K.shards(S, socket.x, socket.y, 9, m.tone, t + .03, { speed: .7, color2: m.deep });
-                if (target) K.bolt(S, socket.x, socket.y, target.x, target.y - target.h * .1, m.tone, t + .04 + n * .03, { color2: m.deep, width: u * .04, flashes: 2 });
-                if (!n) S.sfx('ice_crack', t + .03, { vol: .55, cool: 0 });
-            });
         });
-        // 깨지지 않고 남은 결정이 없게, 맥박에 들지 못한 자리도 맺음에서 사라진다.
-        L.sockets.slice(beats.length * 2).forEach(socket => { const stone = gem(S, socket, null, 0); if (stone) stone.at(T - .3).to({ alpha: 0 }, .2).end(); });
+        // 결정은 맥박마다 달아오르다가 마지막 맥박에 깨지고, 번개가 세 카드를 한꺼번에 친다.
+        L.sockets.forEach(socket => {
+            const stone = gem(S, socket, null, 0), last = beats[beats.length - 1];
+            if (!stone) return;
+            beats.slice(0, -1).forEach(t => stone.at(t).to({ size: socket.r * 2.6, flash: .6 }, .06, 'out').to({ size: socket.r * 2.1, flash: 0 }, .22, 'out'));
+            stone.at(last).to({ flash: 1, size: socket.r * 3 }, .05, 'out').to({ alpha: 0, dis: 1 }, .1).end();
+            K.shards(S, socket.x, socket.y, 14, m.tone, last + .03, { speed: .7, color2: m.deep });
+            L.slots.forEach((slot, n) => K.bolt(S, socket.x, socket.y, slot.x, slot.y - slot.h * .1, m.tone, last + .04 + n * .03, { color2: m.deep, width: u * .04, flashes: 2 }));
+            S.sfx('ice_crack', last + .03, { vol: .55, cool: 0 });
+        });
         collapse(S, L, m, T, { twist: .4, arcs: 1 });
     });
 

@@ -2008,7 +2008,7 @@ server.post('/api/awakeningcombine', requireUser, async (req, res) => {
     }
 });
 
-// 광폭조합: 같은 캐릭터·같은 등급의 일반·전직·각성 카드 1장씩과 광폭의 결정 6개. 결정은 조각으로 제작한다(/api/inventory/craft).
+// 광폭조합: 같은 캐릭터, 같은 등급의 일반, 전직, 각성 카드 1장씩과 광폭의 결정 1개. 결정은 조각으로 제작한다(/api/inventory/craft).
 function buildBerserkCombineView(user) {
     const context = { stats: rpgenius.calculateUserStats(user), slotEffects: rpgenius.calculateCardSlotEffects(user),
         characterCards: readJson(CHARACTER_CARDS_PATH, []), skills: readJson(path.join(__dirname, 'DB', 'RPGenius', 'Skills.json'), []) };
