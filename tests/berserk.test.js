@@ -263,12 +263,12 @@ test('광폭조합은 같은 캐릭터·같은 등급의 일반·전직·각성 
     assert.equal(rpg.getBerserkMaterials(user).crystal.count, 1);
 });
 
-test('광폭의 결정 조각은 일반 사냥에서 1%에 드랍률 보정을 곱해 떨어지고 100개로 결정 1개를 제작한다', async t => {
+test('광폭의 결정 조각은 일반 사냥에서 0.5%에 드랍률 보정을 곱해 떨어지고 100개로 결정 1개를 제작한다', async t => {
     await rpg.initRpgeniusData();
     const items = rpg.getDataCache('Item', []);
     const fragmentId = items.findIndex(item => item?.name === rpg.BERSERK_FRAGMENT_NAME);
     const count = (user, id) => (user.inventory.item.find(entry => entry.id === id) || { count: 0 }).count;
-    assert.ok(fragmentId >= 0 && rpg.BERSERK_FRAGMENT_DROP_CHANCE === .01);
+    assert.ok(fragmentId >= 0 && rpg.BERSERK_FRAGMENT_DROP_CHANCE === .005);
     const user = new rpg.RPGUser('광폭조각검증', 'rage-fragment-test');
     user.main_card = { id: 0, type: '일반', star: 7 };
     const dungeon = rpg.getRegularFieldDungeons().find(field => field.requireLevel === 131);
@@ -278,15 +278,15 @@ test('광폭의 결정 조각은 일반 사냥에서 1%에 드랍률 보정을 �
         rpg.buildHuntResult(user, dungeon, dungeon.hp * 5, { hitCount: 1, disableCritical: true, disableEquipmentBonusDamage: true, isBotAutoAttack: true });
         rpg.clearFieldRuntimeTimers(user.name);
     };
-    // 다른 사냥 드랍처럼 1%에 아이템 드랍률과 레벨 차 보정(제 레벨 사냥터 1.2배)을 곱한다: 1.2%.
-    let roll = .0119;
+    // 다른 사냥 드랍처럼 0.5%에 아이템 드랍률과 레벨 차 보정(제 레벨 사냥터 1.2배)을 곱한다: 0.6%.
+    let roll = .0059;
     t.mock.method(Math, 'random', () => roll);
     hunt();
     assert.equal(count(user, fragmentId), 1);
-    roll = .012; hunt();
+    roll = .006; hunt();
     assert.equal(count(user, fragmentId), 1);
-    // 아이템 드랍률 +10%(루킴의 축복)면 1.32%: 0.0125는 축복이 있을 때만 떨어진다.
-    roll = .0125; hunt();
+    // 아이템 드랍률 +10%(루킴의 축복)면 0.66%: 0.0063은 축복이 있을 때만 떨어진다.
+    roll = .0063; hunt();
     assert.equal(count(user, fragmentId), 1);
     user.blessings.rukim = Date.now() + 60_000; hunt();
     assert.equal(count(user, fragmentId), 2);

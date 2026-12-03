@@ -114,7 +114,7 @@ const AWAKENING_GEM_NAMES = ['용기의 보석', '희생의 보석', '투지의 
 const BERSERK_CRYSTAL_NAME = '광폭의 결정';
 const BERSERK_FRAGMENT_NAME = '광폭의 결정 조각';
 const BERSERK_COMBINE_CRYSTALS = 6;
-const BERSERK_FRAGMENT_DROP_CHANCE = 0.01;
+const BERSERK_FRAGMENT_DROP_CHANCE = 0.005;
 const BERSERK_COMBINE_TYPES = ['일반', '전직', '각성'];
 const FRAGMENT_TIERS = {
     low: {

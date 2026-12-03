@@ -47,11 +47,11 @@
 
 | 아이템 | 얻는 길 | 거래 |
 | --- | --- | --- |
-| 광폭의 결정 조각 | 일반 사냥에서 몬스터를 잡을 때 1%. 다른 사냥 드랍과 같이 아이템 드랍률 증가와 레벨 차 보정(0.7~1.2배)을 곱한다. | 가능 |
+| 광폭의 결정 조각 | 일반 사냥에서 몬스터를 잡을 때 0.5%. 다른 사냥 드랍과 같이 아이템 드랍률 증가와 레벨 차 보정(0.7~1.2배)을 곱한다. | 가능 |
 | 광폭의 결정 | 조각 100개로 1개 제작(제작식 `광폭의 결정`). 조합 화면의 `결정 제작` 단추나 인벤토리 제작에서 만든다. | 가능 |
 
 - 서버: `GET /api/berserkcombine/cards`(쓸 수 있는 카드, 결정과 조각 수, 제작 가능 여부, revision), `POST /api/berserkcombine { numbers, revision, requestId }`. 판정과 재료 차감은 `rpgenius.js`의 `runBerserkCombine`이 한다. 같은 `requestId`를 다시 보내면 재료를 더 쓰지 않고 처음 결과를 돌려준다.
-- 드랍: `BERSERK_FRAGMENT_DROP_CHANCE`(0.01) × 아이템 드랍률 × 레벨 차 보정. 이름과 수치(`BERSERK_CRYSTAL_NAME`, `BERSERK_FRAGMENT_NAME`, `BERSERK_COMBINE_CRYSTALS`)는 `rpgenius.js` 위쪽에 있다.
+- 드랍: `BERSERK_FRAGMENT_DROP_CHANCE`(0.005) × 아이템 드랍률 × 레벨 차 보정. 이름과 수치(`BERSERK_CRYSTAL_NAME`, `BERSERK_FRAGMENT_NAME`, `BERSERK_COMBINE_CRYSTALS`)는 `rpgenius.js` 위쪽에 있다.
 - 운영 등록: 조각과 결정, 제작식은 운영 데이터(DynamoDB `rpgenius_data`의 Item, Recipe)에 있어야 한다. `node scripts/register_character_items.js --berserk-crystal`은 추가될 두 아이템과 제작식 하나를 보여 주기만 하고, `--apply`를 함께 주면 없는 것만 등록한다. 이미 있는 같은 이름의 설정은 건드리지 않는다.
 - 아이콘: `public/assets/berserk/items/광폭의 결정.png`, `광폭의 결정 조각.png`. 기존 영혼석 아이콘과 같은 여백(그림이 칸의 72%쯤)으로 맞췄다.
 - 화면: 조합 무대의 광폭 탭. 구조는 [전투 연출 문서](combat-fx.md)의 "조합 무대"에 있다.
