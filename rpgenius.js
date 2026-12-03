@@ -699,7 +699,7 @@ async function saveRpgeniusDataEntry(key, data, options) {
             previous = rpgeniusDataCache.Shop || {};
             if (shopCatalog.shopCatalogRevision(shopCatalog.readShopCatalog(previous)) != options.revision) throw conflict();
         }
-        shopCatalog.validateShopCatalog(data, shopCatalog.readShopCatalog(previous));
+        shopCatalog.validateShopCatalog(data, shopCatalog.readShopCatalog(previous), getDataCache('Equipment', {}));
         try {
             await docClient.send(new PutCommand({
                 TableName: DATA_TABLE_NAME, Item: { key, data },
@@ -10310,7 +10310,8 @@ function formatEquipmentInventory(user) {
 function formatShopItem(shopItem) {
     const items = getDataCache('Item', []);
     const characterCards = readJson(CHARACTER_CARDS_PATH, []);
-    if (shopItem.type === '아티팩트') { const data = getEquipmentData('artifact', shopItem.artifact_id); return '<' + data.rarity + '> ' + data.name + ' x' + comma(shopItem.count); }
+    const gear = shopCatalog.equipmentProduct(shopItem, getDataCache('Equipment', {}));
+    if (gear) return gear.data ? '<' + gear.data.rarity + '> ' + gear.data.name + ' x' + comma(shopItem.count ?? 1) : '등록되지 않은 ' + shopItem.type;
     if (shopItem.type == '아이템') {
         const item = items[shopItem.item_id];
         const itemName = item ? item.name : '알 수 없는 아이템';
@@ -14286,7 +14287,10 @@ async function purchaseShopItem(user, shopType, indexArg, countArg, _out) {
     if (typeof limits.weekly == 'number' && remaining.weekly < count) return '❌ 이번 주 구매 제한을 초과합니다. (잔여 ' + comma(remaining.weekly) + '/' + comma(limits.weekly) + ')';
     if (typeof limits.monthly == 'number' && remaining.monthly < count) return '❌ 이번 달 구매 제한을 초과합니다. (잔여 ' + comma(remaining.monthly) + '/' + comma(limits.monthly) + ')';
     if (typeof limits.global == 'number' && remaining.global < count) return '❌ 전체 구매 제한을 초과합니다. (잔여 ' + comma(remaining.global) + '/' + comma(limits.global) + ')';
-    if (shopItem.type === '아티팩트' && !getEquipmentData('artifact', shopItem.artifact_id)?.artifact) return '❌ 아티팩트 운영 정의를 확인해주세요.';
+    const gear = shopCatalog.equipmentProduct(shopItem, getDataCache('Equipment', {}));
+    if (gear && (!gear.data || !Number.isSafeInteger(shopItem.count ?? 1) || (shopItem.count ?? 1) < 1)) return '❌ 장비 상품과 지급 수량을 확인해주세요.';
+    if (gear && (count > 999 || !Number.isSafeInteger((shopItem.count ?? 1) * count))) return '❌ 장비 구매 수량이 올바르지 않습니다.';
+    if (shopItem.type === '아이템' && !getDataCache('Item', [])[shopItem.item_id]) return '❌ 상품에 등록된 아이템을 확인해주세요.';
     if (shopItem.type == '캐릭터카드') {
         const grantCount = Number(shopItem.count || 1) * count;
         if (!buildCharacterCardReward(shopItem)) return '❌ 처리할 수 없는 상품입니다.';
@@ -14365,8 +14369,8 @@ async function purchaseShopItem(user, shopType, indexArg, countArg, _out) {
                 if (_out) { _out.bundleGranted = result.summary; _out.grantedCards = result.cards; }
             }
         }
-    } else if (shopItem.type === '아티팩트') {
-        for (let i = 0; i < Number(shopItem.count || 1) * count; i++) addEquipmentInventory(user, 'artifact', shopItem.artifact_id);
+    } else if (gear) {
+        for (let i = 0; i < (shopItem.count ?? 1) * count; i++) addEquipmentInventory(user, gear.slot, gear.id);
     } else if (shopItem.type == '캐릭터카드') {
         if (!user.inventory) user.inventory = { card: [], item: [], equipment: [] };
         if (!Array.isArray(user.inventory.card)) user.inventory.card = [];
@@ -14399,7 +14403,7 @@ async function purchaseShopItem(user, shopType, indexArg, countArg, _out) {
         catch (error) { console.error('[raid shop] purchase:', error.name); return '❌ 보유 정보가 변경되었거나 저장하지 못했습니다. 상점을 다시 불러와주세요.'; }
     } else {
         const saved = await user.save();
-        if (shopItem.price.goods === 'point' && !saved?.success) return '❌ 구매 저장을 확인하지 못했습니다. 상점을 다시 불러와주세요.';
+        if ((gear || shopItem.price.goods === 'point') && !saved?.success) return '❌ 구매 저장을 확인하지 못했습니다. 상점을 다시 불러와주세요.';
     }
     if (typeof limits.global == 'number') {
         try { await addShopGlobalCount(shopItem.shopId, count); } catch (e) { console.error('[shop] global counter 저장 실패: ' + e.message); }

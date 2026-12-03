@@ -5636,7 +5636,7 @@ server.get('/api/lookup/items', requireAdmin, (req, res) => {
 
 server.get('/api/lookup/equipment', requireAdmin, (req, res) => {
     const eq = rpgenius.getDataCache('Equipment', {});
-    const pack = list => (list || []).map((e, id) => e ? { id, name: e.name, rarity: e.rarity } : null).filter(Boolean);
+    const pack = list => (list || []).map((e, id) => e ? { id, name: e.name, rarity: e.rarity, iconUrl: getEquipmentIconUrl(e) } : null).filter(Boolean);
     res.json({ weapon: pack(eq.weapon), hat: pack(eq.hat), armor: pack(eq.armor), pants: pack(eq.pants), shoes: pack(eq.shoes), accessory: pack(eq.accessory), support: pack(eq.support), artifact: pack(eq.artifact) });
 });
 
@@ -8104,7 +8104,12 @@ function buildItemChoiceOptions(item) {
 }
 
 function buildShopItemDisplay(shopItem) {
-    if (shopItem.type === '아티팩트') { const data = getEquipmentData('artifact', shopItem.artifact_id); return { name: '[' + data.rarity + ']아티팩트', iconUrl: getEquipmentIconUrl(data), frameUrl: getAuctionFrameUrl('equipment', data.rarity) }; }
+    const gear = shopCatalog.equipmentProduct(shopItem, rpgenius.getDataCache('Equipment', {}));
+    if (gear) {
+        if (!gear.data) return { name: '등록되지 않은 ' + shopItem.type, iconUrl: null, frameUrl: null };
+        const { name, rarity } = gear.data;
+        return { name: '[' + rarity + '] ' + name + (shopItem.count > 1 ? ' x' + shopItem.count : ''), iconUrl: getEquipmentIconUrl(gear.data), frameUrl: getAuctionFrameUrl('equipment', rarity) };
+    }
     const items = rpgenius.getDataCache('Item', []);
     if (shopItem.type === '아이템') {
         const data = items[shopItem.item_id];

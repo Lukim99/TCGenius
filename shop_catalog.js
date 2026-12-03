@@ -1,4 +1,5 @@
 const { randomUUID, createHash } = require('crypto');
+const { GRADES: artifactGrades } = require('./artifacts');
 
 const ITEM_RECORDS = '@items';
 const RESERVED_GROUPS = new Set([ITEM_RECORDS, '__proto__', 'constructor', 'prototype']);
@@ -28,7 +29,20 @@ function purchaseScope(product, items) {
     return product?.type === '아이템' && items?.[product.item_id]?.name === '초보자 지원 패키지' ? 'character' : 'account';
 }
 
-function validateShopCatalog(shops, previous) {
+const equipmentSlots = new Map(Object.entries({
+    무기: 'weapon', 모자: 'hat', 갑옷: 'armor', 하의: 'pants', 신발: 'shoes', 장신구: 'accessory', 보조: 'support', 아티팩트: 'artifact'
+}));
+
+function equipmentProduct(product, definitions) {
+    const slot = equipmentSlots.get(product.type);
+    if (!slot) return null;
+    const id = product[slot + '_id'];
+    const equipment = Number.isSafeInteger(id) && id >= 0 ? definitions?.[slot]?.[id] : null;
+    const data = equipment?.name && (slot !== 'artifact' || (equipment.artifact && Object.hasOwn(artifactGrades, equipment.rarity))) ? equipment : null;
+    return { slot, id, data };
+}
+
+function validateShopCatalog(shops, previous, equipment) {
     if (!shops || typeof shops != 'object' || Array.isArray(shops)) throw new Error('Shop 데이터는 상점별 상품 목록이어야 합니다.');
     const knownIds = previous && new Set(Object.values(previous).flat().map(item => item.shopId));
     const seen = new Set();
@@ -38,6 +52,15 @@ function validateShopCatalog(shops, previous) {
             if (!item || typeof item != 'object' || Array.isArray(item)) throw new Error('올바르지 않은 상점 상품입니다.');
             if (item.purchaseScope !== undefined && !['account', 'character'].includes(item.purchaseScope)) throw new Error('구매 제한 단위는 계정 또는 캐릭터여야 합니다.');
             shopRecordAddress(item.shopId);
+            if (equipment) {
+                const gear = equipmentProduct(item, equipment);
+                if (gear && (!gear.data || !Number.isSafeInteger(item.count ?? 1) || (item.count ?? 1) < 1)) {
+                    throw Object.assign(new Error(shopType + ' 상점의 ' + item.type + ' 상품과 지급 수량을 확인해주세요.'), { status: 400 });
+                }
+                if (item.type === '아이템' && item.item_id == null && [...equipmentSlots.values()].some(slot => item[slot + '_id'] != null)) {
+                    throw Object.assign(new Error('장비가 아이템으로 변경되었습니다. 상점을 다시 불러와주세요.'), { status: 400 });
+                }
+            }
             if (seen.has(item.shopId)) throw new Error('상품 ID가 중복되었습니다. 새 상품에는 새로운 ID가 필요합니다.');
             if (knownIds && item.shopId.startsWith('legacy.') && !knownIds.has(item.shopId)) throw new Error('기존 상품 ID가 일치하지 않습니다. 상점을 다시 불러와주세요.');
             seen.add(item.shopId);
@@ -87,4 +110,4 @@ function randomCardPreview(starText, cardType, count, imageUrl) {
         iconUrl: pack || imageUrl('가챠', '카드팩 상자.png') };
 }
 
-module.exports = { purchaseScope, newShopItemId, legacyShopItemId, shopRecordAddress, readShopCatalog, validateShopCatalog, shopCatalogRevision, resetShopRecords, randomCardPreview };
+module.exports = { purchaseScope, newShopItemId, legacyShopItemId, shopRecordAddress, readShopCatalog, validateShopCatalog, shopCatalogRevision, resetShopRecords, randomCardPreview, equipmentProduct };

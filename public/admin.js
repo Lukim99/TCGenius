@@ -920,7 +920,17 @@ let shopData = {};
 let shopCurrentType = null;
 const shopSelected = new Set();
 let shopResetBusy = false;
+const shopEquipmentSlots = new Map(EQUIPMENT_SLOT_DEFS.map(([key, label]) => [label, key]));
+const shopProductTypes = ['아이템', '캐릭터카드', '아바타', ...shopEquipmentSlots.keys(), '가넷', '골드', '마일리지'];
+function shopEquipment(entry) {
+    const slot = shopEquipmentSlots.get(entry.type);
+    return LOOKUP.equipment?.[slot]?.find(eq => eq.id === entry[slot + '_id']);
+}
 function shopProductName(entry) {
+    if (shopEquipmentSlots.has(entry.type)) {
+        const eq = shopEquipment(entry);
+        return eq ? '[' + eq.rarity + '] ' + eq.name : entry.type + ' 선택';
+    }
     if (entry.type === '아이템') return (LOOKUP.items || []).find(item => item.id === entry.item_id)?.name || '아이템 선택';
     if (entry.type === '아바타') return entry.fashion || '아바타 선택';
     return entry.type;
@@ -973,7 +983,8 @@ function shopEntryRow(entry, displayIndex, onDelete) {
         wrap.classList.toggle('selected', selected.checked); syncShopSelection();
     } });
     const productName = el('span', null, shopProductName(entry));
-    const item = entry.type === '아이템' ? (LOOKUP.items || []).find(it => it.id === entry.item_id) : (LOOKUP.fashion || []).find(it => it.name === entry.fashion);
+    const item = entry.type === '아이템' ? (LOOKUP.items || []).find(it => it.id === entry.item_id)
+        : entry.type === '아바타' ? (LOOKUP.fashion || []).find(it => it.name === entry.fashion) : shopEquipment(entry);
     wrap.appendChild(el('div', { class: 'card-head' },
         el('div', { class: 'card-title' }, selected, el('span', { class: 'tag' }, displayIndex + '번'), imageThumb(item?.iconUrl || item?.imageUrl, shopProductName(entry)), productName),
         el('div', { class: 'actions' },
@@ -983,8 +994,7 @@ function shopEntryRow(entry, displayIndex, onDelete) {
     // 상품
     const head = el('div', { class: 'entry shop-product-fields' });
     const sel = el('select');
-    ['아이템', '캐릭터카드', '아바타', '가넷', '골드', '마일리지'].forEach(t => sel.appendChild(el('option', { value: t }, t)));
-    if (!['아이템', '캐릭터카드', '아바타', '가넷', '골드', '마일리지'].includes(entry.type)) entry.type = '아이템';
+    for (const type of new Set([...shopProductTypes, entry.type])) sel.appendChild(el('option', { value: type }, type));
     sel.value = entry.type;
     const target = el('span', { class: 'shop-target', style: { flex: '1', minWidth: '180px', display: 'flex' } });
     const cnt = el('input', { class: 'nf', type: 'number', value: entry.count, style: { width: '100px' }, oninput: () => entry.count = Number(cnt.value) });
@@ -1001,14 +1011,17 @@ function shopEntryRow(entry, displayIndex, onDelete) {
                     btn.appendChild(it ? document.createTextNode('#' + it.id + ' ' + it.name) : el('span', { class: 'ph' }, '없는 아이템 #' + entry.item_id));
                 } else btn.innerHTML = '<span class="ph">아이템 선택...</span>';
             };
-            btn.onclick = () => pickItem(it => { entry.item_id = it.id; ['card_id', 'character_card_id', 'id', 'display_star', 'star_display', 'star', 'range', 'card_type', 'cardType', 'skin', 'pet_id', 'fashion'].forEach(k => delete entry[k]); renderShop(); });
+            btn.onclick = () => pickItem(it => { entry.item_id = it.id; renderShop(); });
             refresh(); target.appendChild(btn);
+        } else if (shopEquipmentSlots.has(entry.type)) {
+            const slot = shopEquipmentSlots.get(entry.type);
+            target.appendChild(el('button', { class: 'pickbtn', type: 'button', onclick: () => pickEquipment(slot, eq => {
+                entry[slot + '_id'] = eq.id;
+                renderShop();
+            }) }, shopProductName(entry)));
         } else if (entry.type === '캐릭터카드') {
-            delete entry.item_id;
-            delete entry.fashion;
             target.appendChild(cardTargetControls(entry));
         } else if (entry.type === '아바타') {
-            ['item_id', 'card_id', 'character_card_id', 'id', 'display_star', 'star_display', 'star', 'range', 'card_type', 'cardType', 'skin', 'pet_id'].forEach(k => delete entry[k]);
             entry.count = 1;
             cnt.value = 1;
             const avatarSel = el('select', { style: { flex: '1', minWidth: '150px' } });
@@ -1031,11 +1044,15 @@ function shopEntryRow(entry, displayIndex, onDelete) {
             refresh();
             target.appendChild(avatarSel);
         } else {
-            ['item_id', 'card_id', 'character_card_id', 'id', 'display_star', 'star_display', 'star', 'range', 'card_type', 'cardType', 'skin', 'pet_id', 'fashion'].forEach(k => delete entry[k]);
             target.appendChild(el('span', { class: 'muted', style: { padding: '6px 4px' } }, '(' + entry.type + ' 지급)'));
         }
     }
-    sel.onchange = () => { entry.type = sel.value; paintTarget(); productName.textContent = shopProductName(entry); };
+    sel.onchange = () => {
+        for (const key of ['item_id', 'card_id', 'character_card_id', 'id', 'display_star', 'star_display', 'star', 'range', 'card_type', 'cardType', 'skin', 'pet_id', 'fashion']) delete entry[key];
+        for (const slot of EQUIPMENT_SLOT_KEYS) delete entry[slot + '_id'];
+        entry.type = sel.value;
+        renderShop();
+    };
     head.appendChild(el('label', { class: 'shop-field' }, '상품 종류', sel));
     head.appendChild(target);
     head.appendChild(el('label', { class: 'shop-field' }, '수량', cnt));
@@ -1134,7 +1151,7 @@ $('#shopDelType').onclick = async () => {
     if (!(await showConfirm("'" + shopCurrentType + "' 상점을 삭제합니까? (포함된 모든 상품이 삭제됩니다)"))) return;
     delete shopData[shopCurrentType]; shopCurrentType = null; renderShopTypes(); renderShop();
 };
-$('#shopReload').onclick = async () => { try { await Promise.all([getItems(), getFashion()]); shopData = (await loadKey('Shop')) || {}; shopSelected.clear(); renderShopTypes(); renderShop(); $('#shopStatus').textContent = '불러오기 완료'; } catch (e) { toast(e.message, false); } };
+$('#shopReload').onclick = async () => { try { await Promise.all([getItems(), getFashion(), getEquipment()]); shopData = (await loadKey('Shop')) || {}; shopSelected.clear(); renderShopTypes(); renderShop(); $('#shopStatus').textContent = '불러오기 완료'; } catch (e) { toast(e.message, false); } };
 $('#shopSave').onclick = async () => { if (!(await showConfirm('Shop 데이터를 저장합니다. 계속?'))) return; try { await saveKey('Shop', shopData); toast('✅ Shop 저장 완료'); } catch (e) { toast(e.message, false); } };
 TAB_LOADERS.shop = () => $('#shopReload').click();
 
@@ -2185,11 +2202,8 @@ function equipCard(eq, index) {
                 toast('#' + (equipData[equipCurrentSlot].length - 1) + '번으로 복제했습니다.');
             } }, '복제'),
             el('button', { class: 'btn sm danger', type: 'button', onclick: async () => {
-                const idKey = { weapon: 'weapon_id', armor: 'armor_id', accessory: 'accessory_id', support: 'support_id', artifact: 'artifact_id' }[equipCurrentSlot];
-                const refs = idKey ? await scanRefs(idKey, index) : { direct: 0, above: 0 };
-                // 모자/하의/신발은 팩·조합법 등에 *_id 참조 키가 없어 참조 검사를 수행할 수 없음을 명시한다 (조용히 건너뛰지 않음)
-                const scanNote = idKey ? '' : '\n* 이 부위(' + EQUIPMENT_SLOT_LABELS[equipCurrentSlot] + ')는 팩/번들/상점/조합법 참조 검사를 지원하지 않습니다. 유저 인벤토리·장착 데이터의 id가 당겨질 수 있으니 주의하세요.';
-                if (!(await showConfirm('장비 #' + index + ' (' + (eq.name || '') + ')을(를) 삭제합니까?\n* 후속 인덱스가 모두 -1씩 당겨집니다.' + refWarnText(refs) + scanNote))) return;
+                const refs = await scanRefs(equipCurrentSlot + '_id', index);
+                if (!(await showConfirm('장비 #' + index + ' (' + (eq.name || '') + ')을(를) 삭제합니까?\n* 후속 인덱스가 모두 -1씩 당겨집니다.' + refWarnText(refs)))) return;
                 equipData[equipCurrentSlot].splice(index, 1);
                 renderEquipTypes(); renderEquip();
             } }, '삭제')

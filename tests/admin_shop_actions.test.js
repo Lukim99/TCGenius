@@ -16,7 +16,8 @@ const [first, second, other] = ['첫 상품', '둘째 상품', '다른 상점 �
 const data = {
     Shop: { 일반: [first, second], 다른상점: [other], 패키지: [] }, ShopState: {}, Item: [], Bundle: [],
     Fashion: [{ name: '테스트 아바타', primary_card: [0], requireStar: 6 }],
-    Equipment: Object.fromEntries(['weapon', 'armor', 'accessory', 'support'].map(slot => [slot, [{ name: slot, rarity: '일반', stat: {}, plusStat: {} }]])),
+    Equipment: Object.fromEntries(['weapon', 'hat', 'armor', 'pants', 'shoes', 'accessory', 'support', 'artifact'].map(slot =>
+        [slot, [{ name: slot, rarity: slot === 'artifact' ? '레전더리' : '일반', artifact: slot === 'artifact', stat: {}, plusStat: {} }]])),
     Pet: [{ name: '테스트 펫', rarity: '일반', stat: {}, plusStat: {} }]
 };
 const writes = [];
@@ -321,6 +322,45 @@ rpg.getCharacterStore = () => ({ accountFor: () => ({ id: 'isolated-account', ac
         assert.equal(rpg.getInventoryItemCount(buyer, stoneIds[0]), stonesBeforeUse - 1);
         assert.equal((await post('/api/inventory/item-use/resolve', { choice: 1 })).status, 400);
         assert.equal(rpg.getInventoryItemCount(buyer, stoneIds[0]), stonesBeforeUse - 1);
-        console.log('admin_shop_actions.test.js: OK (관리자 인증, 선택 초기화, 패키지 14종, 칭호 이미지, 변환석 개별 선택·3회 제한·중복 요청·채팅 사용; DB/S3 격리)');
+
+        buyer.isAdmin = true;
+        const slots = { 무기: 'weapon', 모자: 'hat', 갑옷: 'armor', 하의: 'pants', 신발: 'shoes', 장신구: 'accessory', 보조: 'support', 아티팩트: 'artifact' };
+        const gearProducts = Object.entries(slots).map(([type, slot]) => ({
+            shopId: catalog.newShopItemId(), type, [slot + '_id']: 0, count: 2, price: { goods: 'gold', amount: 3 }
+        }));
+        const loadShop = async () => (await fetch(origin + '/api/data/Shop', { headers: { Cookie: cookie } })).json();
+        const saveShop = async (snapshot, products) => fetch(origin + '/api/data/Shop', {
+            method: 'PUT', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ revision: snapshot.revision, data: { ...snapshot.data, 장비: products } })
+        });
+        const shop = await loadShop();
+        assert.equal((await saveShop(shop, gearProducts)).status, 200);
+        const savedGear = await loadShop();
+        assert.deepEqual(savedGear.data.장비, gearProducts);
+        for (const invalid of [{ type: '아이템', artifact_id: 0 }, { type: '무기', weapon_id: 999 }, { type: '무기', count: 0 }]) {
+            assert.equal((await saveShop(savedGear, [{ ...gearProducts[0], ...invalid }])).status, 400);
+        }
+        assert.deepEqual((await loadShop()).data.장비, gearProducts);
+        const listed = (await (await fetch(origin + '/api/shop', { headers: { Cookie: cookie } })).json()).shop.장비;
+        const goldBefore = buyer.gold;
+        for (const [index, product] of gearProducts.entries()) {
+            const slot = slots[product.type];
+            assert.equal(listed[index].display.name, '[' + data.Equipment[slot][0].rarity + '] ' + slot + ' x2');
+            const before = buyer.inventory.equipment.length;
+            assert.equal((await post('/api/shop/buy', { shopType: '장비', shopId: product.shopId, count: 2 })).status, 200);
+            const granted = buyer.inventory.equipment.slice(before);
+            assert.equal(granted.length, 4);
+            assert.ok(granted.every(e => e.type === slot && e.id === 0));
+            if (slot === 'artifact') {
+                assert.equal(new Set(granted.map(e => e.uid)).size, 4);
+                assert.ok(granted.every(e => e.artifact.options.length === 3));
+            }
+        }
+        assert.equal(buyer.gold, goldBefore - 6 * gearProducts.length);
+        data.Shop.장비[0].weapon_id = 999;
+        const beforeInvalid = [buyer.gold, buyer.inventory.equipment.length];
+        assert.equal((await post('/api/shop/buy', { shopType: '장비', shopId: gearProducts[0].shopId })).status, 400);
+        assert.deepEqual([buyer.gold, buyer.inventory.equipment.length], beforeInvalid);
+        console.log('admin_shop_actions.test.js: OK (관리자 인증, 선택 초기화, 패키지, 칭호, 변환석, 장비 8종 등록 및 구매)');
     } finally { await new Promise(resolve => http.close(resolve)); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
