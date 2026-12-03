@@ -968,8 +968,10 @@
             if(o.tag)this.text(o.tag,x+w-6,y+9,8,800,'right',disabled?'#6f6880':'#c9a8ff',w-22);
             const labelX=x+w*(Number(o.labelRatio)||.5),labelY=y+h*(Number(o.labelYRatio)||(o.sub?.42:.51)),labelSize=kind==='gold'?19:kind==='attack'?18:Math.min(13,Math.max(10,w*.16)),labelColor=disabled?'#747982':kind==='gold'?'#261704':'#f4f1e8';
             // 광폭 버튼: 글자 대신 원형 충전 계기를 그리고, 스킬 이름은 그 아래에 작게 둔다.
-            const dialR=Math.min(w*.34,h*.33),dial=o.rage&&effectCatalog&&effectCatalog.drawRageDial?effectCatalog.drawRageDial(c,x+w/2,y+h*.44,dialR,o.rage,o.now,{wait:o.wait,dim:disabled&&!(o.rage.activeUntil>o.now)}):null;
-            if(dial){this.gameText(effectCatalog.rageDialText(dial),x+w/2,y+h*.44+1,dial.ready?dialR*.6:dialR*.74,'center',dial.active?'#fff3c4':dial.ready?'#ffe9a8':'#f4f1e8',dialR*1.5);this.text(o.label,x+w/2,y+h-8,9,800,'center',disabled&&!dial.active?'#8f949e':'#f4f1e8',w-8);}
+            // 이름이 한 줄에 안 들어가면 두 줄로 쓰고, 그만큼 계기를 줄여 위로 올린다.
+            const rageLines=o.rage&&effectCatalog&&effectCatalog.rageLabelLines?effectCatalog.rageLabelLines(c,o.label,w-8):[o.label],twoLines=rageLines.length>1,dialY=y+h*(twoLines?.37:.44);
+            const dialR=Math.min(w*.34,h*(twoLines?.27:.33)),dial=o.rage&&effectCatalog&&effectCatalog.drawRageDial?effectCatalog.drawRageDial(c,x+w/2,dialY,dialR,o.rage,o.now,{wait:o.wait,dim:disabled&&!(o.rage.activeUntil>o.now)}):null;
+            if(dial){this.gameText(effectCatalog.rageDialText(dial),x+w/2,dialY+1,dial.ready?dialR*.6:dialR*.74,'center',dial.active?'#fff3c4':dial.ready?'#ffe9a8':'#f4f1e8',dialR*1.5);rageLines.forEach((line,i)=>this.text(line,x+w/2,y+h-(twoLines?16-i*9:8),twoLines?8:9,800,'center',disabled&&!dial.active?'#8f949e':'#f4f1e8',w-8));}
             else if(kind==='gold'||kind==='attack')this.gameText(o.label,labelX,labelY,labelSize,'center',labelColor,w-12);else this.text(o.label,labelX,labelY,labelSize,900,'center',labelColor,w-12);
             if(o.sub&&!dial)this.text(o.sub,labelX,y+h*.72,9,700,'center',disabled?'#626771':kind==='gold'?'#3e290c':'#9da5b3',w-10);
             if(o.cooldown>0){this.cutPath(x,y,w,h,kind==='attack'?12:7);c.fillStyle='rgba(0,0,0,.64)';c.fill();this.gameText(o.cooldown<10?o.cooldown.toFixed(1):Math.ceil(o.cooldown),x+w/2,y+h/2,16,'center','#ffe28a');}
@@ -1016,7 +1018,7 @@
             skills.forEach((skill,index)=>{
                 const left=Math.max(actionLeft,(Number(skill.cooldownEnd||0)-now)/1000),mpLow=Number(state.player.resource??state.player.mp)<Number(skill.mpCost||0),disabled=busy||left>0||mpLow||state.player.incapacitated||!!skill.disabledReason||skill.rage?.readyAt>now;
                 const sub=skill.rage?'':skill.disabledReason?(skill.disabledReason.includes('봉인')?'봉인':skill.disabledReason):skill.hpCost?'HP '+number(skill.hpCost):Number(skill.mpCost||0)+' '+(skill.resourceLabel||state.player.resourceLabel||'MP');
-                this.actionButton(x+index*(sw+gap),y,sw,ah,{label:skill.name.slice(0,6),sub,kind:skill.rage&&(skill.rage.activeUntil>now||skill.rage.readyAt<=now&&!(Number(skill.cooldownEnd||0)>now))?'rage':'skill',key:String(index+1),tag:skill.sourceCard||'',disabled,cooldown:skill.rage?0:Math.max(0,left),rage:skill.rage,now,wait:(Number(skill.cooldownEnd||0)-now)/1000,action:()=>useSkill(skill.name)});
+                this.actionButton(x+index*(sw+gap),y,sw,ah,{label:skill.rage?skill.name:skill.name.slice(0,6),sub,kind:skill.rage&&(skill.rage.activeUntil>now||skill.rage.readyAt<=now&&!(Number(skill.cooldownEnd||0)>now))?'rage':'skill',key:String(index+1),tag:skill.sourceCard||'',disabled,cooldown:skill.rage?0:Math.max(0,left),rage:skill.rage,now,wait:(Number(skill.cooldownEnd||0)-now)/1000,action:()=>useSkill(skill.name)});
             });
             const ax=x+usedW-attackW;
             this.actionButton(ax,y,attackW,ah,{label:'공격',sub:narrow?'J':'SPACE / J',key:'J',kind:'attack',disabled:busy||actionLeft>0||state.player.incapacitated||now<Number(state.player.basicUntil||0),cooldown:Math.max(actionLeft,(Number(state.player.basicUntil||0)-now)/1000),action:()=>attack()});

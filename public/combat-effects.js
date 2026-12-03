@@ -381,10 +381,20 @@
         return s.active ? s.left.toFixed(1) : s.ready ? '발동' : s.charge >= 1 && s.wait > 0 ? String(Math.ceil(s.wait)) : String(Math.floor(s.charge * 100));
     }
 
+    // 광폭 버튼의 이름 줄. 한 줄(굵은 9px)에 들어가면 그대로 두고, 넘치면 가운데에 가장 가까운 띄어쓰기에서 두 줄로 나눈다.
+    function rageLabelLines(c, name, maxWidth) {
+        const text = String(name || ''), half = text.length / 2;
+        c.font = '800 9px Pretendard, sans-serif';
+        if (c.measureText(text).width <= maxWidth) return [text];
+        let cut = -1;
+        for (let i = text.indexOf(' '); i >= 0; i = text.indexOf(' ', i + 1)) if (cut < 0 || Math.abs(i - half) <= Math.abs(cut - half)) cut = i;
+        return cut < 0 ? [text] : [text.slice(0, cut), text.slice(cut + 1)];
+    }
+
     return {
         DIRS, SKILL_TARGETS, id, unique, sourceEffects, labelEffects, skillEffects, skillTarget, shieldAmount, damageStyle,
         effectIdsFor, presentationEffectIds,
         eventEffectIds, hitEffectIds, annotateEvent, parseEffectId,
-        fileName, assetPath, assetUrl, motionProfile, drawCardDeck, drawAttackOrder, rageState, drawRageDial, rageDialText
+        fileName, assetPath, assetUrl, motionProfile, drawCardDeck, drawAttackOrder, rageState, drawRageDial, rageDialText, rageLabelLines
     };
 });
