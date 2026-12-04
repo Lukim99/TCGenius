@@ -580,10 +580,10 @@ $('#grantBtn').onclick = async () => {
 // ============================================================================
 // 공통 데이터 탭 헬퍼
 // ============================================================================
-const shopRevisions = new WeakMap();
+const catalogRevisions = new WeakMap();
 async function loadKey(key) {
     const r = await api('/api/data/' + encodeURIComponent(key));
-    if (key === 'Shop' && r.data) shopRevisions.set(r.data, r.revision);
+    if (r.revision && r.data) catalogRevisions.set(r.data, r.revision);
     editorLoads.set(key, (editorLoads.get(key) || 0) + 1);
     return r.data;
 }
@@ -591,9 +591,9 @@ async function saveKey(key, data, revision) {
     const snapshot = JSON.stringify(data);
     const r = await api('/api/data/' + encodeURIComponent(key), {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ data, ...(key === 'Shop' ? { revision: revision || shopRevisions.get(data) } : {}) })
+        body: JSON.stringify({ data, revision: revision || catalogRevisions.get(data) })
     });
-    if (key === 'Shop') shopRevisions.set(data, r.revision);
+    if (r.revision) catalogRevisions.set(data, r.revision);
     editorSaved.set(key, snapshot);
     refreshEditorStatus();
     return r;
@@ -1597,7 +1597,7 @@ function switchToggle(opts) {
 let itemData = [];
 let itemFilterText = '';
 const ITEM_TYPES = ['재료', '가챠', '번들', '사용', '소모품', '티켓', '미끼', '이벤트'];
-const ITEM_KNOWN_FIELDS = new Set(['name', 'desc', 'type', 'no_trade', 'pack', 'num', 'use', 'use_func', 'require', 'protect', 'charId', 'rarity', 'ug', 'soul']);
+const ITEM_KNOWN_FIELDS = new Set(['name', 'desc', 'type', 'no_trade', 'accountScope', 'pack', 'num', 'use', 'use_func', 'require', 'protect', 'charId', 'rarity', 'ug', 'soul']);
 
 function itemCard(item, index) {
     const card = el('div', { class: 'card' });
@@ -1638,6 +1638,10 @@ function itemCard(item, index) {
     typeSel.value = item.type || '재료';
     typeSel.onchange = () => { item.type = typeSel.value; renderItem(); };
     row1.appendChild(el('div', null, el('label', null, '분류'), typeSel));
+    const scope = el('select', { 'aria-label': '아이템 귀속', onchange: e => { item.accountScope = e.target.value; } },
+        el('option', { value: 'character' }, '캐릭터귀속'), el('option', { value: 'account' }, '계정귀속'));
+    scope.value = item.accountScope || 'character';
+    row1.appendChild(el('div', null, el('label', null, '귀속'), scope));
     row1.appendChild(el('div', { class: 'nf', style: { minWidth: '140px' } },
         el('label', null, '거래 불가'),
         el('div', { style: { padding: '7px 0' } },
@@ -1714,7 +1718,7 @@ function renderItem() {
         return compactDataCard(itemCard(item, idx), item, () => location().dir, () => location().name);
     }, renderItem);
 }
-$('#itemAdd').onclick = () => { itemData.push({ name: '', type: '재료', desc: '' }); itemFilterText = ''; if ($('#itemFilter')) $('#itemFilter').value = ''; PAGE_STATE.item = 1e9; renderItem(); };
+$('#itemAdd').onclick = () => { itemData.push({ name: '', type: '재료', desc: '', accountScope: 'character' }); itemFilterText = ''; if ($('#itemFilter')) $('#itemFilter').value = ''; PAGE_STATE.item = 1e9; renderItem(); };
 $('#itemReload').onclick = async () => {
     try { itemData = (await loadKey('Item')) || []; invalidateLookupCache(['items']); await getItems(); renderItem(); $('#itemStatus').textContent = '로드 완료 (' + itemData.length + '개)'; }
     catch (e) { toast(e.message, false); }
@@ -3294,13 +3298,13 @@ TAB_LOADERS.pitr = loadPitrStatus;
 // RAW JSON 에디터
 // ============================================================================
 const rawSel = $('#rawKey');
-let rawShopRevision = null;
+let rawCatalogRevision = null;
 window.DATA_KEYS.forEach(k => rawSel.appendChild(el('option', { value: k }, k)));
 async function rawLoad() {
     const k = rawSel.value;
     $('#rawStatus').textContent = '불러오는 중...';
-    rawShopRevision = null;
-    try { const data = await loadKey(k); if (k === 'Shop' && data) rawShopRevision = shopRevisions.get(data); $('#rawText').value = JSON.stringify(data, null, 2); $('#rawStatus').textContent = k + ' 로드 완료'; }
+    rawCatalogRevision = null;
+    try { const data = await loadKey(k); if (data) rawCatalogRevision = catalogRevisions.get(data); $('#rawText').value = JSON.stringify(data, null, 2); $('#rawStatus').textContent = k + ' 로드 완료'; }
     catch (e) { $('#rawStatus').textContent = ''; toast(e.message, false); }
 }
 $('#rawReload').onclick = rawLoad;
@@ -3310,7 +3314,7 @@ $('#rawSave').onclick = async () => {
     const k = rawSel.value;
     let data; try { data = JSON.parse($('#rawText').value); } catch (e) { return toast('JSON 파싱 실패: ' + e.message, false); }
     if (!(await showConfirm(k + ' 데이터를 DynamoDB에 저장합니다. 계속할까요?'))) return;
-    try { const r = await saveKey(k, data, rawShopRevision); if (k === 'Shop') rawShopRevision = r.revision; toast('✅ ' + k + ' 저장 완료'); } catch (e) { toast(e.message, false); }
+    try { const r = await saveKey(k, data, rawCatalogRevision); rawCatalogRevision = r.revision; toast('✅ ' + k + ' 저장 완료'); } catch (e) { toast(e.message, false); }
 };
 TAB_LOADERS.raw = () => rawLoad();
 

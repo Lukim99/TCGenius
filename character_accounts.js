@@ -13,8 +13,9 @@ const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringi
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 function isAccountItem(item) {
-    if (!item || item.name === '이벤트 리스트 종이') return false;
+    if (!item) return false;
     if (item.accountScope !== undefined) return item.accountScope === 'account';
+    if (item.name === '이벤트 리스트 종이') return false;
     return item.type === '이벤트' || /^\[이벤트\]/.test(item.name || '') || /이벤트.*(?:상자|주머니)$/.test(item.name || '')
         || ['출석 도장', '송편', '랜덤 빼빼로 1종 ×11'].includes(item.name)
         || /^26빼빼로데이\d패키지$/.test(item.name || '');
@@ -42,6 +43,47 @@ function hydrate(character, account) {
     result.inventory.item = [...(result.inventory.item || []), ...clone(account.items || [])];
     result.boundItems = { ...(result.boundItems || {}), ...(account.boundItems || {}) };
     return result;
+}
+
+// 설정 변경 직후에도 모든 캐릭터가 같은 수량을 본다. 공유를 해제한 재고는 1번 캐릭터에 귀속한다.
+function inventoryScopeChanges(account, members, items) {
+    const changes = new Map();
+    const stacksKey = record => record === account ? 'items' : 'inventory';
+    function writable(record, key) {
+        if (!changes.has(record.id)) changes.set(record.id, {});
+        const fields = changes.get(record.id);
+        return fields[key] ||= clone(record[key] || (key === 'items' ? [] : key === 'inventory' ? { item: [] } : {}));
+    }
+    function move(source, toAccount) {
+        const sourceKey = stacksKey(source);
+        const stacks = source === account ? source.items : source.inventory?.item;
+        const shouldMove = id => items[id] && isAccountItem(items[id]) === toAccount;
+        const moving = (stacks || []).filter(entry => shouldMove(entry.id));
+        const bound = Object.entries(source.boundItems || {}).filter(([id]) => shouldMove(id));
+        if (!moving.length && !bound.length) return;
+        const target = toAccount ? account : members.find(member => member.characterNumber === 1);
+        if (!target) throw new Error('아이템을 받을 1번 캐릭터를 확인할 수 없습니다.');
+        if (moving.length) {
+            const from = writable(source, sourceKey), to = writable(target, stacksKey(target));
+            const kept = (source === account ? from : from.item).filter(entry => !shouldMove(entry.id));
+            if (source === account) changes.get(source.id).items = kept;
+            else from.item = kept;
+            const destination = target === account ? to : (to.item ||= []);
+            for (const stack of moving) {
+                const prior = destination.find(entry => Number(entry.id) === Number(stack.id));
+                if (prior) prior.count += stack.count;
+                else destination.push(clone(stack));
+            }
+        }
+        for (const [id, count] of bound) {
+            delete writable(source, 'boundItems')[id];
+            const destination = writable(target, 'boundItems');
+            destination[id] = (destination[id] || 0) + count;
+        }
+    }
+    move(account, false);
+    for (const member of members) move(member, true);
+    return changes;
 }
 
 function normalizeSlots(user) {
@@ -163,4 +205,4 @@ function goldLimit(level) {
     return 150000000 + Math.floor((Math.min(300, level) - 260) / 5) * 10000000;
 }
 
-module.exports = { SHARED_FIELDS, isAccountItem, splitInventory, hydrate, normalizeSlots, resolveSlots, migrate, splitChanges, updateInput, goldLimit };
+module.exports = { SHARED_FIELDS, isAccountItem, splitInventory, inventoryScopeChanges, hydrate, normalizeSlots, resolveSlots, migrate, splitChanges, updateInput, goldLimit };

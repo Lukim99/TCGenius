@@ -237,11 +237,11 @@ function syncGroupActive(groupId) {
 function buildSubNav(group) {
     const bar = $('#subNavBar');
     if (!bar) return;
-    const pages = group.pages.filter(p => p !== 'party');
+    const pages = group.pages.filter(p => p !== 'party' && (!FUSION_PAGES[p] || p === 'combine'));
     if (pages.length <= 1) { bar.style.display = 'none'; return; }
     bar.style.display = 'flex';
     bar.replaceChildren(...pages.map(pageId =>
-        el('button', { class: 'subnav-tab' + (pageId === activePage ? ' active' : ''), 'data-page': pageId,
+        el('button', { class: 'subnav-tab' + (pageId === (FUSION_PAGES[activePage] ? 'combine' : activePage) ? ' active' : ''), 'data-page': pageId,
             onclick: () => navigatePage(pageId) }, PAGE_LABELS[pageId] || pageId)
     ));
     updateMailBadge();
@@ -267,7 +267,7 @@ function navigatePage(pageId) {
     document.body.classList.toggle('point-mine-active', pageId === '포인트 광산');
     if (activePage !== '퍼스널뽑기') window.personalDrawGame?.pause();
     $$('.page').forEach(p => p.classList.toggle('active', p.dataset.page === pageId));
-    $$('.subnav-tab').forEach(t => t.classList.toggle('active', t.dataset.page === pageId));
+    $$('.subnav-tab').forEach(t => t.classList.toggle('active', t.dataset.page === (FUSION_PAGES[pageId] ? 'combine' : pageId)));
     if (pageId === 'home') { loadHomeBanners(); refreshGameHome().catch(e => { $('#gameHome').textContent = e.message; }); }
     if (pageId === '낚시') loadFishing();
     if (pageId === 'chat') loadWebChat();

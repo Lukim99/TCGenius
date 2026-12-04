@@ -27,10 +27,13 @@ function state(runtime) {
 
 function thaw(runtime, now) {
     const s = runtime?.ilion;
-    if (s?.freezeUntil && now >= s.freezeUntil) {
+    if (!s) return;
+    now = s.pausedAt ?? now;
+    if (s.freezeUntil && now >= s.freezeUntil) {
         s.deck = s.deck.filter(card => !card.joker);
         delete s.freezeUntil;
     }
+    if (s.deck.some(card => card.until && card.until <= now)) s.deck = s.deck.filter(card => !card.until || card.until > now);
 }
 
 function freeze(runtime, cooldowns, deckStage, motherStage, slots, now, until) {
@@ -152,8 +155,9 @@ function views(runtime, now) {
     thaw(runtime, now);
     const deck = runtime?.ilion?.deck || [];
     const paused = Math.max(0, (runtime?.ilion?.freezeUntil || 0) - now);
-    return deck.map((held, i) => ({ name: held.name, until: held.until > now && !held.joker ? held.until - paused : held.until, active: !held.until || held.until > now,
-        label: (held.joker ? '조커' : '덱 ' + (i + 1)) + ' · ' + held.name + (held.until && held.until <= now ? ' (효과 종료)' : ''),
+    return deck.map((held, i) => ({ name: held.name, until: held.until && !held.joker ? held.until - paused : held.until,
+        expiresAt: held.until, frozenUntil: held.joker ? 0 : runtime.ilion.freezeUntil || 0, active: true,
+        label: (held.joker ? '조커' : '덱 ' + (i + 1)) + ' · ' + held.name,
         desc: cards.find(card => card.name === held.name)?.desc || '' }));
 }
 

@@ -19,4 +19,12 @@ function ratio(stats, amount, flat = 0) {
     return Number(stats.atk || 0) > 0 ? Math.max(0, (base + flat) * (1 + percent + amount)) / stats.atk : 1;
 }
 
-module.exports = { addPercent, ratio };
+// 장비 옵션이나 이전 전투 스냅샷의 모든 속성 강화를 개별 속성에 한 번만 더한다.
+function applyAllElements(stats, bonus = 0) {
+    const amount = Number(stats.allElementAtk || 0) + bonus;
+    if (amount) for (const key of ['fireAtk', 'waterAtk', 'lightAtk', 'darkAtk']) stats[key] = Number(stats[key] || 0) + amount;
+    delete stats.allElementAtk;
+    return stats;
+}
+
+module.exports = { addPercent, ratio, applyAllElements };

@@ -50,7 +50,7 @@ test('기존 슬롯 카드 전부를 속성 그대로 반환하고 다시 실행
 
 test('이벤트 리스트 종이는 공유 분류에서 제외하고 초기 계정 분리에서도 캐릭터에 보존한다', () => {
     assert.equal(accounts.isAccountItem(items[3]), false);
-    assert.equal(accounts.isAccountItem({ ...items[3], type: '이벤트', accountScope: 'account' }), false);
+    assert.equal(accounts.isAccountItem({ ...items[3], type: '이벤트', accountScope: 'account' }), true);
     const legacy = original();
     legacy.inventory.item.push({ id: 3, count: 5 }); legacy.boundItems[3] = 2;
     const { account, character } = accounts.migrate(legacy, items);
@@ -106,6 +106,36 @@ function fixture() {
     return { store, records, entries, commands, account, character, reject: () => { reject = true; }, recover: () => { reject = false; }, loseResponse: () => { loseResponse = true; },
         user: () => load(store.hydrate(entries.get(character.id).raw)) };
 }
+
+test('귀속 변경 시 기존 재고·거래 제한 수량을 합산하고 공유 해제 시 1번 캐릭터에 보존한다', async () => {
+    const f = fixture(), account = f.entries.get(f.account.id).raw;
+    const second = { id: 'second', accountId: account.id, characterNumber: 2,
+        inventory: { card: [], equipment: [], pet: [], item: [{ id: 0, count: 5 }] }, boundItems: { 0: 1 } };
+    account.characterIds.push(second.id);
+    f.records.get(account.id).characterIds.push(second.id);
+    f.store.remember(second);
+    f.records.set(second.id, structuredClone(second));
+    try {
+        items[0].accountScope = 'account';
+        const sibling = load(f.store.hydrate(second));
+        assert.equal(sibling.inventory.item.find(stack => stack.id === 0).count, 25);
+        assert.equal(sibling.boundItems[0], 3);
+        sibling.inventory.item.find(stack => stack.id === 0).count--;
+        await f.store.commit([sibling]);
+        assert.equal(f.records.get(account.id).items.find(stack => stack.id === 0).count, 24);
+        assert.equal(f.records.get(f.character.id).inventory.item.length, 0);
+        items[0].accountScope = 'character';
+        assert.ok(!f.store.hydrate(f.entries.get(second.id).raw).inventory.item.some(stack => stack.id === 0));
+        const main = f.user();
+        assert.equal(main.boundItems[0], 3);
+        main.inventory.item.find(stack => stack.id === 0).count--;
+        await f.store.commit([main]);
+        assert.equal(f.records.get(main.id).inventory.item.find(stack => stack.id === 0).count, 23);
+        assert.equal(f.records.get(main.id).boundItems[0], 3);
+        assert.ok(!f.records.get(account.id).items.some(stack => stack.id === 0));
+        assert.equal(f.records.get(account.id).boundItems[0], undefined);
+    } finally { delete items[0].accountScope; }
+});
 
 test('공유 지갑만 바꾸면 트랜잭션 추가 비용 없이 조건부 쓰기 한 번만 한다', async () => {
     const f = fixture(), user = f.user();

@@ -22,7 +22,32 @@ function createStore(deps) {
         const account = accountFor(user);
         return (account?.characterIds || [user.id]).map(id => entries.get(id)?.raw).filter(Boolean);
     };
-    const hydrate = raw => accounts.hydrate(raw, accountFor(raw));
+    function hydrate(raw) {
+        const account = accountFor(raw);
+        if (!account) return accounts.hydrate(raw);
+        const changes = accounts.inventoryScopeChanges(account, members(raw), items());
+        return accounts.hydrate({ ...raw, ...changes.get(raw.id) }, { ...account, ...changes.get(account.id) });
+    }
+
+    // 연속으로 귀속 설정을 바꿀 때 이전 설정의 보관 위치를 먼저 확정한다.
+    async function settleInventoryScopes() {
+        for (const { raw } of entries.values()) {
+            if (raw.recordType !== 'account') continue;
+            const moves = () => {
+                const account = entries.get(raw.id).raw;
+                const group = account.characterIds.map(id => entries.get(id)?.raw);
+                if (group.some(member => !member || member.accountId !== account.id)) throw new Error('계정 캐릭터 정보를 다시 불러와주세요.');
+                return accounts.inventoryScopeChanges(account, group, items());
+            };
+            if (!moves().size) continue;
+            await serial([raw.id], async () => {
+                await flushPending(raw.id);
+                const plans = [...moves()].map(([id, changes]) => ({ id, changes,
+                    before: Object.fromEntries(Object.keys(changes).map(key => [key, entries.get(id).raw[key]])) }));
+                await transact(plans);
+            });
+        }
+    }
 
     async function readReceipt(accountId, requestId) {
         const response = await client.send(new GetCommand({ TableName: 'rpgenius_sid',
@@ -189,6 +214,26 @@ function createStore(deps) {
                 add({ id: user.id, changes, before });
             }
         }
+        // 인벤토리를 저장할 때 기존 보관 위치의 수량과 거래 제한 수량도 같은 트랜잭션에서 정리한다.
+        const inventoryOwners = new Set(users.filter(user => user.accountId && [user.id, user.accountId].some(id => {
+            const fields = plans.get(id)?.changes || {};
+            return ['inventory', 'items', 'boundItems'].some(key => Object.hasOwn(fields, key));
+        })).map(user => user.accountId));
+        for (const id of inventoryOwners) {
+            const user = users.find(member => member.accountId === id);
+            const moved = accounts.inventoryScopeChanges(accountFor(user), members(user), items());
+            for (const [recordId, fields] of moved) {
+                const raw = entries.get(recordId).raw;
+                const plan = plans.get(recordId) || { id: recordId, before: {}, changes: {} };
+                for (const [key, value] of Object.entries(fields)) {
+                    if (Object.hasOwn(plan.changes, key)) {
+                        if (!same(plan.before[key], value)) throw Object.assign(new Error('아이템 귀속 또는 수량이 변경되었습니다. 다시 시도해주세요.'), { status: 409 });
+                    } else plan.changes[key] = value;
+                    plan.before[key] = raw[key];
+                }
+                plans.set(recordId, plan);
+            }
+        }
         if (options.accountChange) add(options.accountChange);
         const canDefer = options.defer && !options.extras?.length && ![...plans.values()].some(plan => Object.hasOwn(plan.changes, 'point'));
         if (canDefer) {
@@ -258,7 +303,7 @@ function createStore(deps) {
         }
     }
 
-    return { accountFor, members, hydrate, migrate, transact, commit, flushGroup, readReceipt, receiptOperation, remember };
+    return { accountFor, members, hydrate, migrate, settleInventoryScopes, transact, commit, flushGroup, readReceipt, receiptOperation, remember };
 }
 
 module.exports = { createStore };

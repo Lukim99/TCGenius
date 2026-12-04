@@ -713,7 +713,7 @@ function normalizeQuestData(data) {
 }
 
 async function loadRpgeniusDataEntry(key, options) {
-    const res = await docClient.send(new GetCommand({ TableName: DATA_TABLE_NAME, Key: { key: key }, ...(key == 'Shop' || options && options.consistentRead ? { ConsistentRead: true } : {}) }));
+    const res = await docClient.send(new GetCommand({ TableName: DATA_TABLE_NAME, Key: { key: key }, ...(key == 'Shop' || key === 'Item' || options && options.consistentRead ? { ConsistentRead: true } : {}) }));
     if (res && res.Item && typeof res.Item.data != 'undefined') {
         let data = res.Item.data;
         if (key == 'Equipment') data = transcendEquipment.applyEquipmentBalancePatch(data);
@@ -726,6 +726,9 @@ async function loadRpgeniusDataEntry(key, options) {
 
 async function saveRpgeniusDataEntry(key, data, options) {
     if (!RPGENIUS_DATA_KEYS.includes(key)) throw new Error('허용되지 않은 키: ' + key);
+    if (key === 'Item' && (!Array.isArray(data) || data.some(item => item && item.accountScope !== undefined && !['account', 'character'].includes(item.accountScope)))) {
+        throw Object.assign(new Error('아이템 귀속을 계정귀속 또는 캐릭터귀속으로 지정해주세요.'), { status: 400 });
+    }
     if (key === 'PersonalDraw') require('./personal_draw_event').validateConfig(data);
     if (key === 'Paradise') { const error = paradise.validateConfig(data); if (error) throw new Error(error); }
     if (key == 'Quest' && Array.isArray(data) && data.some(def => def && (def.rewards || []).some(reward => reward && reward.type == '레이드해금' && getRaidRewardName(reward.raid_id) == '알 수 없는 레이드'))) throw new Error('해금할 레이드 설정을 확인해주세요.');
@@ -754,7 +757,21 @@ async function saveRpgeniusDataEntry(key, data, options) {
         return true;
     }
     const normalizedData = key == 'Quest' ? normalizeQuestData(data) : data;
-    await docClient.send(new PutCommand({ TableName: DATA_TABLE_NAME, Item: { key: key, data: normalizedData } }));
+    const put = { TableName: DATA_TABLE_NAME, Item: { key, data: normalizedData } };
+    if (key === 'Item' && options) {
+        const previous = rpgeniusDataCache.Item;
+        if (!previous || options.revision !== shopCatalog.shopCatalogRevision(previous)) throw Object.assign(new Error('아이템 목록이 변경되었습니다. 다시 불러와주세요.'), { status: 409 });
+        if (previous.some((item, index) => data[index] && characterAccounts.isAccountItem(item) !== characterAccounts.isAccountItem(data[index]))) {
+            await initUserCache();
+            await getCharacterStore().settleInventoryScopes();
+        }
+        Object.assign(put, { ConditionExpression: '#data = :previous', ExpressionAttributeNames: { '#data': 'data' }, ExpressionAttributeValues: { ':previous': previous } });
+    }
+    try { await docClient.send(new PutCommand(put)); }
+    catch (error) {
+        if (key === 'Item' && error.name === 'ConditionalCheckFailedException') throw Object.assign(new Error('아이템 목록이 변경되었습니다. 다시 불러와주세요.'), { status: 409 });
+        throw error;
+    }
     rpgeniusDataCache[key] = normalizedData;
     return true;
 }
@@ -4311,7 +4328,7 @@ function equipTitleByName(user, name) {
 const attackStats = require('./attack_stats');
 
 function calculateUserStats(user, _out) {
-    if (paradisePower.context(user)) return { ...paradisePower.context(user).stats };
+    if (paradisePower.context(user)) return attackStats.applyAllElements({ ...paradisePower.context(user).stats });
     const resources = paradise.getResources(user);
     const stats = getBaseStat(user.main_card);
     if (user.main_card && ['전직', '각성', '광폭'].includes(user.main_card.type)) {
@@ -4430,6 +4447,7 @@ function calculateUserStats(user, _out) {
         addStats(stats, titleDef.stat || {});
         addStats(plusStats, titleDef.plusStat || {});
     }
+    attackStats.applyAllElements(stats);
     applyPotentialDerivedStats(stats, user);
     if (Number(stats.blackEchoArmorDarkAtkRate || 0) > 0) {
         stats.darkAtk = Number(stats.darkAtk || 0) + Number(stats.darkRes || 0) * Number(stats.blackEchoArmorDarkAtkRate);
@@ -4828,9 +4846,7 @@ function formatMyInfo(user) {
     lines.push('연격 확률: ' + formatStatValue('crit', stats.cmb).replace(/^\+/, ''));
     lines.push('최대 공격 횟수: ' + comma(2 + Math.max(0, Math.floor(Number(stats.maxCmb || 0)))));
     const elementLines = [];
-    const allAtk = Number(stats.allElementAtk || 0);
     const allRes = Number(stats.allElementRes || 0);
-    if (allAtk > 0) elementLines.push('모든 속성 강화: ' + comma(allAtk));
     if (allRes > 0) elementLines.push('모든 속성 저항: ' + comma(allRes));
     Object.keys(ELEMENT_ATK_KEYS).forEach(e => {
         const atkVal = Number(stats[ELEMENT_ATK_KEYS[e]] || 0);
@@ -5206,7 +5222,8 @@ function calculateAttackHitResult(rawDamage, defense, penetration, stats, slotEf
         });
         if (extra && typeof extra.beforeAttackUnit == 'function') extra.beforeAttackUnit({ unitIndex, hitIndex: i, isFixedMultiHit, hitExtra });
         // 연격마다 전체 능력치를 복사하지 않고, 타격별로 달라지는 속성 강화만 갱신한다.
-        ['allElementAtk', 'fireAtk', 'waterAtk', 'lightAtk', 'darkAtk'].forEach(key => { hitElementStats[key] = Number(stats && stats[key] || 0) + Number(unitModifier[key] || 0); });
+        const allElements = Number(stats?.allElementAtk || 0) + Number(unitModifier.allElementAtk || 0);
+        for (const key of ['fireAtk', 'waterAtk', 'lightAtk', 'darkAtk']) hitElementStats[key] = Number(stats?.[key] || 0) + Number(unitModifier[key] || 0) + allElements;
         // 무속성 공격일 때만 [무]속성 공격 피해가 적용된다 (속성 배수 자리에 곱연산)
         const elementMul = hitExtra.attackElement
             ? getElementDamageMultiplier(hitExtra.attackElement, hitElementStats, defenderStats)

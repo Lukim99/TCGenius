@@ -218,7 +218,7 @@ test('개편 전 상시·조건부 장비 패시브 증강은 1·3단계 실제 
     const observed = {
         gungtaek: ['afterSkill'], quattro: ['extraDamage', 'critMul'], dayNight: ['fireAtk', 'darkRes', 'crit'],
         baseball: ['afterSkill', 'finalDamage'], firstFist: ['ultimateDamage', 'ultimateCooldownFlat'],
-        elementBooster: ['allElementAtk', 'allElementRes', 'elementalExtraDamage'], faultyBattery: ['afterSkill'],
+        elementBooster: ['fireAtk', 'waterAtk', 'lightAtk', 'darkAtk', 'allElementRes', 'elementalExtraDamage'], faultyBattery: ['afterSkill'],
         emberArmor: ['fireAtk', 'fireRes'], emberPants: ['burnDamage', 'burnDurationFlat'], deepPants: ['waterAtk', 'waterRes'],
         skyArmor: ['lightFinalDamage'], skyHat: ['critLightBonus'], skyPants: ['nonCritLightBonus'],
         skyShoes: ['lightAtk', 'lightRes'], blackHat: ['darkAtk', 'darkRes'], twelveTimer: ['crit', 'afterSkill'],

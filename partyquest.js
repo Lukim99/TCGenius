@@ -194,7 +194,7 @@ const attackStats = require('./attack_stats');
 const cocktail = require('./cocktail');
 
 function getPartyLiveStats(member, room = getRoomOf(member?.name)) {
-    const stats = ilionCards.applyStats(Object.assign({}, member?.baseSnapshot?.stats || {}), member?.runtime,
+    const stats = ilionCards.applyStats(attackStats.applyAllElements({ ...member?.baseSnapshot?.stats }, getActiveKingElementBonus(member)), member?.runtime,
         member?.baseSnapshot?.slotEffects, Date.now());
     require('./reggiero').applyBlackWhite(stats, room?.startedAt ?? member?.runtime?.equipmentState?.combatStartedAt);
     if (stats.cocktailEquipped) cocktail.applyStats(stats, member.runtime?.cocktail?.until ?? stats.cocktailUntil);
@@ -2152,7 +2152,7 @@ async function start(hostName) {
         const kingmakerElement = Number(source.baseSnapshot && source.baseSnapshot.stats && source.baseSnapshot.stats.partyAllElementAtk || 0); // 킹메이커 장갑: 파티원 모든 속성 강화 (스탯 기반, 단계 보정 포함)
         for (const target of room.members) {
             if (sanctuaryCooldown > 0 && target !== source) target.baseSnapshot.stats.cooldown = Number(target.baseSnapshot.stats.cooldown || 0) + sanctuaryCooldown;
-            if (kingmakerElement > 0) target.baseSnapshot.stats.allElementAtk = Number(target.baseSnapshot.stats.allElementAtk || 0) + kingmakerElement;
+            if (kingmakerElement > 0) attackStats.applyAllElements(target.baseSnapshot.stats, kingmakerElement);
         }
     }
 
@@ -3159,7 +3159,6 @@ function preparePartyAttackUnits(room, attacker, monster, extra, stats) {
         if (stage('킹메이커 팔찌') && monster) addMonsterDebuff(monster, { id: 'kingmaker:' + attacker.name, type: 'defReduce', value: value('킹메이커 팔찌', .10, .02), remain: duration(5) });
 
         const totalElement = ['fireAtk', 'waterAtk', 'lightAtk', 'darkAtk'].reduce((sum, key) => sum + Number(stats[key] || 0) + Number(stats.allElementAtk || 0), 0)
-            + getActiveKingElementBonus(attacker) * 4
             + Number(perAttackUnitExtras[unit].allElementAtk || 0) * 4 + Number(perAttackUnitExtras[unit].waterAtk || 0);
         if (stage('레인보우 프리즘') && totalElement >= 1000) {
             add(unit, 'finalDamageBonus', value('레인보우 프리즘', .12, .04));
@@ -3257,7 +3256,7 @@ function getPartyElementMultiplier(attacker, monster, skillElement) {
     const elem = resolvePartyAttackElement(attacker, skillElement);
     if (!elem) return 1;
     const stats = Object.assign({}, (attacker && attacker.baseSnapshot && attacker.baseSnapshot.stats) || {});
-    stats.allElementAtk = Number(stats.allElementAtk || 0) + getActiveKingElementBonus(attacker);
+    attackStats.applyAllElements(stats, getActiveKingElementBonus(attacker));
     const monsterResist = (monster && monster.stats) || {};
     return rpgenius.getElementDamageMultiplier(elem, stats, monsterResist);
 }
@@ -3528,7 +3527,6 @@ function calculateOutgoingDamage(attacker, monster, room, rawDamage, extra) {
         runtime.nextFinalDamageBonus = 0;
     }
     // 레이드 상태의 보정을 준비하고, 타격 판정은 필드와 PVP의 공통 계산기로 처리한다.
-    const hitStats = Object.assign({}, stats, { allElementAtk: Number(stats.allElementAtk || 0) + getActiveKingElementBonus(attacker) });
     const manaResonance = snapshot.manaResonance;
     if (manaResonance && runtime.mpMax > 0 && runtime.mp / runtime.mpMax >= manaResonance.threshold) extraFinalDamage += Number(manaResonance.bonus || 0);
     let penetration = (extra.pnt != null ? Number(extra.pnt) : Number(stats.pnt || 0)) + Number(extra.pntBonus || 0);
@@ -3552,7 +3550,7 @@ function calculateOutgoingDamage(attacker, monster, room, rawDamage, extra) {
     }
     const adjustedRawDamage = extra.precalculatedDamage ? originalRawDamage
         : rawDamage * contextMul * dealtDmgMul * getFinalDamageMul(attacker, { summonAttack: !!extra.summonAttack }) * targetTakenMul;
-    const hit = rpgenius.calculateAttackHitResult(adjustedRawDamage, monsterDef, penetration, hitStats, slotEffects, hitExtra, monsterStats);
+    const hit = rpgenius.calculateAttackHitResult(adjustedRawDamage, monsterDef, penetration, stats, slotEffects, hitExtra, monsterStats);
     const attackUnits = hit.attackUnitCount;
     if (runtime.rage?.name && !monster?.bossState?.casting) berserk.onHit(runtime, extra, hit.finalDamage, hit.criticalCount, partyBerserkTarget(room), runtime.cooldownsUntil, nowMs());
     randoCharacters.onHit(stats, runtime, hit.hitCount, extra, 0, Date.now());

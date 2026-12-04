@@ -138,7 +138,7 @@ test('인트리그미션은 기존 배경·문지기 설정으로 일반 필드�
     assert.equal(dungeon.elite.name, '의문의 문지기');
     assert.deepEqual([dungeon.atk, dungeon.pnt, dungeon.def, dungeon.hp], [4100, 280, 205, 8820]);
     assert.deepEqual([dungeon.elite.atk, dungeon.elite.pnt, dungeon.elite.def, dungeon.elite.hp], [11950, 620, 650, 146000]);
-    assert.equal(dungeon.elite.reward.find(reward => reward.item_name === '금괴0.1돈').roll, .3);
+    assert.equal(dungeon.elite.reward.find(reward => reward.item_name === '금괴0.1돈').roll, .5);
     const incomplete = structuredClone(dungeon); incomplete.elite.name = '';
     assert.match(rpg.getDungeonConfigurationError(incomplete, false), /엘리트/);
     user = await reset(); user.level = 160; await user.save();

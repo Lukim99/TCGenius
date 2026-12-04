@@ -296,15 +296,15 @@
 
     function drawCardDeck(hud, deck, limit, x, y, width, now) {
         if (!Array.isArray(deck)) return;
+        deck = deck.filter(card => !card.until || (card.expiresAt ?? card.until) > now);
         const height = 29 + Math.max(1, deck.length) * 19;
         hud.panel(x, y, width, height, 'rgba(90,210,235,.55)');
         hud.text('카드덱  ' + deck.length + '/' + limit, x + 10, y + 14, 10, 900, 'left', '#9be6f2');
         if (!deck.length) hud.text('헤즈업으로 카드를 뽑으세요', x + 10, y + 35, 10, 700, 'left', '#aeb4bf');
         deck.forEach((card, i) => {
-            const expired = card.until && card.until <= now;
-            const time = expired ? '효과 종료' : card.until ? Math.ceil((card.until - now) / 1000) + '초' : '제외 시 발동';
-            hud.text((i + 1) + ' · ' + card.name, x + 10, y + 35 + i * 19, 11, 800, 'left', expired ? '#858c96' : '#fff5df', width - 95);
-            hud.text(time, x + width - 10, y + 35 + i * 19, 10, 700, 'right', expired ? '#858c96' : '#9be6f2');
+            const time = card.until ? Math.ceil(((card.expiresAt ?? card.until) - Math.max(now, card.frozenUntil || 0)) / 1000) + '초' : '제외 시 발동';
+            hud.text((i + 1) + ' · ' + card.name, x + 10, y + 35 + i * 19, 11, 800, 'left', '#fff5df', width - 95);
+            hud.text(time, x + width - 10, y + 35 + i * 19, 10, 700, 'right', '#9be6f2');
         });
     }
 

@@ -73,11 +73,11 @@ test('14종 균등 추첨, 현재 덱의 중복 제외, 가장 오래된 카드 
     assert.equal(reduced.ilion.balanceHits, 1);
 });
 
-test('지속 효과의 정확한 만료와 제외 즉시 해제, 만료 후에도 덱 카드 수 유지', () => {
+test('지속 효과의 정확한 만료와 제외 즉시 해제, 만료 시 덱 슬롯과 슬롯 공격력 해제', () => {
     const r = { ilion: { deck: [{ name: '삼두사', until: 17000 }, { name: '제후', until: 5000 }], balanceHits: 0 } };
     near(ilion.applyStats({ ...baseStats }, r, { ilionDeckAttack: .11 }, 4999).afterBasic, .5);
     const expired = ilion.applyStats({ ...baseStats }, r, { ilionDeckAttack: .11 }, 17000);
-    assert.equal(expired.atk, 1220); assert.equal(expired.extraDamage || 0, 0); assert.equal(expired.afterBasic || 0, 0);
+    assert.deepEqual(ilion.views(r, 17000), []); assert.equal(expired.atk, 1000); assert.equal(expired.extraDamage || 0, 0); assert.equal(expired.afterBasic || 0, 0);
     ilion.excludeAll(r, {}, 0, 2000);
     assert.equal(ilion.applyStats({ ...baseStats }, r, {}, 2001).extraDamage || 0, 0);
 });
@@ -149,10 +149,11 @@ test('무한홀덤덱의 1/3단계 자동 추첨은 10/8초 간격이고 MP와 �
 test('덱 크기·지속 시간 슬롯은 수동 및 자동 카드 뽑기에 모두 적용한다', () => {
     const slots = { ilionDeckSize: 1, ilionCardDuration: 2 }, manual = {}, automatic = {};
     for (let i = 0; i < 5; i++) {
+        const held = (manual.ilion?.deck || []).filter(card => !card.until || card.until > 1000 + i * 10000);
         ilion.draw(manual, {}, 1, 0, 1000 + i * 10000, () => 0, slots);
         ilion.tick(automatic, {}, 1, 0, -9000, 1000 + i * 10000, () => 0, slots);
         assert.deepEqual(automatic.ilion.deck, manual.ilion.deck);
-        assert.equal(manual.ilion.deck.length, Math.min(i + 1, 4));
+        assert.equal(manual.ilion.deck.length, Math.min(held.length + 1, 4));
         const last = manual.ilion.deck.at(-1), seconds = ilion.cards.find(card => card.name === last.name).seconds;
         assert.equal(last.until, seconds ? 1000 + i * 10000 + (seconds + 2) * 1000 : 0);
     }

@@ -6,6 +6,7 @@ const rpgenius = require('./rpgenius.js');
 const { registerParadiseRoutes } = require('./paradise_web');
 const { httpTiming } = require('./paradise_timing');
 const shopCatalog = require('./shop_catalog');
+const { isAccountItem } = require('./character_accounts');
 const pointUsage = require('./point_usage');
 const { createBlackMarket, lotTitle } = require('./black_market');
 const combatEffects = require('./public/combat-effects.js');
@@ -5776,7 +5777,9 @@ server.get('/api/data/:key', requireAdmin, async (req, res) => {
     try {
         await rpgenius.loadRpgeniusDataEntry(key);
         const data = rpgenius.getDataCache(key, null);
-        res.json({ key, data, ...(key == 'Shop' && data ? { revision: shopCatalog.shopCatalogRevision(data) } : {}) });
+        const withRevision = ['Shop', 'Item'].includes(key) && data;
+        const display = key === 'Item' && Array.isArray(data) ? data.map(item => item && ({ ...item, accountScope: isAccountItem(item) ? 'account' : 'character' })) : data;
+        res.json({ key, data: display, ...(withRevision ? { revision: shopCatalog.shopCatalogRevision(data) } : {}) });
     } catch (e) {
         console.error('data get error:', e);
         res.status(500).json({ error: '서버 오류' });
@@ -5798,7 +5801,7 @@ server.put('/api/data/:key', requireAdmin, async (req, res) => {
     }
     try {
         await rpgenius.saveRpgeniusDataEntry(key, req.body.data, { revision: req.body.revision });
-        res.json({ ok: true, key, ...(key == 'Shop' ? { revision: shopCatalog.shopCatalogRevision(req.body.data) } : {}) });
+        res.json({ ok: true, key, ...(['Shop', 'Item'].includes(key) ? { revision: shopCatalog.shopCatalogRevision(req.body.data) } : {}) });
     } catch (e) {
         console.error('data put error:', e);
         res.status(e.status || 500).json({ error: e.message || '서버 오류' });
@@ -6488,7 +6491,7 @@ function getItemIconUrl(item) {
     if (!item || !item.type || !item.name) return null;
     if (item.name === '아바타 상자') return getItemImageUrl(String(item.type), '아바타 상자.png') || getItemImageUrl(String(item.type), '패션 상자.png');
     if (item.use === '전직프레스티지') return getItemImageUrl(String(item.type), '전직 프레스티지 증표.png');
-    if (['제타 각성 캐릭터 변환석', '시그마 각성 캐릭터 변환석'].includes(item.name)) return getItemImageUrl('사용', '각성 캐릭터 변환석.png');
+    if (['제타 각성 캐릭터 변환석', '시그마 각성 캐릭터 변환석', '오메가 각성 캐릭터 변환석'].includes(item.name)) return getItemImageUrl('사용', '각성 캐릭터 변환석.png');
     if (['제타 광폭 캐릭터 변환석', '시그마 광폭 캐릭터 변환석', '오메가 광폭 캐릭터 변환석'].includes(item.name)) return getItemImageUrl('사용', '광폭 캐릭터 변환석.png');
     const paradiseRewardIcons = { '천상의 회랑 입장권': 'ticket', '천상의 증표': 'heaven-token', '지옥 열쇠': 'hell-key', '화려한 지옥 열쇠': 'hell-key-ornate', '찬란한 지옥 열쇠': 'hell-key-radiant' };
     if (paradiseRewardIcons[item.name]) {
@@ -9645,7 +9648,7 @@ const PROFILE_STAT_GROUPS = [
     { title: '치명타', keys: ['crit', 'critMul', 'critDef'] },
     { title: '연격', keys: ['cmb', 'maxCmb'] },
     { title: '피해', keys: ['afterBasic', 'afterSkill', 'damageBonus', 'eliteDmg', 'bossDmg', 'finalDamage', 'extraDamage', 'dotDamage', 'skillTrueDmg', 'nonElementDamage'] },
-    { title: '속성', keys: ['allElementAtk', 'allElementRes', 'fireAtk', 'waterAtk', 'lightAtk', 'darkAtk', 'fireRes', 'waterRes', 'lightRes', 'darkRes'] },
+    { title: '속성', keys: ['allElementRes', 'fireAtk', 'waterAtk', 'lightAtk', 'darkAtk', 'fireRes', 'waterRes', 'lightRes', 'darkRes'] },
     { title: '생존 · 유틸', keys: ['avd', 'takenDamage', 'recoveryEfficiency', 'potion', 'mpReduce', 'skillCooldown', 'cooldown', 'summonDuration'] },
     { title: '획득', keys: ['gold', 'plusGold', 'exp', 'itemDropChance'] },
 ];
@@ -9659,7 +9662,7 @@ const PROFILE_STAT_LABELS = {
     butagamePartyQuestDmg: "'부타게임' 파티 퀘스트 내 추가 피해",
     fireAtk: '[화]속성 강화', waterAtk: '[수]속성 강화', lightAtk: '[명]속성 강화', darkAtk: '[암]속성 강화',
     fireRes: '[화]속성 저항', waterRes: '[수]속성 저항', lightRes: '[명]속성 저항', darkRes: '[암]속성 저항',
-    allElementAtk: '모든 속성 강화', allElementRes: '모든 속성 저항',
+    allElementRes: '모든 속성 저항',
     '000': '10/100/1000 추가 피해 확률', skillTrueDmg: '스킬 추가 고정 피해',
     avd: '회피 확률', takenDamage: '받는 피해 증가', recoveryEfficiency: '회복 효율', potion: '물약 효율',
     mpReduce: 'MP 소모량', skillCooldown: '스킬 쿨타임', cooldown: '쿨타임 감소', summonDuration: '소환 지속시간',
@@ -9667,7 +9670,7 @@ const PROFILE_STAT_LABELS = {
 };
 // 수치 + % 곱연산으로 합산되는 스탯 (수치/% 따로 표시)
 const PROFILE_STAT_MULT = new Set(['atk', 'def', 'hp', 'mp']);
-const PROFILE_STAT_NUMERIC = new Set(['atk', 'def', 'hp', 'mp', 'pnt', 'maxCmb', 'plusGold', 'skillTrueDmg', 'fireAtk', 'waterAtk', 'lightAtk', 'darkAtk', 'fireRes', 'waterRes', 'lightRes', 'darkRes', 'allElementAtk', 'allElementRes']);
+const PROFILE_STAT_NUMERIC = new Set(['atk', 'def', 'hp', 'mp', 'pnt', 'maxCmb', 'plusGold', 'skillTrueDmg', 'fireAtk', 'waterAtk', 'lightAtk', 'darkAtk', 'fireRes', 'waterRes', 'lightRes', 'darkRes', 'allElementRes']);
 const PROFILE_STAT_DIRECT = new Set(['crit', 'critMul', 'critDef', 'cmb', 'pntPercent', 'skillCooldown']);
 // 낮을수록(음수일수록) 이득인 스탯 — 음수일 때 긍정(초록) 표시
 const PROFILE_STAT_INVERSE = new Set(['skillCooldown', 'takenDamage', 'mpReduce']);

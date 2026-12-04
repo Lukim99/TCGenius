@@ -1724,5 +1724,137 @@
         "count": 1
       }
     ]
+  },
+  {
+    "name": "제타 각성 캐릭터 변환석",
+    "materials": [
+      {
+        "type": "아이템",
+        "item_id": 433,
+        "count": 10
+      },
+      {
+        "type": "아이템",
+        "item_id": 0,
+        "count": 10000
+      }
+    ],
+    "crafted": [
+      {
+        "type": "아이템",
+        "item_id": 463,
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "시그마 각성 캐릭터 변환석",
+    "materials": [
+      {
+        "type": "아이템",
+        "item_id": 433,
+        "count": 30
+      },
+      {
+        "type": "아이템",
+        "item_id": 0,
+        "count": 30000
+      }
+    ],
+    "crafted": [
+      {
+        "type": "아이템",
+        "item_id": 464,
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "오메가 각성 캐릭터 변환석",
+    "materials": [
+      {
+        "type": "아이템",
+        "item_id": 433,
+        "count": 60
+      },
+      {
+        "type": "아이템",
+        "item_id": 0,
+        "count": 60000
+      }
+    ],
+    "crafted": [
+      {
+        "type": "아이템",
+        "item_id": 465,
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "제타 광폭 캐릭터 변환석",
+    "materials": [
+      {
+        "type": "아이템",
+        "item_id": 457,
+        "count": 10
+      },
+      {
+        "type": "아이템",
+        "item_id": 0,
+        "count": 10000
+      }
+    ],
+    "crafted": [
+      {
+        "type": "아이템",
+        "item_id": 460,
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "시그마 광폭 캐릭터 변환석",
+    "materials": [
+      {
+        "type": "아이템",
+        "item_id": 457,
+        "count": 30
+      },
+      {
+        "type": "아이템",
+        "item_id": 0,
+        "count": 30000
+      }
+    ],
+    "crafted": [
+      {
+        "type": "아이템",
+        "item_id": 461,
+        "count": 1
+      }
+    ]
+  },
+  {
+    "name": "오메가 광폭 캐릭터 변환석",
+    "materials": [
+      {
+        "type": "아이템",
+        "item_id": 457,
+        "count": 60
+      },
+      {
+        "type": "아이템",
+        "item_id": 0,
+        "count": 60000
+      }
+    ],
+    "crafted": [
+      {
+        "type": "아이템",
+        "item_id": 462,
+        "count": 1
+      }
+    ]
   }
 ]

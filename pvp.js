@@ -553,7 +553,7 @@ function markTriggeredEffect(extra, kind, name) {
 const attackStats = require('./attack_stats');
 
 function getLiveEquipmentStats(side, t) {
-    const stats = Object.assign({}, side.snapshot.stats || {});
+    const stats = attackStats.applyAllElements({ ...side.snapshot.stats });
     require('./reggiero').applyBlackWhite(stats, side.enteredAt, t);
     if (stats.cocktailEquipped) require('./cocktail').applyStats(stats, stats.cocktailUntil, t);
     const state = side.runtime && side.runtime.equipment || {};
@@ -572,13 +572,13 @@ function getLiveEquipmentStats(side, t) {
     if (dynamicAtkPlus != 0) {
         attackStats.addPercent(stats, dynamicAtkPlus);
     }
-    if (manaElement) stats.allElementAtk = Number(stats.allElementAtk || 0) + Number(manaElement.value || 0);
+    if (manaElement) attackStats.applyAllElements(stats, Number(manaElement.value || 0));
     if (manaCrit) stats.crit = Number(stats.crit || 0) + Number(manaCrit.value || 0);
     if (manaExtra) stats.extraDamage = Number(stats.extraDamage || 0) + Number(manaExtra.value || 0);
     if (coin && coin.type == 'water') stats.waterAtk = Number(stats.waterAtk || 0) + Number(coin.value || 0);
     if (coin && coin.type == 'crit') stats.crit = Number(stats.crit || 0) + Number(coin.value || 0);
     if (encore) stats.critMul = Number(stats.critMul || 0) + Number(encore.critMul || 0);
-    if (liberation && (liberation.choices || []).includes('element')) stats.allElementAtk = Number(stats.allElementAtk || 0) + Number(liberation.elementValue || 0);
+    if (liberation && (liberation.choices || []).includes('element')) attackStats.applyAllElements(stats, Number(liberation.elementValue || 0));
     if (liberation && (liberation.choices || []).includes('resist')) stats.allElementRes = Number(stats.allElementRes || 0) + Number(liberation.resistValue || 0);
     ilionCards.applyStats(stats, side.runtime, side.snapshot.slotEffects, t);
     randoCharacters.tickMental(stats, side.runtime, side.snapshot.slotEffects, t);
@@ -1005,7 +1005,7 @@ function dealDamage(attacker, defender, rawDamage, extra, t) {
     const aStats = Object.assign({}, extra.combatStats || getLiveEquipmentStats(attacker, t));
     if (extra.skill) extra.skillName = extra.skill.name;
     randoCharacters.prepareAttack(aStats, attacker.runtime, extra);
-    if (Number(extra.equipmentAllElementAtk || 0) > 0) aStats.allElementAtk = Number(aStats.allElementAtk || 0) + Number(extra.equipmentAllElementAtk);
+    if (Number(extra.equipmentAllElementAtk || 0) > 0) attackStats.applyAllElements(aStats, Number(extra.equipmentAllElementAtk));
     if (Number(extra.equipmentWaterAtk || 0) > 0) aStats.waterAtk = Number(aStats.waterAtk || 0) + Number(extra.equipmentWaterAtk);
     const aSlot = attacker.snapshot.slotEffects;
     const dStats = getLiveEquipmentStats(defender, t);

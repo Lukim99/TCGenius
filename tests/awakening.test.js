@@ -5,7 +5,7 @@ const path = require('node:path');
 const { DynamoDBDocumentClient } = require('@aws-sdk/lib-dynamodb');
 const characters = require('../DB/RPGenius/CharacterCards.json');
 const awakening = require('../card_awakening');
-const items = [...require('../scripts/init_awakening_items').definitions, ...require('../scripts/init_black_market_items').definitions, ...require('../DB/RPGenius/Item.json').filter(i => i.use === '변환' || ['캐릭터 변환석', '[7월]만능 캐릭터 변환석'].includes(i.name))];
+const items = [...require('../scripts/init_awakening_items').definitions, ...require('../DB/RPGenius/Item.json').filter(i => i.use === '변환' || (i.use === '각성캐릭터변환' && i.can) || ['캐릭터 변환석', '[7월]만능 캐릭터 변환석'].includes(i.name))];
 const equipment = structuredClone(require('../DB/RPGenius/Equipment.json'));
 equipment.weapon.push(...require('../transcend_equipment').definitions.weapon.filter(i => ['초심권', '엘리멘탈 부스터'].includes(i.name)));
 const writes = [];
@@ -444,8 +444,8 @@ test('각성 카드 등급 상승 및 일반 변환석 차단·만능 변환석 
     }
 });
 
-test('제타·시그마 각성 변환석은 등급 제한을 웹 선택과 실제 변환 모두에 적용한다', async () => {
-    for (const [tier, allowed] of [['제타', 9], ['시그마', 10]]) {
+test('등급별 각성 변환석은 등급 제한을 웹 선택과 실제 변환 모두에 적용한다', async () => {
+    for (const [tier, allowed] of [['제타', 9], ['시그마', 10], ['오메가', 11]]) {
         const u = user('빵귤');
         u.inventory.card = [card('빵귤', allowed), card('빵귤', allowed + 1), card('빵귤', allowed, '전직')];
         const name = tier + ' 각성 캐릭터 변환석', id = items.findIndex(item => item.name === name);
@@ -508,7 +508,9 @@ test('엘리멘탈 부스터 초월 단계는 속성 저항·추가 피해와 �
     for (const [stage, resist, bonus] of [[1, 40, .10], [2, 60, .15], [3, 80, .20]]) {
         u.equipments.weapon = { id, level: 0, transcendStage: stage };
         const stats = rpg.calculateUserStats(u);
-        assert.equal(stats.allElementAtk, 80); assert.equal(stats.allElementRes, resist); near(stats.elementalExtraDamage, bonus);
+        assert.equal(stats.allElementAtk, undefined);
+        for (const key of ['fireAtk', 'waterAtk', 'lightAtk', 'darkAtk']) assert.equal(stats[key], 80);
+        assert.equal(stats.allElementRes, resist); near(stats.elementalExtraDamage, bonus);
         const lines = rpg.formatCurrentEquipmentStatLines(equipment.weapon[id], 0, null, { transcendStage: stage });
         assert.ok(lines.includes('모든 속성 저항 +' + resist));
         assert.ok(lines.includes('속성 공격 추가 피해 +' + Math.round(bonus * 100) + '%'));
