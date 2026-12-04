@@ -219,7 +219,8 @@ test('실제 파티 자동 추첨은 MP·행동 대기시간을 소비하지 않
 });
 
 test('13종 보주의 모자·신발 부위와 실제 스탯 반영, 관통률 및 음수 효과', () => {
-    const orbs = require('../DB/RPGenius/Orb.json').orbs.slice(-13);
+    const catalog = require('../DB/RPGenius/Orb.json').orbs;
+    const orbs = content.itemDefinitions.filter(item => item.use === '보주').map(item => catalog.find(orb => orb.name === item.name));
     const expected = [ { takenDamage: -.02 }, { cmb: .01 }, { fireAtk: 25, fireRes: 25 }, { recoveryEfficiency: -.05, potion: .10 },
         { crit: .05, critMul: -.05 }, null, { darkAtk: 25, darkRes: 25 }, { waterAtk: 25, waterRes: 25 },
         { nonElementDamage: .01 }, { gold: .01 }, { pntPercent: .03 }, { eliteDmg: .03 }, { damageBonus: .03 } ];

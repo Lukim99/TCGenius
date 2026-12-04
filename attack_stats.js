@@ -19,11 +19,16 @@ function ratio(stats, amount, flat = 0) {
     return Number(stats.atk || 0) > 0 ? Math.max(0, (base + flat) * (1 + percent + amount)) / stats.atk : 1;
 }
 
-// 장비 옵션이나 이전 전투 스냅샷의 모든 속성 강화를 개별 속성에 한 번만 더한다.
-function applyAllElements(stats, bonus = 0) {
-    const amount = Number(stats.allElementAtk || 0) + bonus;
-    if (amount) for (const key of ['fireAtk', 'waterAtk', 'lightAtk', 'darkAtk']) stats[key] = Number(stats[key] || 0) + amount;
+// 장비 옵션과 이전 전투 스냅샷의 공통 수치를 개별 속성에 한 번만 합산한다.
+function applyAllElements(stats, attackBonus = 0, resistBonus = 0) {
+    const attack = Number(stats.allElementAtk || 0) + attackBonus;
+    const resist = Number(stats.allElementRes || 0) + resistBonus;
+    if (attack || resist) for (const element of ['fire', 'water', 'light', 'dark']) {
+        if (attack) stats[element + 'Atk'] = Number(stats[element + 'Atk'] || 0) + attack;
+        if (resist) stats[element + 'Res'] = Number(stats[element + 'Res'] || 0) + resist;
+    }
     delete stats.allElementAtk;
+    delete stats.allElementRes;
     return stats;
 }
 

@@ -16,6 +16,12 @@ const seed = { id: 'card-reward-http', name: '즉시카드HTTP', code: 'CARD-TES
     avatarMigrated: true, logged_in: [], logged_in_agent: [], need_character_card_select: false };
 const mail = new Map();
 const writes = [];
+require('../point_usage').publish = async () => {};
+function isUserSave(command) {
+    if (command.constructor.name === 'UpdateCommand') return command.input.TableName === 'rpgenius_user';
+    return command.constructor.name === 'TransactWriteCommand' &&
+        command.input.TransactItems.some(op => (op.Update || op.Put)?.TableName === 'rpgenius_user');
+}
 AWS.S3.prototype.makeRequest = operation => {
     if (operation === 'listObjectsV2') return { promise: async () => ({ Contents: [] }) };
     throw new Error('Unexpected isolated S3 operation: ' + operation);
@@ -97,11 +103,16 @@ test('빼빼로 패키지 저장 실패는 포인트·보상·구매 횟수를 �
     const before = structuredClone({ point: value.point, garnet: value.garnet, inventory: value.inventory, purchases: value.shopPurchases });
     const send = DynamoDBDocumentClient.prototype.send;
     t.mock.method(DynamoDBDocumentClient.prototype, 'send', async function(command) {
-        if (command.constructor.name === 'UpdateCommand' && command.input.TableName === 'rpgenius_user') throw new Error('isolated package save failure');
+        if (isUserSave(command)) throw new Error('isolated package save failure');
         return send.call(this, command);
     });
     assert.match(await rpg.purchaseShopItem(value, '패키지', product.shopId, 1, {}), /^❌/);
     assert.deepEqual({ point: value.point, garnet: value.garnet, inventory: value.inventory, purchases: value.shopPurchases }, before);
+    t.mock.restoreAll();
+    assert.match(await rpg.purchaseShopItem(value, '패키지', product.shopId, 1, {}), /^✅/);
+    const after = await rpg.getRPGUserByName(seed.name);
+    assert.equal(after.point, before.point - product.price.amount);
+    assert.equal(rpg.getInventoryItemCount(after, itemId('화려한 지옥 열쇠')), 1);
 });
 
 test('일반·전직 카드팩은 운영 등급과 수량대로 즉시 카드가 되고 초과분은 버린다', async () => {
@@ -486,7 +497,7 @@ test('확장은 가넷 부족·오래된 한도·동시 요청·저장 실패 �
     const original = DynamoDBDocumentClient.prototype.send;
     let fail = true;
     DynamoDBDocumentClient.prototype.send = async function(command) {
-        if (fail && command.constructor.name === 'UpdateCommand' && command.input.TableName === 'rpgenius_user') { fail = false; throw new Error('isolated save failure'); }
+        if (fail && isUserSave(command)) { fail = false; throw new Error('isolated save failure'); }
         return original.call(this, command);
     };
     try {
@@ -623,7 +634,7 @@ test('일괄 조합은 동시 요청과 저장 실패 재시도에서도 결과�
         const original = DynamoDBDocumentClient.prototype.send;
         let fail = saveFailure;
         DynamoDBDocumentClient.prototype.send = async function(command) {
-            if (fail && command.constructor.name === 'UpdateCommand' && command.input.TableName === 'rpgenius_user') { fail = false; throw new Error('isolated bulk save failure'); }
+            if (fail && isUserSave(command)) { fail = false; throw new Error('isolated bulk save failure'); }
             return original.call(this, command);
         };
         try {

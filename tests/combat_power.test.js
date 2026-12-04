@@ -1,14 +1,10 @@
 const assert = require('assert');
-const fs = require('fs');
-const path = require('path');
-
-const envPath = path.join(__dirname, '..', '.env.local');
-if (fs.existsSync(envPath)) {
-    for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
-        const match = line.match(/^\s*([^#=]+)=(.*)$/);
-        if (match) process.env[match[1].trim()] = match[2].trim();
-    }
-}
+const { DynamoDBDocumentClient } = require('@aws-sdk/lib-dynamodb');
+DynamoDBDocumentClient.prototype.send = async command => {
+    if (command.constructor.name === 'GetCommand') return {};
+    if (command.constructor.name === 'ScanCommand') return { Items: [] };
+    throw new Error('전투력 테스트에서 DB 쓰기가 발생했습니다.');
+};
 
 const rpg = require('../rpgenius');
 const transcendEquipment = require('../transcend_equipment');
@@ -30,6 +26,10 @@ function power(extraStats, modifiers) {
 }
 
 const base = power();
+assert.ok(power({ normalSkillCooldown: .10 }).offense > base.offense);
+assert.ok(power({ cooldown: .10 }).offense > power({ normalSkillCooldown: .10 }).offense);
+assert.ok(power({ kino: true, mp: 0, mental: 120 }).utility > power({ kino: true, mp: 0, mental: 100 }).utility);
+assert.equal(power({ mental: 120 }).utility, base.utility);
 
 assert.ok(power({ allElementAtk: 100 }).offense > base.offense, '모든 속성 강화는 공격 전투력에 반영되어야 한다.');
 assert.ok(power({ fireAtk: 100 }).offense > base.offense, '단일 속성 강화는 사용 가능 비중만큼 공격 전투력에 반영되어야 한다.');
@@ -98,7 +98,7 @@ const supportedEquipmentStatKeys = new Set([
     'fireRes', 'waterRes', 'lightRes', 'darkRes', 'allElementRes', 'attackBuffEfficiency',
     'shieldEfficiency', 'ultimateCooldownFlat', 'burnDurationFlat', 'critLightBonus', 'nonCritLightBonus',
     'manaAmplifierFinalAtk', 'equipmentEffectDurationFlat', 'equipmentEffectCooldownFlat',
-    'partyAllElementAtk', 'comboCritMul', 'comboDamage', 'comboLastCrit', 'comboLastCritMul'
+    'mental', 'normalSkillCooldown', 'partyAllElementAtk', 'comboCritMul', 'comboDamage', 'comboLastCrit', 'comboLastCritMul'
 ]);
 const advancedEquipmentStatKeys = new Set(Object.values(transcendEquipment.definitions).flat().flatMap(data => [
     ...Object.keys(data.stat || {}),

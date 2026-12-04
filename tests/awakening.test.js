@@ -510,12 +510,15 @@ test('엘리멘탈 부스터 초월 단계는 속성 저항·추가 피해와 �
         const stats = rpg.calculateUserStats(u);
         assert.equal(stats.allElementAtk, undefined);
         for (const key of ['fireAtk', 'waterAtk', 'lightAtk', 'darkAtk']) assert.equal(stats[key], 80);
-        assert.equal(stats.allElementRes, resist); near(stats.elementalExtraDamage, bonus);
+        assert.equal(stats.allElementRes, undefined);
+        for (const key of ['fireRes', 'waterRes', 'lightRes', 'darkRes']) assert.equal(stats[key], resist);
+        near(stats.elementalExtraDamage, bonus);
         const lines = rpg.formatCurrentEquipmentStatLines(equipment.weapon[id], 0, null, { transcendStage: stage });
         assert.ok(lines.includes('모든 속성 저항 +' + resist));
         assert.ok(lines.includes('속성 공격 추가 피해 +' + Math.round(bonus * 100) + '%'));
         const pvpStats = pvp.buildSideSnapshot(u, { mainCard: u.main_card, cardSlot: [] }).stats;
-        assert.equal(pvpStats.allElementRes, resist); near(pvpStats.elementalExtraDamage, bonus);
+        for (const key of ['fireRes', 'waterRes', 'lightRes', 'darkRes']) assert.equal(pvpStats[key], resist);
+        near(pvpStats.elementalExtraDamage, bonus);
         const member = { baseSnapshot: { stats, slotEffects: {}, transcendEquipment: rpg.getTranscendEquipmentSnapshot(u) }, runtime: { equipmentState: {}, equipmentAtkBuffs: {}, buffs: [] } };
         const monster = { type: 'boss', hp: 1e9, hpMax: 1e9, stats: { def: 0 }, debuffs: [] };
         await rolls(.5, () => {
@@ -529,6 +532,27 @@ test('엘리멘탈 부스터 초월 단계는 속성 저항·추가 피해와 �
             }
         });
     }
+});
+
+test('레이드·PVP는 기존 스냅샷의 공통 저항과 해방의 열쇠 버프를 속성별로 한 번씩 적용한다', () => {
+    const base = { fireRes: -50, waterRes: 10, lightRes: 20, darkRes: 30, allElementRes: 40 };
+    const buff = { choices: ['resist'], resistValue: 80 };
+    const member = { baseSnapshot: { stats: base, slotEffects: {} }, runtime: { equipmentState: {} } };
+    const side = { snapshot: member.baseSnapshot, runtime: { equipment: {} } };
+    for (const active of [true, false]) {
+        const expiry = Date.now() + (active ? 10000 : -1);
+        member.runtime.equipmentState.liberationBuff = { ...buff, expiredAt: expiry };
+        side.runtime.equipment.liberationBuff = { ...buff, until: expiry };
+        for (const stats of [party.getPartyLiveStats(member), pvp.getCorridorMirrorStats(side)]) {
+            assert.equal(stats.allElementRes, undefined);
+            for (const [element, key] of [['화', 'fireRes'], ['수', 'waterRes'], ['명', 'lightRes'], ['암', 'darkRes']]) {
+                const expected = base[key] + 40 + (active ? 80 : 0);
+                assert.equal(stats[key], expected);
+                near(rpg.getElementDamageMultiplier(element, {}, stats), 1 - expected * .001);
+            }
+        }
+    }
+    assert.equal(base.allElementRes, 40);
 });
 
 test('초심권 초월 단계는 궁극기 피해만 늘리고 일반 전투·레이드·PVP에 반영된다', () => {

@@ -2945,7 +2945,15 @@ function buildGeneralFieldState(user, dailyMode = false) {
         clearRewards: daily && daily.clearReward ? [
             { kind: 'exp', name: '경험치', count: daily.clearReward.exp },
             { kind: 'currency', name: '골드', count: daily.clearReward.gold },
-            ...(daily.clearReward.items || []).map(reward => Object.assign({ kind: 'item' }, reward, getItemDisplayAssets((rpgenius.getDataCache('Item', []) || [])[reward.itemId] || (rpgenius.getDataCache('Item', []) || []).find(item => item && item.name === reward.name))))
+            ...(daily.clearReward.items || []).flatMap(reward => {
+                if (!Array.isArray(reward.cards)) {
+                    const items = rpgenius.getDataCache('Item', []);
+                    return [{ ...reward, kind: 'item', ...getItemDisplayAssets(items[reward.itemId] || items.find(item => item?.name === reward.name)) }];
+                }
+                const received = reward.cards.map(card => mapFieldTickReward({ kind: 'card', card, name: rpgenius.formatUserCard(card), count: 1 }));
+                if (reward.discarded) received.push({ kind: 'text', name: '공간 부족으로 버린 카드', count: reward.discarded });
+                return received;
+            })
         ] : [],
         nextActionAt: runtime.inField ? Number(user.field.nextActionAt || 0) : 0,
         charge: runtime.inField ? Number(user.field.sivalonCharge || 0) : 0,
@@ -9648,7 +9656,7 @@ const PROFILE_STAT_GROUPS = [
     { title: '치명타', keys: ['crit', 'critMul', 'critDef'] },
     { title: '연격', keys: ['cmb', 'maxCmb'] },
     { title: '피해', keys: ['afterBasic', 'afterSkill', 'damageBonus', 'eliteDmg', 'bossDmg', 'finalDamage', 'extraDamage', 'dotDamage', 'skillTrueDmg', 'nonElementDamage'] },
-    { title: '속성', keys: ['allElementRes', 'fireAtk', 'waterAtk', 'lightAtk', 'darkAtk', 'fireRes', 'waterRes', 'lightRes', 'darkRes'] },
+    { title: '속성', keys: ['fireAtk', 'waterAtk', 'lightAtk', 'darkAtk', 'fireRes', 'waterRes', 'lightRes', 'darkRes'] },
     { title: '생존 · 유틸', keys: ['avd', 'takenDamage', 'recoveryEfficiency', 'potion', 'mpReduce', 'skillCooldown', 'cooldown', 'summonDuration'] },
     { title: '획득', keys: ['gold', 'plusGold', 'exp', 'itemDropChance'] },
 ];
@@ -9662,7 +9670,6 @@ const PROFILE_STAT_LABELS = {
     butagamePartyQuestDmg: "'부타게임' 파티 퀘스트 내 추가 피해",
     fireAtk: '[화]속성 강화', waterAtk: '[수]속성 강화', lightAtk: '[명]속성 강화', darkAtk: '[암]속성 강화',
     fireRes: '[화]속성 저항', waterRes: '[수]속성 저항', lightRes: '[명]속성 저항', darkRes: '[암]속성 저항',
-    allElementRes: '모든 속성 저항',
     '000': '10/100/1000 추가 피해 확률', skillTrueDmg: '스킬 추가 고정 피해',
     avd: '회피 확률', takenDamage: '받는 피해 증가', recoveryEfficiency: '회복 효율', potion: '물약 효율',
     mpReduce: 'MP 소모량', skillCooldown: '스킬 쿨타임', cooldown: '쿨타임 감소', summonDuration: '소환 지속시간',
@@ -9670,7 +9677,7 @@ const PROFILE_STAT_LABELS = {
 };
 // 수치 + % 곱연산으로 합산되는 스탯 (수치/% 따로 표시)
 const PROFILE_STAT_MULT = new Set(['atk', 'def', 'hp', 'mp']);
-const PROFILE_STAT_NUMERIC = new Set(['atk', 'def', 'hp', 'mp', 'pnt', 'maxCmb', 'plusGold', 'skillTrueDmg', 'fireAtk', 'waterAtk', 'lightAtk', 'darkAtk', 'fireRes', 'waterRes', 'lightRes', 'darkRes', 'allElementRes']);
+const PROFILE_STAT_NUMERIC = new Set(['atk', 'def', 'hp', 'mp', 'pnt', 'maxCmb', 'plusGold', 'skillTrueDmg', 'fireAtk', 'waterAtk', 'lightAtk', 'darkAtk', 'fireRes', 'waterRes', 'lightRes', 'darkRes']);
 const PROFILE_STAT_DIRECT = new Set(['crit', 'critMul', 'critDef', 'cmb', 'pntPercent', 'skillCooldown']);
 // 낮을수록(음수일수록) 이득인 스탯 — 음수일 때 긍정(초록) 표시
 const PROFILE_STAT_INVERSE = new Set(['skillCooldown', 'takenDamage', 'mpReduce']);

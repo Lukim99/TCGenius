@@ -4700,6 +4700,7 @@ function computeCombatPowerFromStats(stats, slot, equipmentModifiers) {
     const def = Math.max(0, Number(stats.def || 0));
     const hp = Math.max(0, Number(stats.hp || 0));
     const mp = Math.max(0, Number(stats.mp || 0));
+    const resource = stats.kino ? Math.max(0, Number(stats.mental || 0)) : mp;
     const crit = Math.max(0, Number(stats.crit || 0));
     const critMul = Math.max(1, Number(stats.critMul || 1.4));
     const critDef = Math.max(0, Math.min(1, Number(stats.critDef || 0)));
@@ -4734,9 +4735,11 @@ function computeCombatPowerFromStats(stats, slot, equipmentModifiers) {
     const elementAttack = Number(stats.allElementAtk || 0) + ['fireAtk', 'waterAtk', 'lightAtk', 'darkAtk']
         .reduce((sum, key) => sum + Number(stats[key] || 0) * W.ELEMENT_COVERAGE, 0);
     const mElement = Math.max(0.2, 1 + elementAttack * ELEMENT_DAMAGE_PER_POINT);
-    const cooldownRate = Math.max(0.2, 1 - Number(stats.cooldown || 0));
+    const cooldownRate = getSkillCooldownRate(stats);
     const flatCooldownPower = Math.max(-0.8, Math.min(0.8, -Number(stats.skillCooldown || 0) / W.COOLDOWN_DIVISOR));
-    const skillFrequencyPower = (1 / cooldownRate - 1 + flatCooldownPower) * W.SKILL_FREQUENCY_RATIO;
+    const normalRate = getSkillCooldownRate(stats, true);
+    const frequency = (1 - W.ULTIMATE_ACTION_RATIO) / normalRate + W.ULTIMATE_ACTION_RATIO / cooldownRate;
+    const skillFrequencyPower = (frequency - 1 + flatCooldownPower) * W.SKILL_FREQUENCY_RATIO;
     const specialDamage = attackStats.ratio(stats, Number(stats.attackBuffEfficiency || 0) * W.ATTACK_BUFF_REFERENCE
         + Number(stats.manaAmplifierFinalAtk || 0) * W.MANA_AMPLIFIER_UPTIME) - 1
         + Number(stats.ultimateDamage || 0) * W.ULTIMATE_ACTION_RATIO
@@ -4771,7 +4774,7 @@ function computeCombatPowerFromStats(stats, slot, equipmentModifiers) {
     const mpCostChange = Math.max(-0.8, Math.min(0.8, Number(stats.mpReduce || 0)));
     const mMpSave = 1 - mpCostChange + Math.min(0.8, Number(slot.mpCostReduction || 0));
     const mCooldown = 1 + flatCooldownPower + Math.min(0.8, Math.max(-0.8, Number(stats.cooldown || 0)));
-    const resourcePower = (mp / W.MP_DIVISOR) * mMpSave * mCooldown;
+    const resourcePower = (resource / W.MP_DIVISOR) * (stats.kino ? 1 : mMpSave) * mCooldown;
     const economyPower = (Number(stats.gold || 0) + Number(stats.exp || 0) + Number(slot.goldBonus || 0) + Number(slot.expBonus || 0)) * W.ECON_SCALE
                        + Number(stats.potion || 0) * W.POTION_SCALE
                        + Number(stats.plusGold || 0) / W.PLUS_GOLD_DIVISOR * W.ECON_SCALE
@@ -4846,13 +4849,11 @@ function formatMyInfo(user) {
     lines.push('연격 확률: ' + formatStatValue('crit', stats.cmb).replace(/^\+/, ''));
     lines.push('최대 공격 횟수: ' + comma(2 + Math.max(0, Math.floor(Number(stats.maxCmb || 0)))));
     const elementLines = [];
-    const allRes = Number(stats.allElementRes || 0);
-    if (allRes > 0) elementLines.push('모든 속성 저항: ' + comma(allRes));
     Object.keys(ELEMENT_ATK_KEYS).forEach(e => {
         const atkVal = Number(stats[ELEMENT_ATK_KEYS[e]] || 0);
         const resVal = Number(stats[ELEMENT_RES_KEYS[e]] || 0);
         if (atkVal > 0) elementLines.push('[' + e + ']속성 강화: ' + comma(atkVal));
-        if (resVal > 0) elementLines.push('[' + e + ']속성 저항: ' + comma(resVal));
+        if (resVal !== 0) elementLines.push('[' + e + ']속성 저항: ' + comma(resVal));
     });
     if (elementLines.length > 0) lines.push('', '〈 속성 〉', ...elementLines);
     return lines.join('\n');
@@ -5137,7 +5138,7 @@ function getDamageAfterDestinyDefense(damage, defense, penetration, defenseReduc
 }
 
 function getCombatStats(data) {
-    return Object.assign({
+    return attackStats.applyAllElements({
         atk: 0,
         pnt: 0,
         pntPercent: 0,
@@ -5147,8 +5148,9 @@ function getCombatStats(data) {
         critMul: 1.5,
         critDef: 0,
         cmb: 0,
-        maxCmb: 0
-    }, data || {});
+        maxCmb: 0,
+        ...data
+    });
 }
 
 function getComboHitCount(stats, random = Math.random) {
@@ -5822,7 +5824,7 @@ function applyTranscendEquipmentStats(user, stats, plusStats) {
             }
         }
         switch (data.name) {
-            case '감옥열쇠': stats.prisonKeyConversion = v(2, .5); break;
+            case '감옥열쇠': stats.prisonKeyConversion = (2 + .5 * step) * paradise.equipmentMultiplier(user, data.name); break;
             case '콰트로 1악장': stats.disableShield = 1; break;
             case '일레이나 전용 동전': stats.disableShield = 1; break;
             case '야구공': stats.forceZeroCrit = 1; break;
@@ -7018,7 +7020,12 @@ function grantDailyDungeonClearReward(user, dungeon, stats, slotEffects, extra, 
     if (levelUps > 0) lines.push('- 레벨업! Lv. ' + user.level);
     saveFieldCooldowns(user);
     finishDailyDungeonState(user, 'cleared');
-    getDailyDungeonDailyState(user).clearReward = { exp: expReward, gold: goldReward, items: grantedItems.map(result => ({ name: result.name, count: result.count, itemId: result.itemId, discarded: result.discarded })), lucky: rolled.lucky };
+    getDailyDungeonDailyState(user).clearReward = {
+        exp: expReward, gold: goldReward, lucky: rolled.lucky,
+        items: grantedItems.map(({ name, count, itemId, discarded, converted, cards }) => ({
+            name, count, itemId, discarded, ...(converted ? { cards } : {})
+        }))
+    };
     clearFieldRuntimeTimers(user.name);
     user.field = null;
     lines.push('', '✅ 보상을 획득하고 일일 던전에서 자동 퇴장했습니다.');
@@ -9346,8 +9353,7 @@ function getWorldBossDefenderStats(boss) {
     };
     // 속성 저항 패스스루 (보스 데이터에 fireRes 등이 있으면 반영; 모든 속성 저항도 동일하게 통과)
     Object.values(ELEMENT_RES_KEYS).forEach(key => { stats[key] = Number(boss[key] || 0); });
-    stats.allElementRes = Number(boss.allElementRes || 0);
-    return stats;
+    return attackStats.applyAllElements(stats, 0, Number(boss.allElementRes || 0));
 }
 
 function dealDamageToWorldBoss(user, boss, rawDamage, opts) {
@@ -12061,7 +12067,18 @@ function getArtifactView(user, equip) {
 
 // 신규 재화·최초 지급 처리는 변경한 필드와 원래 값이 함께 맞을 때만 저장한다.
 async function commitProtectedUserChange(user, keys) {
-    if (user.accountId) return getCharacterStore().commit([user], { keys });
+    if (user.accountId) {
+        try {
+            return await getCharacterStore().commit([user], { keys });
+        } catch (error) {
+            for (const key of keys) {
+                if (user.__loaded[key] === undefined) delete user[key];
+                else user[key] = JSON.parse(user.__loaded[key]);
+            }
+            if (keys.includes('point')) pointUsage.clear(user);
+            throw error;
+        }
+    }
     const flushed = await measureWork('protected_flush', () => flushCachedUser(user.id));
     if (!flushed.success) throw flushed.result[0];
     const usageEvents = keys.includes('point') ? pointUsage.pending(user, JSON.parse(user.__loaded?.point || '0')) : [];

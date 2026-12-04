@@ -218,12 +218,12 @@ test('개편 전 상시·조건부 장비 패시브 증강은 1·3단계 실제 
     const observed = {
         gungtaek: ['afterSkill'], quattro: ['extraDamage', 'critMul'], dayNight: ['fireAtk', 'darkRes', 'crit'],
         baseball: ['afterSkill', 'finalDamage'], firstFist: ['ultimateDamage', 'ultimateCooldownFlat'],
-        elementBooster: ['fireAtk', 'waterAtk', 'lightAtk', 'darkAtk', 'allElementRes', 'elementalExtraDamage'], faultyBattery: ['afterSkill'],
+        elementBooster: ['fireAtk', 'waterAtk', 'lightAtk', 'darkAtk', 'fireRes', 'waterRes', 'lightRes', 'darkRes', 'elementalExtraDamage'], faultyBattery: ['afterSkill'],
         emberArmor: ['fireAtk', 'fireRes'], emberPants: ['burnDamage', 'burnDurationFlat'], deepPants: ['waterAtk', 'waterRes'],
         skyArmor: ['lightFinalDamage'], skyHat: ['critLightBonus'], skyPants: ['nonCritLightBonus'],
         skyShoes: ['lightAtk', 'lightRes'], blackHat: ['darkAtk', 'darkRes'], twelveTimer: ['crit', 'afterSkill'],
         kingNecklace: ['attackBuffEfficiency'], kingRing: ['shieldEfficiency'],
-        theKingmaker: ['attackBuffEfficiency', 'shieldEfficiency', 'allElementRes'], pantheon: ['pnt', 'afterSkill'],
+        theKingmaker: ['attackBuffEfficiency', 'shieldEfficiency', 'fireRes', 'waterRes', 'lightRes', 'darkRes'], pantheon: ['pnt', 'afterSkill'],
         bloodFlow: ['bloodFlowReduction'], bloodyShoes: ['bloodyShoesExtraDamage'],
         blackArmor: ['darkRes', 'darkAtk'], blackPants: ['blackEchoSkillDamage']
     };
@@ -236,6 +236,7 @@ test('개편 전 상시·조건부 장비 패시브 증강은 1·3단계 실제 
         for (const key of ['atk', 'hp', 'def']) assert.equal(after[key], before[key], `${id} ${key}`);
         if (id === 'baseball') assert.ok(after.takenDamage < before.takenDamage);
         corridor.offerAugments(user); corridor.finish(user);
+        user.hp = before.hp; // 탐험 중과 동일한 HP에서 조건부 스탯까지 비교한다.
         assert.deepEqual(rpg.calculateUserStats(user), before, id + ' 종료 후 원상복구');
     }
 });
@@ -297,7 +298,7 @@ test('개편 전 발동형 장비 증강은 조건에 맞는 실제 피해·추�
     }
 });
 
-test('개편 전 감옥열쇠 증강은 초과 치명타 확률의 스킬 피해 전환을 2배로 만든다', { todo: '11월 밸런스(5613f1ee)에서 전환이 정적 스탯 prisonKeyConversion으로 옮겨졌지만 prison 증강은 staticPassive: false라 equipmentMultiplier(…, "static")에 반영되지 않는다' }, () => {
+test('개편 전 감옥열쇠 증강은 초과 치명타 확률의 스킬 피해 전환을 2배로 만든다', () => {
     const values = [];
     for (const boosted of [false, true]) {
         const user = equipped('prison');
@@ -339,8 +340,9 @@ test('개편 전 해류 신발 증강은 실제 스킬의 남은 쿨타임·회�
         const message = await rpg.useSkillInField(user, skill.name);
         assert.ok(!message.startsWith('❌'), message);
         assert.equal(corridor.getResources(user).mp, beforeMp - skill.mp_cost + (blocked ? 0 : Math.round(stats.mp * .03 * multiplier)));
-        const reduction = Math.min(5000 * multiplier, skill.cooltime * .08 * multiplier);
-        assert.ok(Math.abs(user.field.skillCooldowns[skill.name] - at - (skill.cooltime - reduction)) < 200);
+        const cooldown = skill.cooltime * rpg.getSkillCooldownRate(stats, true);
+        const reduction = Math.min(5000 * multiplier, cooldown * .08 * multiplier);
+        assert.ok(Math.abs(user.field.skillCooldowns[skill.name] - at - (cooldown - reduction)) < 200);
     }
 });
 

@@ -10,11 +10,10 @@ const playerStats = [
     stat('damageBonus', '일반 몬스터 피해', -1, 100, true), stat('eliteDmg', '엘리트 피해', -1, 100, true), stat('bossDmg', '보스 피해', -1, 100, true),
     stat('finalDamage', '최종 피해', -1, 100, true), stat('extraDamage', '추가 피해', -1, 100, true), stat('takenDamage', '받는 피해', -1, 100, true),
     stat('skillTrueDmg', '스킬 고정 피해'), stat('skillCooldown', '스킬 쿨타임 보정(ms)', -600000, 600000),
-    ...['fire', 'water', 'light', 'dark'].flatMap((element, i) => [stat(element + 'Atk', ['화', '수', '명', '암'][i] + '속성 강화'), stat(element + 'Res', ['화', '수', '명', '암'][i] + '속성 저항')]),
-    stat('allElementRes', '모든 속성 저항')
+    ...['fire', 'water', 'light', 'dark'].flatMap((element, i) => [stat(element + 'Atk', ['화', '수', '명', '암'][i] + '속성 강화'), stat(element + 'Res', ['화', '수', '명', '암'][i] + '속성 저항')])
 ];
 const targetStats = [
-    ...playerStats.filter(entry => ['atk', 'def', 'hp', 'pnt', 'pntPercent', 'crit', 'critMul', 'critDef', 'cmb', 'maxCmb', 'fireRes', 'waterRes', 'lightRes', 'darkRes', 'allElementRes', 'takenDamage'].includes(entry.key))
+    ...playerStats.filter(entry => ['atk', 'def', 'hp', 'pnt', 'pntPercent', 'crit', 'critMul', 'critDef', 'cmb', 'maxCmb', 'fireRes', 'waterRes', 'lightRes', 'darkRes', 'takenDamage'].includes(entry.key))
 ];
 
 function validateStats(input, schema) {

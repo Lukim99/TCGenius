@@ -579,7 +579,7 @@ function getLiveEquipmentStats(side, t) {
     if (coin && coin.type == 'crit') stats.crit = Number(stats.crit || 0) + Number(coin.value || 0);
     if (encore) stats.critMul = Number(stats.critMul || 0) + Number(encore.critMul || 0);
     if (liberation && (liberation.choices || []).includes('element')) attackStats.applyAllElements(stats, Number(liberation.elementValue || 0));
-    if (liberation && (liberation.choices || []).includes('resist')) stats.allElementRes = Number(stats.allElementRes || 0) + Number(liberation.resistValue || 0);
+    if (liberation && (liberation.choices || []).includes('resist')) attackStats.applyAllElements(stats, 0, Number(liberation.resistValue || 0));
     ilionCards.applyStats(stats, side.runtime, side.snapshot.slotEffects, t);
     randoCharacters.tickMental(stats, side.runtime, side.snapshot.slotEffects, t);
     if (stats.equipment181) {

@@ -28,7 +28,19 @@ const accounts = ['hunting-test', 'raid-guest'].map((name, index) => ({
     avatarMigrated: true, need_character_card_select: false, main_card: { id: 0, star: 6, type: '일반' },
     inventory: { item: [], card: [], equipment: [], pet: [] }
 }));
+const slotIds = { neutral: 'slot-mp', damage: 'slot-damage' };
+function accountRows() {
+    return accounts.flatMap(source => {
+        const { account, character } = require('../character_accounts').migrate(source, data.Item);
+        if (source !== accounts[0]) return [account, character];
+        const siblings = [slotIds.neutral, slotIds.damage].map((id, i) => ({ ...structuredClone(character), id, name: id,
+            characterNumber: i + 2, main_card: { id: i ? 13 : 4, star: 4, type: '일반' } }));
+        account.characterIds.push(...siblings.map(member => member.id));
+        return [account, character, ...siblings];
+    });
+}
 const writes = [];
+require('../point_usage').publish = async () => {};
 process.env.ADMIN_SESSION_SECRET = 'hunting-isolated-test';
 AWS.S3.prototype.makeRequest = function (operation) {
     if (operation === 'listObjectsV2') return { promise: async () => ({ Contents: [] }) };
@@ -37,8 +49,11 @@ AWS.S3.prototype.makeRequest = function (operation) {
 DynamoDBDocumentClient.prototype.send = async command => {
     const input = command.input;
     if (command.constructor.name === 'GetCommand' && input.TableName === 'rpgenius_data') return { Item: { data: structuredClone(data[input.Key.key] || {}) } };
-    if (command.constructor.name === 'ScanCommand') return { Items: input.TableName === 'rpgenius_user' ? structuredClone(accounts) : [] };
+    if (command.constructor.name === 'ScanCommand') return { Items: input.TableName === 'rpgenius_user' ? accountRows() : [] };
     if (command.constructor.name === 'UpdateCommand' && input.TableName === 'rpgenius_user') { writes.push(structuredClone(input)); return {}; }
+    if (command.constructor.name === 'TransactWriteCommand' && input.TransactItems.every(op => (op.Update || op.Put)?.TableName === 'rpgenius_user')) {
+        writes.push(...input.TransactItems.map(op => structuredClone(op.Update || op.Put))); return {};
+    }
     if (command.constructor.name === 'PutCommand' && input.TableName === 'rpgenius_data' && input.Item.key === 'EliteState') return {};
     throw new Error('Unexpected isolated DB command: ' + command.constructor.name + '/' + input.TableName);
 };
@@ -92,14 +107,9 @@ function raidQuest(raidId = 'blackHodu') {
         objectives: [{ type: 'kill', count: 1 }], rewards: [{ type: '레이드해금', raid_id: raidId }] };
 }
 
-function mockDamageBonusSlot(t, user) {
-    const file = path.join(__dirname, '..', 'DB', 'RPGenius', 'CharacterCards.json');
-    const readFile = fs.readFileSync;
-    const cards = JSON.parse(readFile(file, 'utf8'));
-    cards[0].slot_effect = { effect: 'damageBonus', values: [.5] };
-    t.mock.method(fs, 'readFileSync', (target, ...args) => target === file ? JSON.stringify(cards) : readFile(target, ...args));
-    user.card_slot = [{ id: 0, star: 6, type: '일반' }];
-    assert.equal(rpg.calculateCardSlotEffects(user).damageBonus, .5);
+function equipDamageSlot(user) {
+    user.slotCharacterLinks = [slotIds.damage];
+    assert.equal(rpg.calculateCardSlotEffects(user).damageBonus, .10);
 }
 
 test('신규 등록은 운영 인덱스·변경된 스탯·비워 둔 제작식을 보존하고 재실행해도 중복되지 않는다', () => {
@@ -438,6 +448,7 @@ test('란도랜드1 웹 일던은 5000마리 처치 후 각성 카드를 지급�
     assert.ok(result.event.rewards.some(reward => reward.kind === 'card' && reward.card.type === '각성'));
     const recovery = (await request('/api/daily-dungeon')).data;
     assert.equal(recovery.daily.outcome, 'cleared');
+    assert.deepEqual(recovery.clearRewards.filter(reward => reward.kind === 'card'), result.event.rewards.filter(reward => reward.kind === 'card'));
     for (const reward of recovery.clearRewards.filter(reward => reward.iconUrl)) {
         assert.equal((await fetch(base + reward.iconUrl, { headers: { Cookie: cookie() } })).status, 200, reward.name);
     }
@@ -555,31 +566,29 @@ test('훈련장 대상 종류·방어력·관통·치명타 설정이 공용 피
 
 test('일반 몬스터 피해 슬롯은 훈련장 일반 대상 피해를 높이고 엘리트 피해는 늘리지 않는다', async t => {
     const real = await reset();
-    mockDamageBonusSlot(t, real);
+    equipDamageSlot(real);
     t.mock.method(Math, 'random', () => .5);
-    const slots = real.card_slot;
     async function damage(kind, withSlot) {
-        real.card_slot = withSlot ? slots : [];
+        real.slotCharacterLinks = [withSlot ? slotIds.damage : slotIds.neutral];
         const user = training.configure(real, { player: { atk: 1000, crit: 0, cmb: 0, pnt: 0, pntPercent: 0, damageBonus: .2, eliteDmg: .5 }, target: { kind, hp: 1000000, def: 0, counterAttack: false } });
         await rpg.useBasicAttackInField(user);
         return training.describe(user).metrics.lastDamage;
     }
-    assert.equal(await damage('normal', false), 1200);
-    assert.equal(await damage('normal', true), 1800);
-    assert.equal(await damage('elite', false), 1500);
-    assert.equal(await damage('elite', true), 1500);
+    const normal = await damage('normal', false), elite = await damage('elite', false);
+    assert.ok(normal > 0 && elite > normal);
+    assert.equal(await damage('normal', true), Math.round(normal * 1.10));
+    assert.equal(await damage('elite', true), elite);
     assert.equal(writes.length, 0);
 });
 
 test('일반 몬스터 피해 슬롯은 일반 필드와 헬 던전의 엘리트 피해를 늘리지 않는다', async t => {
     const user = await reset();
-    mockDamageBonusSlot(t, user);
+    equipDamageSlot(user);
     t.mock.method(Math, 'random', () => .5);
-    const slots = user.card_slot;
     user.statPointStats.atk = 250;
     user.statPointStats.hp = 1000;
     async function damage(dungeon, withSlot) {
-        user.card_slot = withSlot ? slots : [];
+        user.slotCharacterLinks = [withSlot ? slotIds.damage : slotIds.neutral];
         user.hp = 1000000000;
         user.field = { name: dungeon.name, hell: !!dungeon.isHell, phase: 'elite', nextActionAt: 0, skillCooldowns: {}, elite: { hp: dungeon.elite.hp }, killCount: 0 };
         await rpg.useBasicAttackInField(user);
@@ -686,7 +695,10 @@ test('퀘스트 레이드 해금은 영구 저장되고 재수령해도 중복�
     assert.ok(claims.every(result => result.status === 200), JSON.stringify(claims));
     const unlocked = await rpg.getRPGUserByName(user.name);
     assert.deepEqual(unlocked.unlockedRaids, ['blackHodu']);
-    assert.deepEqual(writes.at(-1).ExpressionAttributeValues[':v_unlockedRaids'], ['blackHodu']);
+    const saved = writes.filter(write => write.Key?.id === user.id).flatMap(write =>
+        Object.entries(write.ExpressionAttributeNames || {}).filter(([, field]) => field === 'unlockedRaids')
+            .map(([alias]) => write.ExpressionAttributeValues[':v' + alias.slice(2)]));
+    assert.deepEqual(saved, [['blackHodu']]);
     const room = await party.createRoom(user.name, 'blackHodu');
     assert.ok(room.roomId);
     assert.match((await party.joinRoom(room.roomId, accounts[1].name)).error, /해금/);
@@ -730,19 +742,20 @@ test('한가위 패키지 등록은 기존 아이템·꾸러미·상품과 운�
 
 test('운영 DB에 새 패키지를 등록해도 이전 캐시가 구성품을 누락하거나 번들 아이템만 지급하지 않는다', async () => {
     let user = await reset(); user.point = 10000; await user.save();
-    const itemCount = data.Item.length;
-    rpg.getDataCache('Item', []).splice(itemCount - 2);
-    rpg.getDataCache('Bundle', []).splice(data.Bundle.length - 2);
-    assert.equal(data.Item.length, itemCount);
+    const itemId = data.Item.findIndex(item => item.name === '한가위맞이각성패키지');
+    function useOldCache() {
+        rpg.getDataCache('Item', []).splice(itemId);
+        rpg.getDataCache('Bundle', []).splice(data.Item[itemId].pack);
+    }
+    useOldCache();
     const view = await request('/api/shop');
     const product = view.data.shop.패키지.find(item => item.display.name === '한가위맞이각성패키지');
     assert.ok(product);
     assert.deepEqual(product.display.bundleContents.map(reward => reward.count), ['1', '3', '16']);
-    rpg.getDataCache('Item', []).splice(itemCount - 2);
-    rpg.getDataCache('Bundle', []).splice(data.Bundle.length - 2);
+    useOldCache();
     const result = await request('/api/shop/buy', { shopType: '패키지', shopId: product.shopId, count: 1 });
     assert.equal(result.status, 200, JSON.stringify(result.data));
-    assert.equal(result.data.grantedCards.length, 1);
+    assert.deepEqual(result.data.grantedCards.map(card => card.type), ['각성', '전직', '전직', '전직']);
     user = await rpg.getRPGUserByName(user.name);
     assert.equal(user.point, 5100);
     assert.equal(rpg.getInventoryItemCount(user, data.Item.findIndex(item => item.name === '한가위맞이각성패키지')), 0);
@@ -759,7 +772,7 @@ test('각성 패키지는 구매마다 별도 추첨한 9성 각성 카드를 �
     t.mock.method(Math, 'random', () => roll);
     const first = await request('/api/shop/buy', { shopType: '패키지', shopId: product.shopId, count: 1 });
     assert.equal(first.status, 200, JSON.stringify(first.data));
-    assert.equal(first.data.grantedCards.length, 1);
+    assert.deepEqual(first.data.grantedCards.slice(1).map(card => [card.type, card.star]), Array(3).fill(['전직', 7]));
     assert.equal(first.data.grantedCards[0].type, '각성');
     assert.equal(first.data.grantedCards[0].star, 8);
     assert.ok(first.data.grantedCards[0].imageUrl.includes('/card-image'));
@@ -770,8 +783,8 @@ test('각성 패키지는 구매마다 별도 추첨한 9성 각성 카드를 �
     assert.notEqual(second.data.grantedCards[0].id, first.data.grantedCards[0].id);
     user = await rpg.getRPGUserByName(user.name);
     assert.equal(user.point, 10200);
-    assert.equal(user.inventory.card.length, 2);
-    assert.equal(rpg.getInventoryItemCount(user, packId), 6);
+    assert.equal(user.inventory.card.length, 8);
+    assert.equal(rpg.getInventoryItemCount(user, packId), 0);
     assert.equal(rpg.getInventoryItemCount(user, yutId), 32);
     assert.equal(rpg.getInventoryItemCount(user, itemId), 0);
     const snapshot = JSON.stringify(user.inventory);
@@ -783,24 +796,18 @@ test('각성 패키지는 구매마다 별도 추첨한 9성 각성 카드를 �
     assert.equal(JSON.stringify(user.inventory), snapshot);
 });
 
-test('각성 패키지 복수 구매도 각각 추첨하며 카드 공간·포인트 부족은 지급과 결제 전에 차단한다', async t => {
-    let user = await reset(); user.point = 20000; user.maxCardLimit = 1; await user.save();
+test('각성 패키지는 포인트 부족 시 차감하지 않고 복수 구매 시 카드 초과분을 표시한다', async () => {
+    let user = await reset(); user.point = 4899; user.maxCardLimit = 1; await user.save();
     const product = rpg.getDataCache('Shop', {}).패키지.find(item => data.Item[item.item_id].name === '한가위맞이각성패키지');
     const buy = count => request('/api/shop/buy', { shopType: '패키지', shopId: product.shopId, count });
-    const rejected = await buy(2);
-    assert.equal(rejected.status, 400); assert.match(rejected.data.error, /인벤토리 공간/);
-    user = await rpg.getRPGUserByName(user.name);
-    assert.equal(user.point, 20000); assert.equal(user.inventory.card.length, 0);
-    user.maxCardLimit = 52; user.point = 4899; await user.save();
     assert.match((await buy(1)).data.error, /재화가 부족/);
     user = await rpg.getRPGUserByName(user.name); assert.equal(user.point, 4899);
     user.point = 20000; await user.save();
-    let index = 0; const rolls = [.05, .1, .5];
-    t.mock.method(Math, 'random', () => rolls[index++ % rolls.length]);
     const success = await buy(2);
     assert.equal(success.status, 200);
-    assert.equal(success.data.grantedCards.length, 2);
-    assert.notEqual(success.data.grantedCards[0].id, success.data.grantedCards[1].id);
+    assert.equal(success.data.grantedCards.length, 1);
+    assert.equal(success.data.bundleGranted.find(reward => reward.type === 'discardedCard')?.count, 7);
+    assert.equal((await rpg.getRPGUserByName(user.name)).inventory.card.length, 1);
     assert.equal(success.data.currencies.point, 10200);
 });
 

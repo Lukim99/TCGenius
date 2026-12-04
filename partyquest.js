@@ -181,20 +181,13 @@ function clearPartyGunryeokOnSkillUse(room, member) {
     pushCombat(room, member.name + ' [건력] 상태 해제 (스킬 사용)', 'buff');
 }
 
-function getPartyDynamicDefenseStats(member) {
-    const stats = getPartyLiveStats(member);
-    const state = member && member.runtime && member.runtime.equipmentState || {};
-    if (state.liberationBuff && Date.now() < Number(state.liberationBuff.expiredAt || 0) && (state.liberationBuff.choices || []).includes('resist')) {
-        stats.allElementRes = Number(stats.allElementRes || 0) + Number(state.liberationBuff.resistValue || 0);
-    }
-    return stats;
-}
-
 const attackStats = require('./attack_stats');
 const cocktail = require('./cocktail');
 
 function getPartyLiveStats(member, room = getRoomOf(member?.name)) {
-    const stats = ilionCards.applyStats(attackStats.applyAllElements({ ...member?.baseSnapshot?.stats }, getActiveKingElementBonus(member)), member?.runtime,
+    const liberation = member?.runtime?.equipmentState?.liberationBuff;
+    const resist = liberation?.expiredAt > Date.now() && liberation.choices?.includes('resist') ? Number(liberation.resistValue || 0) : 0;
+    const stats = ilionCards.applyStats(attackStats.applyAllElements({ ...member?.baseSnapshot?.stats }, getActiveKingElementBonus(member), resist), member?.runtime,
         member?.baseSnapshot?.slotEffects, Date.now());
     require('./reggiero').applyBlackWhite(stats, room?.startedAt ?? member?.runtime?.equipmentState?.combatStartedAt);
     if (stats.cocktailEquipped) cocktail.applyStats(stats, member.runtime?.cocktail?.until ?? stats.cocktailUntil);
@@ -3307,7 +3300,7 @@ function calculateNormalDamageToMember(room, mon, target, rawDamage) {
     // 몬스터가 element 속성을 가지면 플레이어 속성 저항 적용 (맨 마지막)
     const monElement = mon.element || monStats.element;
     if (monElement && typeof rpgenius.getElementDamageMultiplier === 'function') {
-        damage *= rpgenius.getElementDamageMultiplier(monElement, monStats, getPartyDynamicDefenseStats(target));
+        damage *= rpgenius.getElementDamageMultiplier(monElement, monStats, getPartyLiveStats(target, room));
     }
     const finalDamage = Math.max(0, applyDamageVariance(damage));
     const varianceScale = damage > 0 ? finalDamage / damage : 1;
@@ -4342,7 +4335,7 @@ function stepMemberDots(room, member, dt) {
             const beforeResistance = Number(d.power || 0);
             let dmg = beforeResistance;
             if (d.element && typeof rpgenius.getElementDamageMultiplier === 'function') {
-                dmg *= rpgenius.getElementDamageMultiplier(d.element, d.srcStats, getPartyDynamicDefenseStats(member));
+                dmg *= rpgenius.getElementDamageMultiplier(d.element, d.srcStats, getPartyLiveStats(member, room));
             }
             applyFixedDamageToMember(room, member, {
                 damage: Math.max(1, Math.round(dmg)),
@@ -4929,7 +4922,7 @@ function computeMonsterDamage(room, mon, target) {
     const monElement = mon.element || monStats.element;
     const beforeResistance = total;
     if (monElement && typeof rpgenius.getElementDamageMultiplier === 'function') {
-        total *= rpgenius.getElementDamageMultiplier(monElement, monStats, getPartyDynamicDefenseStats(target));
+        total *= rpgenius.getElementDamageMultiplier(monElement, monStats, targetStats);
     }
     const finalDamage = Math.max(0, Math.round(total));
     const elementScale = beforeResistance > 0 ? finalDamage / beforeResistance : 1;

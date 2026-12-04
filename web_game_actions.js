@@ -98,7 +98,11 @@ function registerGameActionRoutes(server, deps) {
                     const before = !options.read && !options.preview ? presentation.snapshot(user) : null;
                     const result = await handler(user, req.body || {}, req);
                     if (!options.read && !options.preview) {
-                        const saved = await user.save();
+                        const saved = await user.save().catch(error => {
+                            if (!options.receipt || error.status) throw error;
+                            console.error('[web game action] save:', error.name);
+                            return { success: false };
+                        });
                         if (options.receipt && !saved?.success) fail('저장을 확인하지 못했습니다. 같은 버튼을 다시 누르면 추가 소모 없이 저장을 재시도합니다.', 503);
                         return { ok: true, ...result, changes: presentation.changes(before, user), state: state(user), profile: buildProfile(user) };
                     }
