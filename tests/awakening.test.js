@@ -502,6 +502,26 @@ test('지정 변환석은 일반·전직 카드도 유지하고 취소하면 변
     }
 });
 
+test('무기 속성 부여·특정 강화·스킬 고유 속성과 무속성의 우선순위를 지킨다', () => {
+    const u = user('마쉐비', 4, '일반');
+    u.equipments.hat = { id: equipment.hat.findIndex(item => item.name === '검은 잔향 모자') };
+    const skill = { element: '명' };
+    assert.equal(rpg.getAttackElement(u), null);
+    assert.equal(rpg.getAttackElement(u, skill), '명');
+    assert.ok(rpg.calculateUserStats(u).darkAtk > 0);
+    u.equipments.weapon = { id: equipment.weapon.findIndex(item => item.name === '정수 필터망') };
+    assert.equal(rpg.getAttackElement(u, skill), '수');
+    u.equipments.weapon.orb = { element: '암' };
+    assert.equal(rpg.getAttackElement(u, skill), '암');
+    u.main_card = card('빵귤', 4, '일반');
+    assert.equal(rpg.getAttackElement(u, skill), '명');
+    u.equipments.weapon = { id: 0, potential: { option: [{ stat: { allElementAtk: 10 } }] } };
+    assert.equal(rpg.getAttackElement(u, skill), '명');
+    assert.equal(rpg.getAttackElement(u, null, { lightAtk: 20 }, { type: 'elite', dungeon: { lightRes: 500, elite: { fireRes: 500 } } }), '명');
+    u.equipments.weapon.potential.option.push({ stat: { fireAtk: 10 } });
+    assert.equal(rpg.getAttackElement(u, skill), '화');
+});
+
 test('엘리멘탈 부스터 초월 단계는 속성 저항·추가 피해와 일반 전투·레이드·PVP에 반영된다', async () => {
     const id = equipment.weapon.findIndex(i => i.name === '엘리멘탈 부스터');
     const u = user('빵귤', 4, '일반');
@@ -516,17 +536,18 @@ test('엘리멘탈 부스터 초월 단계는 속성 저항·추가 피해와 �
         const lines = rpg.formatCurrentEquipmentStatLines(equipment.weapon[id], 0, null, { transcendStage: stage });
         assert.ok(lines.includes('모든 속성 저항 +' + resist));
         assert.ok(lines.includes('속성 공격 추가 피해 +' + Math.round(bonus * 100) + '%'));
-        const pvpStats = pvp.buildSideSnapshot(u, { mainCard: u.main_card, cardSlot: [] }).stats;
+        const { stats: pvpStats, elementChain } = pvp.buildSideSnapshot(u, { mainCard: u.main_card, cardSlot: [] });
+        assert.equal(elementChain.weapon, '모든');
         for (const key of ['fireRes', 'waterRes', 'lightRes', 'darkRes']) assert.equal(pvpStats[key], resist);
         near(pvpStats.elementalExtraDamage, bonus);
-        const member = { baseSnapshot: { stats, slotEffects: {}, transcendEquipment: rpg.getTranscendEquipmentSnapshot(u) }, runtime: { equipmentState: {}, equipmentAtkBuffs: {}, buffs: [] } };
-        const monster = { type: 'boss', hp: 1e9, hpMax: 1e9, stats: { def: 0 }, debuffs: [] };
+        const member = { baseSnapshot: { stats, elementChain, slotEffects: {}, transcendEquipment: rpg.getTranscendEquipmentSnapshot(u) }, runtime: { equipmentState: {}, equipmentAtkBuffs: {}, buffs: [] } };
+        const monster = { type: 'boss', hp: 1e9, hpMax: 1e9, stats: { def: 0, darkRes: -50 }, debuffs: [] };
         await rolls(.5, () => {
             for (const element of ['화', '수', '명', '암', null]) {
-                const extra = { attackElement: element, disableCritical: true };
-                const normal = rpg.calculateAttackHitResult(10000, 0, 0, stats, {}, extra, {});
-                const base = rpg.calculateAttackHitResult(10000, 0, 0, { ...stats, elementalExtraDamage: 0 }, {}, extra, {});
-                assert.equal(normal.finalDamage, base.finalDamage + (element ? Math.floor(base.finalDamage * bonus) : 0));
+                const extra = { attackElement: element || '암', disableCritical: true };
+                const normal = rpg.calculateAttackHitResult(10000, 0, 0, stats, {}, extra, monster.stats);
+                const base = rpg.calculateAttackHitResult(10000, 0, 0, { ...stats, elementalExtraDamage: 0 }, {}, extra, monster.stats);
+                assert.equal(normal.finalDamage, base.finalDamage + Math.floor(base.finalDamage * bonus));
                 const raid = party.calculateOutgoingDamage(member, monster, {}, 10000, { skillElement: element, disableCritical: true });
                 assert.ok(Math.abs(raid.damage - normal.finalDamage) <= 1);
             }
@@ -610,6 +631,27 @@ test('보석 드랍 경계 확률과 거래 가능 정의', async () => {
     await rolls(.05, () => assert.equal(rpg.rollAwakeningGemDrop(u, '투지의 보석', .05), null));
     await rolls(.001999, () => assert.ok(rpg.rollAwakeningGemDrop(u, '인내의 보석', .001 * 2)));
     assert.ok(items.slice(0, 6).every(item => !item.no_trade));
+});
+
+test('PvP 기본 공격은 상대 저항 변화에 맞춰 속성을 고르고 이전 기록의 방어구 속성을 무시한다', async t => {
+    let now = Date.now();
+    pvp.__setNow(() => now);
+    t.after(() => pvp.__setNow(null));
+    const attacker = user('빵귤', 4, '일반'), defender = user('일레이나', 4, '일반');
+    attacker.equipments.weapon = { id: equipment.weapon.findIndex(item => item.name === '엘리멘탈 부스터') };
+    await attacker.save(); await defender.save();
+    pvp.ensurePvpState(attacker).daily.opponents = [{ name: defender.name, rating: 1000 }];
+    assert.equal((await pvp.startBattle(attacker, defender.name)).ok, true);
+    const battle = attacker.pvp.battle;
+    battle.opp.hp = battle.opp.maxHp = 1e8;
+    for (const [weak, expected] of [['waterRes', '수'], ['darkRes', '암'], [null, null]]) {
+        for (const key of ['fireRes', 'waterRes', 'lightRes', 'darkRes']) battle.opp.snapshot.stats[key] = key === weak ? 0 : 200;
+        if (!weak) battle.me.snapshot.elementChain = { weapon: null, rest: '명' };
+        now = battle.me.nextActionAt;
+        battle.opp.nextActionAt = now + 60000;
+        assert.equal((await rolls(.5, () => pvp.playerAttack(attacker))).ok, true);
+        assert.equal(battle.events.filter(event => event.action === 'attack').at(-1).effectElement, expected);
+    }
 });
 
 test('PVP 실제 시작·공격 경로의 확정 치명타와 생존, 승패 무관 공격자 전용 5% 보석', async () => {

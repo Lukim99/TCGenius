@@ -2365,15 +2365,13 @@ function getHFieldSkills(user, mainCard, fieldName) {
     }));
 }
 
-function getWebFieldAttackElement(user, action, skillName, skills) {
-    if (action === 'basic' && rpgenius.cardAwakening.getPassive(user.main_card)?.effect === 'waterBasic') return '수';
-    const chain = rpgenius.getEquipmentElementChain(user) || {};
-    if (chain.weapon) return chain.weapon;
-    if (action == 'skill') {
-        const skill = (skills || []).find(entry => entry && entry.name == skillName);
-        if (skill && skill.element) return skill.element;
+function getWebFieldActionEffects(user, action, skillName, skills) {
+    const effects = rpgenius.drainFieldActionEffects(user.name);
+    if (effects.effectElement === undefined) {
+        const skill = action === 'skill' && skills?.find(entry => entry?.name === skillName);
+        effects.effectElement = rpgenius.getAttackElement(user, skill);
     }
-    return chain.rest || null;
+    return effects;
 }
 
 function getHFieldSpritePart(value) {
@@ -2606,7 +2604,7 @@ function mapFieldTickEvent(event) {
         triggeredEffectIds: ilionDraw ? ['equipment:무한홀덤덱'] : undefined,
         effectTarget: ilionDraw ? (damage > 0 ? 'both' : 'actor') : undefined,
         effectKind: fireEffect ? 'burn' : /익테봇|수나타/.test(source) ? 'summon' : /그림자|심판|천공/.test(source) ? 'equipment' : 'skill',
-        effectElement: fireEffect ? '화' : /그림자/.test(source) ? '암' : /심판|천공/.test(source) ? '명' : null,
+        effectElement: event?.effectElement ?? (fireEffect ? '화' : /그림자/.test(source) ? '암' : /심판|천공/.test(source) ? '명' : null),
         damage,
         killedCount,
         hits, criticalCount: hits.filter(hit => hit.critical).length,
@@ -2631,7 +2629,6 @@ function buildHFieldActionResult(user, before, message, action, skillName) {
     const hits = parseFieldOutgoingHits(message);
     const receivedHits = parseFieldIncomingHits(message);
     const criticalCount = hits.filter(hit => hit.critical).length;
-    const triggeredEffectIds = rpgenius.drainFieldActionEffectIds(user.name);
     return {
         ok: !String(message).startsWith('❌'),
         message: String(message),
@@ -2641,8 +2638,7 @@ function buildHFieldActionResult(user, before, message, action, skillName) {
             skillName: skillName || null,
             berserkCutscene: action === 'skill' && !String(message).startsWith('❌') ? rpgenius.berserk.scene(user.main_card, skillName, user.field) : null,
             uniqueCutscene: action === 'skill' && !String(message).startsWith('❌') ? rpgenius.getUniqueAvatarCutscene(user, skillName) : null,
-            triggeredEffectIds,
-            effectElement: getWebFieldAttackElement(user, action, skillName, state.skills),
+            ...getWebFieldActionEffects(user, action, skillName, state.skills),
             receivedEffectElement: state.target && state.target.element || null,
             hits,
             receivedHits,
@@ -3047,7 +3043,6 @@ function buildGeneralFieldActionResult(user, before, message, action, skillName,
     const killedCount = parseGeneralFieldKilledCount(messageText) || (before.phase == 'normal' && state.inField && state.fieldName == before.fieldName
         ? Math.max(0, Number(state.killCount || 0) - Number(before.killCount || 0)) : 0);
     const rewards = getGeneralFieldRewards(user, before, messageText);
-    const triggeredEffectIds = rpgenius.drainFieldActionEffectIds(user.name);
     return {
         ok: !messageText.startsWith('❌'),
         message: messageText,
@@ -3057,8 +3052,7 @@ function buildGeneralFieldActionResult(user, before, message, action, skillName,
             skillName: skillName || null,
             berserkCutscene: action === 'skill' && !String(message).startsWith('❌') ? rpgenius.berserk.scene(user.main_card, skillName, user.field) : null,
             uniqueCutscene: action === 'skill' && !String(message).startsWith('❌') ? rpgenius.getUniqueAvatarCutscene(user, skillName) : null,
-            triggeredEffectIds,
-            effectElement: getWebFieldAttackElement(user, action, skillName, state.skills),
+            ...getWebFieldActionEffects(user, action, skillName, state.skills),
             receivedEffectElement: state.target && state.target.element || null,
             hits,
             receivedHits,
@@ -3267,8 +3261,7 @@ for (const action of ['attack', 'skill']) {
             uniqueCutscene: action === 'skill' && !String(message).startsWith('❌') ? rpgenius.getUniqueAvatarCutscene(user, skillName) : null,
             receivedHits: parseFieldIncomingHits(message), damage: hits.reduce((sum, hit) => sum + hit.damage, 0),
             received: Math.max(0, hpBefore - user.hp), criticalCount: hits.filter(hit => hit.critical).length,
-            effectElement: getWebFieldAttackElement(user, action, skillName, state.skills),
-            triggeredEffectIds: rpgenius.drainFieldActionEffectIds(user.name) });
+            ...getWebFieldActionEffects(user, action, skillName, state.skills) });
         return { ok: !String(message).startsWith('❌'), message, state, event };
     }));
 }
@@ -3485,9 +3478,8 @@ function buildWorldBossActionResult(user, before, message, action, skillName) {
             action, skillName: skillName || null,
             berserkCutscene: action === 'skill' && !String(message).startsWith('❌') ? rpgenius.berserk.scene(user.main_card, skillName, user.field) : null,
             uniqueCutscene: action === 'skill' && !String(message).startsWith('❌') ? rpgenius.getUniqueAvatarCutscene(user, skillName) : null,
-            effectElement: getWebFieldAttackElement(user, action, skillName, state.skills),
+            ...getWebFieldActionEffects(user, action, skillName, state.skills),
             receivedEffectElement: '암', hits, receivedHits, damage, received,
-            triggeredEffectIds: rpgenius.drainFieldActionEffectIds(user.name),
             criticalCount: hits.filter(hit => hit.critical).length,
             bossRetaliation: received > 0,
             defeated: before.inField && !state.inField && Number(state.player.hp || 0) <= 1,

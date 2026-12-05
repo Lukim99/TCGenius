@@ -296,7 +296,7 @@ function buildSideSnapshot(user, deck) {
         slotEffects: rpgenius.calculateCardSlotEffects(clone),
         cardId: deck.mainCard?.id, ultimateNames: rpgenius.getUltimateSkills(clone).map(entry => entry.skill.name),
         skillIndexes: skills.filter(entry => entry.index !== 'berserk').map(entry => Number(entry.index)),
-        elementChain: rpgenius.getEquipmentElementChain(clone),
+        elementChain: { weapon: rpgenius.getWeaponAttackElement(clone) },
         equipment: rpgenius.getTranscendEquipmentSnapshot(clone, { includeAllActive: true }),
         passiveIds: Array.from(rpgenius.getEquippedPassiveIds(clone)),
         uniqueCutscene: rpgenius.getUniqueAvatarCutscene(clone),
@@ -498,13 +498,6 @@ function receivedDamageMul(side) {
     return buff ? Math.max(0, Number(buff.value || 1)) : 1;
 }
 
-function attackElementOf(side, skill) {
-    const chain = side.snapshot.elementChain || {};
-    if (chain.weapon) return chain.weapon;
-    if (skill && skill.element && rpgenius.ELEMENT_ATK_KEYS[skill.element]) return skill.element;
-    return chain.rest || null;
-}
-
 function equipmentRuntime(side) {
     if (!side.runtime.equipment || typeof side.runtime.equipment != 'object') side.runtime.equipment = {};
     return side.runtime.equipment;
@@ -630,7 +623,9 @@ function prepareEquipmentAttack(actor, target, extra, t) {
         gear181.prepareAttack(stats, state, actor, actor.skillCooldowns, actor.snapshot.cardId, extra, t);
         if (extra.moonCombo) extra.attackUnitCount = 3;
     }
-    const attackElement = extra.auroraElements?.[0] || attackElementOf(actor, skill);
+    const weapon = actor.snapshot.elementChain?.weapon;
+    const attackElement = extra.auroraElements?.[0] || extra.attackElement || rpgenius.resolveAttackElement(weapon, skill?.element, stats,
+        weapon === '모든' ? getLiveEquipmentStats(target, t) : null);
     extra.attackElement = attackElement;
     const targetHpRatio = target.hp / Math.max(1, target.maxHp);
     const hpRatio = actor.hp / Math.max(1, actor.maxHp);
@@ -994,21 +989,21 @@ function setShield(side, amount, durationMs, t, source) {
 
 // 피해 계산 — 양방향 동일. 솔로 buildHuntResult + calculateMonsterAttackHitResult 순서를 그대로 따른다.
 function dealDamage(attacker, defender, rawDamage, extra, t) {
-    ilionCards.prepareAttack(extra.combatStats || getLiveEquipmentStats(attacker, t), attacker.runtime, attacker.snapshot.slotEffects,
+    const aStats = Object.assign({}, extra.combatStats || getLiveEquipmentStats(attacker, t));
+    const dStats = getLiveEquipmentStats(defender, t);
+    ilionCards.prepareAttack(aStats, attacker.runtime, attacker.snapshot.slotEffects,
         'pvp:' + defender.name, false, extra, t);
-    if (Math.random() < Number(getLiveEquipmentStats(defender, t).avd || 0)) return {
+    if (Math.random() < Number(dStats.avd || 0)) return {
         damage: 0, criticalCount: 0, hitCount: 0, absorbed: 0, dodged: true,
-        effectElement: extra.attackElement || attackElementOf(attacker, extra.skill),
+        effectElement: extra.attackElement || rpgenius.resolveAttackElement(attacker.snapshot.elementChain?.weapon, extra.skill?.element, aStats, dStats),
         triggeredEffectIds: combatEffects.unique(extra.triggeredEffectIds || [])
     };
     const isDirectAttack = !(extra.summonAttack || extra.dotAttack);
-    const aStats = Object.assign({}, extra.combatStats || getLiveEquipmentStats(attacker, t));
     if (extra.skill) extra.skillName = extra.skill.name;
     randoCharacters.prepareAttack(aStats, attacker.runtime, extra);
     if (Number(extra.equipmentAllElementAtk || 0) > 0) attackStats.applyAllElements(aStats, Number(extra.equipmentAllElementAtk));
     if (Number(extra.equipmentWaterAtk || 0) > 0) aStats.waterAtk = Number(aStats.waterAtk || 0) + Number(extra.equipmentWaterAtk);
     const aSlot = attacker.snapshot.slotEffects;
-    const dStats = getLiveEquipmentStats(defender, t);
     const dSlot = defender.snapshot.slotEffects;
     const defenderEffectIds = [];
     const defenderHpRatio = defender.hp / Math.max(1, defender.maxHp);
@@ -1031,7 +1026,7 @@ function dealDamage(attacker, defender, rawDamage, extra, t) {
         * receivedDamageMul(defender) * berserk.incoming(defender.runtime, t);
     // 솔로 buildHuntResult의 damageWithSlotBonus (피해 증가 스탯/슬롯효과)
     if (!extra.precalculatedDamage) base = base * (1 + Number(aSlot.damageBonus || 0)) * (1 + Number(aStats.damageBonus || 0));
-    if (!extra.attackElement) extra.attackElement = attackElementOf(attacker, extra.skill);
+    if (!extra.attackElement) extra.attackElement = rpgenius.resolveAttackElement(attacker.snapshot.elementChain?.weapon, extra.skill?.element, aStats, dStats);
     cardAwakening.prepareAttack(aStats, attacker.runtime, defender.runtime, extra, extra.awakeningAttackKind || (extra.isBasic ? 'basic' : 'skill'), t);
     delete extra.combatStats;
     delete extra.skill;
@@ -1456,7 +1451,7 @@ function doSkill(battle, actorKey, skill, t) {
     }
     extra.awakeningAttackKind = isUltimateSkill(actor, skill) ? 'ultimate' : 'skill';
     const skillEffectMeta = () => ({
-        effectElement: attackElementOf(actor, skill),
+        effectElement: extra.attackElement || rpgenius.resolveAttackElement(actor.snapshot.elementChain?.weapon, skill.element, stats, getLiveEquipmentStats(target, t)),
         triggeredEffectIds: combatEffects.unique(extra.triggeredEffectIds || [])
     });
     if (Number(equipmentSkill.shadowDamageRate || 0) > 0) extra.shadowDamageRate = Number(equipmentSkill.shadowDamageRate);

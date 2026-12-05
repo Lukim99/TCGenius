@@ -240,21 +240,24 @@ function clearFieldIktaeBot(userName) {
 
 // ===== 필드 틱 이벤트 버퍼 — 채널이 없는 웹 프론트(H필드)가 소환수/지속 피해 틱을 데미지 표시·로그로 보여주기 위해 최근 틱을 보관한다 =====
 const fieldTickEvents = {};
-const fieldActionEffectIds = {};
+const fieldActionEffects = {};
 function markTriggeredCombatEffect(extra, kind, name) {
     if (!extra || !kind || !name) return;
     if (!Array.isArray(extra.triggeredEffectIds)) extra.triggeredEffectIds = [];
     const effectId = combatEffects.id(kind, name);
     if (!extra.triggeredEffectIds.includes(effectId)) extra.triggeredEffectIds.push(effectId);
 }
-function storeFieldActionEffectIds(userName, effectIds) {
+function storeFieldActionEffectIds(userName, effectIds, effectElement) {
     if (!userName) return;
-    fieldActionEffectIds[userName] = combatEffects.unique(effectIds || []);
+    fieldActionEffects[userName] = { triggeredEffectIds: combatEffects.unique(effectIds || []), effectElement };
+}
+function drainFieldActionEffects(userName) {
+    const effects = fieldActionEffects[userName] || { triggeredEffectIds: [] };
+    delete fieldActionEffects[userName];
+    return effects;
 }
 function drainFieldActionEffectIds(userName) {
-    const effectIds = fieldActionEffectIds[userName] || [];
-    delete fieldActionEffectIds[userName];
-    return effectIds;
+    return drainFieldActionEffects(userName).triggeredEffectIds;
 }
 function getFieldPhaseForTick(user) {
     if (!user || !user.field) return null;
@@ -330,7 +333,7 @@ function pushFieldTickEvent(userName, source, before, user, damageOverride, mess
     const list = fieldTickEvents[userName] || (fieldTickEvents[userName] = []);
     list.push({
         at: Date.now(), fieldName: before.fieldName, source, damage: summonHit?.damage ?? damage, killedCount,
-        hits: summonHit?.hits,
+        hits: summonHit?.hits, effectElement: summonHit?.effectElement,
         message: before.phase == 'worldBoss' || source == '무한홀덤덱' ? message : undefined,
         defeated: (before.phase == 'dailyDungeon' || before.phase == 'worldBoss') && !sameField && Number(user.hp || 0) <= 1,
         bossDefeated: before.phase == 'worldBoss' && !sameField && Number(getWorldBossState(before.fieldName).hp || 0) <= 0,
@@ -370,7 +373,7 @@ async function runFieldIktaeBotTick(userName, trainingUser) {
     const stats = calculateUserStats(user);
     const botDamage = Math.max(1, Math.round(Number(stats.atk || 0) * user.field.iktaeBot.atkMul));
     const summonHit = {};
-    const extra = { summonHit, isSkill: true, isBotAutoAttack: true, summonAttack: true, disableEquipmentBonusDamage: true, hitCount: 1, attackElement: getAttackElement(user, null) }; // 소환수 자동공격은 단일 타격 (파티와 동일; 플레이어 연격 미적용)
+    const extra = { summonHit, isSkill: true, isBotAutoAttack: true, summonAttack: true, disableEquipmentBonusDamage: true, hitCount: 1, attackElement: getAttackElement(user, null, stats, context) }; // 소환수 자동공격은 단일 타격 (파티와 동일; 플레이어 연격 미적용)
     const lines = [];
     const tickBefore = captureFieldTickState(user);
     if (context.type == 'training') {
@@ -433,7 +436,7 @@ async function runFieldSunataTick(userName, trainingUser) {
     const stats = calculateUserStats(user);
     const dmg = Math.max(1, Math.round(Number(stats.atk || 0) * Number(user.field.sunata.atkMul || 0)));
     const summonHit = {};
-    const extra = { summonHit, isSkill: true, isBotAutoAttack: true, summonAttack: true, disableEquipmentBonusDamage: true, hitCount: 1, attackElement: getAttackElement(user, null) }; // 소환수 자동공격은 단일 타격 (파티와 동일; 플레이어 연격 미적용)
+    const extra = { summonHit, isSkill: true, isBotAutoAttack: true, summonAttack: true, disableEquipmentBonusDamage: true, hitCount: 1, attackElement: getAttackElement(user, null, stats, context) }; // 소환수 자동공격은 단일 타격 (파티와 동일; 플레이어 연격 미적용)
     const lines = [];
     const tickBefore = captureFieldTickState(user);
     if (context.type == 'training') {
@@ -491,7 +494,7 @@ async function runFieldMarkTick(userName, trainingUser) {
     if (context.error) return;
     if (context.type == 'hell' && context.phase == 'pillar') return;
     const dmg = Math.max(1, Math.round(Number(user.field.mark.dot || 0)));
-    const extra = { isBotAutoAttack: true, summonAttack: true, disableEquipmentBonusDamage: true, hitCount: 1, attackElement: getAttackElement(user, null) }; // 지속 피해 틱은 단일 타격 (파티와 동일)
+    const extra = { isBotAutoAttack: true, summonAttack: true, disableEquipmentBonusDamage: true, hitCount: 1, attackElement: getAttackElement(user, null, undefined, context) }; // 지속 피해 틱은 단일 타격 (파티와 동일)
     if (paradiseMechanics.active(user)) Object.assign(extra, { dotAttack: true, paradiseDot: true, skillName: '유서새김' });
     const lines = [];
     const tickBefore = captureFieldTickState(user);
@@ -566,7 +569,7 @@ async function runFieldEquipmentDotTick(userName, trainingUser) {
     const sprayRate = user.field.kino?.dot?.rate;
     const sprayStats = sprayRate != null ? calculateUserStats(user) : null;
     const sprayTicks = sprayStats ? randoCharacters.sprayTicks(sprayStats, user.field, tickTargetKey, now) : 0;
-    for (let i = 0; i < sprayTicks; i++) pending.push({ label: '카스 살포', rawDamage: Math.round(sprayStats.atk * sprayRate * (1 + Number(sprayStats.dotDamage || 0))), element: getAttackElement(user, findUsableSkill(user, '카스 살포')?.skill) });
+    for (let i = 0; i < sprayTicks; i++) pending.push({ label: '카스 살포', rawDamage: Math.round(sprayStats.atk * sprayRate * (1 + Number(sprayStats.dotDamage || 0))), element: getAttackElement(user, findUsableSkill(user, '카스 살포')?.skill, sprayStats, context) });
     if (!drawn && !pending.length && !state.burn && !state.hellfire && !state.judgment && !state.dragonRegen && !(Array.isArray(state.shadowQueue) && state.shadowQueue.length)) return;
     if (Array.isArray(state.shadowQueue) && state.shadowQueue.length > 0) {
         const currentTargetKey = getFieldCombatTargetKey(user, context);
@@ -1582,53 +1585,47 @@ const ELEMENT_ATK_KEYS = { '화': 'fireAtk', '수': 'waterAtk', '명': 'lightAtk
 const ELEMENT_RES_KEYS = { '화': 'fireRes', '수': 'waterRes', '명': 'lightRes', '암': 'darkRes' };
 const ELEMENT_DAMAGE_PER_POINT = 0.001; // 속성 스탯 1 당 최종 피해 +0.1%
 
-// 단일 장비가 자체적으로 보유한 공격 속성(속성 강화 스탯 최댓값)을 반환. 없으면 null
-function getEquipItemElement(user, type, equip) {
-    if (!equip || typeof equip.id == 'undefined') return null;
-    const data = getEquipmentData(type, equip.id);
+function getWeaponAttackElement(user) {
+    const equip = user?.equipments?.weapon;
+    if (equip?.id == null) return null;
+    const data = getEquipmentData('weapon', equip.id);
     if (!data || !isEquipmentEffectActive(user, data)) return null;
-    // 속성 부여 보주(무기 전용)는 강화 스탯 판정보다 우선한다
-    if (type == 'weapon' && equip.orb && equip.orb.element && ELEMENT_ATK_KEYS[equip.orb.element]) return equip.orb.element;
-    const s = {};
-    addStats(s, getEquipmentStatsAtLevel(data, equip.level));
-    addOrbStats(s, {}, equip.orb);
-    if (type == 'support') {
-        const resolved = resolveRolledStats(data, Number(equip.level || 0), equip.rolled);
-        addStats(s, resolved.stat || {});
-    }
-    (equip.potential && Array.isArray(equip.potential.option) ? equip.potential.option : []).forEach(opt => addStats(s, (opt && opt.stat) || {}));
+    if (Object.hasOwn(ELEMENT_ATK_KEYS, equip.orb?.element)) return equip.orb.element;
+    const stats = getEquipmentStatsAtLevel(data, equip.level);
+    addStats(stats, getTranscendStageStatBonus(data, equip.transcendStage).stat);
+    addOrbStats(stats, {}, equip.orb);
+    addPotentialStats(stats, {}, equip.potential);
+    addSoulStats(stats, {}, equip.soul);
     let best = null, bestVal = 0;
     Object.keys(ELEMENT_ATK_KEYS).forEach(e => {
-        const v = Number(s[ELEMENT_ATK_KEYS[e]] || 0);
+        const v = Number(stats[ELEMENT_ATK_KEYS[e]] || 0);
         if (v > bestVal) { bestVal = v; best = e; }
     });
+    return best || (stats.allElementAtk > 0 ? '모든' : null);
+}
+
+function resolveAttackElement(weapon, skillElement, attackerStats, defenderStats) {
+    if (Object.hasOwn(ELEMENT_ATK_KEYS, weapon)) return weapon;
+    if (Object.hasOwn(ELEMENT_ATK_KEYS, skillElement)) return skillElement;
+    if (weapon !== '모든') return null;
+    let best = null, bestMultiplier = -1;
+    for (const element of Object.keys(ELEMENT_ATK_KEYS)) {
+        const multiplier = getElementDamageMultiplier(element, attackerStats, defenderStats);
+        if (multiplier > bestMultiplier) { best = element; bestMultiplier = multiplier; }
+    }
     return best;
 }
 
-// 장비에서 속성을 분해: weapon(최우선) / rest(보조>갑옷>장신구 중 첫 발견). 스킬 속성은 호출부에서 끼움
-function getEquipmentElementChain(user) {
-    const eq = (user && user.equipments) || {};
-    const weapon = getEquipItemElement(user, 'weapon', eq.weapon);
-    const support = getEquipItemElement(user, 'support', eq.support);
-    const hat = getEquipItemElement(user, 'hat', eq.hat);
-    const armor = getEquipItemElement(user, 'armor', eq.armor);
-    const pants = getEquipItemElement(user, 'pants', eq.pants);
-    const shoes = getEquipItemElement(user, 'shoes', eq.shoes);
-    let accessory = null;
-    const accessories = eq.accessory || {};
-    for (const key of Object.keys(accessories)) {
-        const e = getEquipItemElement(user, 'accessory', accessories[key]);
-        if (e) { accessory = e; break; }
+function getAttackElement(user, skill, stats, context) {
+    const weapon = getWeaponAttackElement(user);
+    let defender;
+    if (weapon === '모든' && !Object.hasOwn(ELEMENT_ATK_KEYS, skill?.element)) {
+        context ||= getFieldCombatContext(user);
+        defender = context.boss || (['elite', 'hell'].includes(context.type) ? context.dungeon?.elite : context.dungeon);
+        if (defender?.mirror) defender = { ...defender, ...require('./pvp').getCorridorMirrorStats(defender.mirror) };
+        stats ||= calculateUserStats(user);
     }
-    return { weapon: weapon || null, rest: support || hat || armor || pants || shoes || accessory || null };
-}
-
-// 공격 속성 판정 우선순위: 무기(속성 보주 우선) > 스킬 > 보조장비 > 모자 > 갑옷 > 하의 > 신발 > 장신구. 없으면 null([무]속성)
-function getAttackElement(user, skill) {
-    const chain = getEquipmentElementChain(user);
-    if (chain.weapon) return chain.weapon;
-    if (skill && skill.element && ELEMENT_ATK_KEYS[skill.element]) return skill.element;
-    return chain.rest;
+    return resolveAttackElement(weapon, skill?.element, stats, defender);
 }
 
 // 공격 속성 배수: 1 + (속성 강화 - 대상 저항) * 0.1%. '최종 피해%' 뒤, 계산의 맨 마지막에 적용
@@ -5385,6 +5382,7 @@ function calculateAttackHitResult(rawDamage, defense, penetration, stats, slotEf
         damageComponents.push({ damage: modeFixedDamage, type: 'additional', label: '각성 고정 피해', hitIndex: null, isCritical: false, isDestinyDamage: false, isTenthAtk: false, isComboHit: false });
     }
     if (extra?.summonHit) {
+        extra.summonHit.effectElement = extra.attackElement;
         extra.summonHit.damage = finalDamage;
         extra.summonHit.hits = damageComponents.filter(hit => hit.damage > 0).map(hit => ({
             damage: hit.damage, critical: hit.isCritical, destiny: hit.isDestinyDamage, label: hit.label
@@ -8051,11 +8049,11 @@ function applyFieldDamageAction(user, context, rawDamage, extra, actionType, ski
     if (actionType === 'skill') extra.isSkill = true;
     if (actionType === 'basic') extra.isBasic = true;
     extra.awakeningAttackKind = actionType === 'skill' && isUltimateSkillForUser(user, skill) ? 'ultimate' : actionType;
-    extra.attackElement = extra.rageElement || getAttackElement(user, actionType === 'skill' ? skill : null);
+    const directStats = calculateUserStats(user);
+    extra.attackElement = extra.rageElement || getAttackElement(user, actionType === 'skill' ? skill : null, directStats, context);
     if (actionType === 'basic' && cardAwakening.getPassive(user.main_card)?.effect === 'waterBasic') extra.attackElement = '수';
     extra.combatTargetKey = getFieldCombatTargetKey(user, context);
     if (skill) extra.skillName = skill.name;
-    const directStats = calculateUserStats(user);
     randoCharacters.prepareAttack(directStats, user.field, extra);
     ilionCards.prepareAttack(directStats, user.field, calculateCardSlotEffects(user), extra.combatTargetKey,
         context.type === 'normal' || context.type === 'dailyDungeon' || (context.type === 'training' && context.dungeon.kind === 'normal'), extra, Date.now());
@@ -8066,6 +8064,7 @@ function applyFieldDamageAction(user, context, rawDamage, extra, actionType, ski
         extra.attackUnitCount = 1;
         const equipmentState = getEquipmentCombatState(user);
         equipmentState.attackCount = Number(equipmentState.attackCount || 0) + 1;
+        storeFieldActionEffectIds(user.name, extra.triggeredEffectIds, extra.attackElement);
         return buildHellPillarResult(user, extra);
     }
     if (directStats.equipment181) gear181.prepareAttack(directStats, getEquipmentCombatState(user), resources, user.field.skillCooldowns ||= {}, user.main_card?.id, extra, Date.now());
@@ -8105,7 +8104,7 @@ function applyFieldDamageAction(user, context, rawDamage, extra, actionType, ski
     else if (context.type == 'worldBoss') result = applyWorldBossDamageAction(user, context.boss, rawDamage, extra, actionType, skill);
     else if (context.type == 'elite') result = buildEliteHuntResult(user, context.dungeon, rawDamage, extra);
     else result = buildHuntResult(user, context.dungeon, rawDamage, extra);
-    storeFieldActionEffectIds(user.name, extra.triggeredEffectIds);
+    storeFieldActionEffectIds(user.name, extra.triggeredEffectIds, extra.attackElement);
     return result;
 }
 
@@ -9461,7 +9460,7 @@ async function useWorldBossChosenSkill(user, skillName) {
     user.field.skillCooldowns[skill.name] = now + cooltime;
     berserk.gauge(stats, user.field, user.field.enteredAt, now, 8);
     berserk.spendMp(user.field, stats.kino ? 0 : mpCost, now);
-    const skillExtra = { isSkill: true, skillName: skill.name, combatTargetKey: 'worldBoss:' + boss.name, attackElement: getAttackElement(user, skill) };
+    const skillExtra = { isSkill: true, skillName: skill.name, combatTargetKey: 'worldBoss:' + boss.name, attackElement: getAttackElement(user, skill, stats, { boss }) };
     field181SkillUsed(user, stats, skill.name, skillExtra, now);
     if (stats.equipment181) gear181.prepareAttack(stats, getEquipmentCombatState(user), user, user.field.skillCooldowns, user.main_card?.id, skillExtra, now);
     const lines = [];
@@ -9546,6 +9545,7 @@ async function useWorldBossChosenSkill(user, skillName) {
     if (result && Number(result.after) <= 0) await finalizeWorldBossDefeat(user, boss, lines);
     else if (result) defeatWorldBossPlayer(user, boss, lines);
     if (user.field && !isAcceleration) setWorldBossNextActionAt(user);
+    storeFieldActionEffectIds(user.name, skillExtra.triggeredEffectIds, skillExtra.attackElement);
     return lines.join('\n');
 }
 
@@ -18787,9 +18787,9 @@ module.exports = {
     getEquippedPassiveIds,
     tryHellfireRage,
     drainFieldTickEvents,
-    drainFieldActionEffectIds,
+    drainFieldActionEffectIds, drainFieldActionEffects,
     getManaResonanceBonus,
-    getEquipmentElementChain,
+    getWeaponAttackElement, getAttackElement, resolveAttackElement,
     getTranscendEquipmentSnapshot,
     getEquipmentAttackOrderPreview,
     grantButagameFieldBonusDrops,

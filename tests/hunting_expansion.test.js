@@ -564,6 +564,28 @@ test('훈련장 대상 종류·방어력·관통·치명타 설정이 공용 피
     assert.ok(await damage('normal', 0, { crit: 1, critMul: 2 }) > normal);
 });
 
+test('훈련장 공격은 무기에서만 속성을 받고 모든 속성 강화 무기는 대상별로 피해와 연출 속성을 바꾼다', async t => {
+    const real = await reset();
+    t.mock.method(Math, 'random', () => .5);
+    real.equipments.armor = { id: data.Equipment.armor.findIndex(item => item.name === '잿불 갑옷') };
+    const player = { atk: 1000, crit: 0, cmb: 0 };
+    async function attack(resists) {
+        training.configure(real, { player, target: { kind: 'normal', hp: 100000, counterAttack: false, ...resists } });
+        const { data: result } = await request('/api/training/attack', {});
+        assert.equal(result.ok, true, result.message);
+        return result.event;
+    }
+    assert.equal((await attack({})).effectElement, null);
+    real.equipments.weapon = { id: data.Equipment.weapon.findIndex(item => item.name === '엘리멘탈 부스터') };
+    const fire = await attack({});
+    const water = await attack({ fireRes: 300, lightRes: 100, darkRes: 100 });
+    assert.equal(fire.effectElement, '화');
+    assert.equal(water.effectElement, '수');
+    assert.ok(fire.damage > water.damage);
+    real.equipments.weapon.orb = { element: '암' };
+    assert.equal((await attack({ darkRes: 500 })).effectElement, '암');
+});
+
 test('일반 몬스터 피해 슬롯은 훈련장 일반 대상 피해를 높이고 엘리트 피해는 늘리지 않는다', async t => {
     const real = await reset();
     equipDamageSlot(real);

@@ -2066,7 +2066,7 @@ async function start(hostName) {
             const immortalArmor = user ? getImmortalArmorSnapshot(user) : null;
             const manaResonance = user ? getManaResonanceSnapshot(user) : null;
             const thorns = user ? getThornsSnapshot(user) : null;
-            const elementChain = user && typeof rpgenius.getEquipmentElementChain === 'function' ? rpgenius.getEquipmentElementChain(user) : null;
+            const elementChain = { weapon: rpgenius.getWeaponAttackElement(user) };
             const transcendEquipment = user && typeof rpgenius.getTranscendEquipmentSnapshot === 'function' ? rpgenius.getTranscendEquipmentSnapshot(user, { includeAllActive: true }) : { entries: [], setCounts: {} };
             m.baseSnapshot = { stats: baseStats || { atk: 100, def: 50, hp: 1000, mp: 500, crit: 0, critMul: 1.4 }, slotEffects: slotEffects || {}, mainCardSkills, ultimateNames: user ? rpgenius.getUltimateSkills(user).map(entry => entry.skill.name) : [], immortalArmor, manaResonance, thorns, elementChain, transcendEquipment, uniqueCutscene: user ? rpgenius.getUniqueAvatarCutscene(user) : null };
         } catch (_) {
@@ -2853,7 +2853,7 @@ function stepMonsterDebuffs(room, monster, dt) {
         const source = findMember(room, debuff.sourceName);
         const result = source ? calculateOutgoingDamage(source, monster, room, rawDamage, {
             dotAttack: true, summonAttack: true, disableEquipmentBonusDamage: true, hitCount: 1,
-            disableCritical: !!debuff.disableCritical, attackElement: debuff.element || resolvePartyAttackElement(source),
+            disableCritical: !!debuff.disableCritical, attackElement: debuff.element,
             precalculatedDamage: !!debuff.precalculatedDamage
         }) : { damage: rawDamage, isCrit: false, hitDetails: [], equipmentTriggerAllowed: false };
         if (monster === room.mobMonster && source) {
@@ -3197,7 +3197,10 @@ function preparePartyAttackUnits(room, attacker, monster, extra, stats) {
         if (stage('왓 타임 이즈 잇 나우')) {
             const stacks = Math.min(4, Number(state.dropoutStacks || 0));
             if (isCritical) {
-                if (stacks > 0) additionalDamage += Math.round(Number(stats.atk || 0) * value('왓 타임 이즈 잇 나우', .50, .05) * stacks * getPartyElementMultiplier(attacker, monster, extra.skillElement));
+                if (stacks > 0) {
+                    const element = extra.attackElement || rpgenius.resolveAttackElement(attacker.baseSnapshot.elementChain?.weapon, extra.skillElement, stats, monster?.stats);
+                    additionalDamage += Math.round(Number(stats.atk || 0) * value('왓 타임 이즈 잇 나우', .50, .05) * stacks * rpgenius.getElementDamageMultiplier(element, stats, monster?.stats));
+                }
                 state.dropoutStacks = 0;
             } else state.dropoutStacks = Math.min(4, stacks + 1);
         }
@@ -3232,26 +3235,6 @@ function getDestinyDamageAgainstMonster(damage, monster, penetration, defenseRed
 
 function getDestinyDamageAfterDefense(damage, defense, penetration, defenseReductionRate) {
     return rpgenius.getDamageAfterDestinyDefense(damage, defense, penetration, defenseReductionRate);
-}
-
-// 파티 공격 속성 판정: 무기 > 스킬 > 보조>갑옷>장신구 (rest). 없으면 null
-function resolvePartyAttackElement(attacker, skillElement) {
-    const chain = (attacker && attacker.baseSnapshot && attacker.baseSnapshot.elementChain) || {};
-    if (chain.weapon) return chain.weapon;
-    const atkKeys = rpgenius.ELEMENT_ATK_KEYS || {};
-    if (skillElement && atkKeys[skillElement]) return skillElement;
-    return chain.rest || null;
-}
-
-// 공격 속성 배수: 1 + (공격자 속성 강화 - 대상 속성 저항) * 0.1%. 없으면 1
-function getPartyElementMultiplier(attacker, monster, skillElement) {
-    if (typeof rpgenius.getElementDamageMultiplier !== 'function') return 1;
-    const elem = resolvePartyAttackElement(attacker, skillElement);
-    if (!elem) return 1;
-    const stats = Object.assign({}, (attacker && attacker.baseSnapshot && attacker.baseSnapshot.stats) || {});
-    attackStats.applyAllElements(stats, getActiveKingElementBonus(attacker));
-    const monsterResist = (monster && monster.stats) || {};
-    return rpgenius.getElementDamageMultiplier(elem, stats, monsterResist);
 }
 
 function calculateNormalDamageToMonster(attacker, monster, room, rawDamage) {
@@ -3407,7 +3390,7 @@ function calculateOutgoingDamage(attacker, monster, room, rawDamage, extra) {
     const mainSkills = (snapshot.mainCardSkills || []).map(entry => entry.skill && entry.skill.name).filter(Boolean);
     const attackKind = extra.skillName && mainSkills.length > 1 && extra.skillName === mainSkills[mainSkills.length - 1] ? 'ultimate' : extra.isSkill ? 'skill' : 'basic';
     cardAwakening.prepareAttack(stats, runtime, monster, extra, attackKind, Date.now());
-    const actionElement = extra.attackElement || resolvePartyAttackElement(attacker, extra.skillElement);
+    const actionElement = extra.attackElement || rpgenius.resolveAttackElement(snapshot.elementChain?.weapon, extra.skillElement, stats, monsterStats);
     const kingReduction = Object.values(runtime.kingmakerBuffs || {}).reduce((sum, buff) => sum + (buff && Date.now() < Number(buff.expiredAt || 0) ? Number(buff.takenDamageReduction || 0) : 0), 0);
     let awakeningReduction = Number(slotEffects.hpDamageReduction || 0) - Number(stats.takenDamage || 0) + 1 - Number(runtime.takenDmgMul || 1) + Number(runtime.gunryeok && runtime.gunryeok.dmgReduce || 0) + kingReduction;
     awakeningReduction += Number(runtime.nextDamageReduction || 0) + 1 - getTakenDamageUpMul(attacker);

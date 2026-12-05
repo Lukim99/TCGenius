@@ -1,11 +1,10 @@
 const assert = require('assert');
-const fs = require('fs');
-const path = require('path');
-
-for (const line of fs.readFileSync(path.join(__dirname, '..', '.env.local'), 'utf8').split(/\r?\n/)) {
-    const match = line.match(/^\s*([^#=]+)=(.*)$/);
-    if (match) process.env[match[1].trim()] = match[2].trim();
-}
+const { DynamoDBDocumentClient } = require('@aws-sdk/lib-dynamodb');
+DynamoDBDocumentClient.prototype.send = async command => {
+    if (command.constructor.name === 'GetCommand') return {};
+    if (command.constructor.name === 'ScanCommand') return { Items: [] };
+    throw new Error('장비 전투 테스트에서 DB 쓰기가 발생했습니다.');
+};
 
 const rpg = require('../rpgenius');
 const partyquest = require('../partyquest');
@@ -104,6 +103,8 @@ try {
     const blackEchoTarget = { name: '대상', type: 'boss', hp: 1000, hpMax: 1000, def: 0, stats: { def: 0 }, debuffs: [] };
     const blackEchoDarkAttack = party.calculateOutgoingDamage(blackEchoShoes, blackEchoTarget, {}, 100, { skillElement: '암', disableCritical: true });
     const blackEchoLightAttack = party.calculateOutgoingDamage(blackEchoShoes, blackEchoTarget, {}, 100, { skillElement: '명', disableCritical: true });
+    const neutralAttack = party.calculateOutgoingDamage(blackEchoShoes, blackEchoTarget, {}, 100, { isBasic: true, disableCritical: true });
+    assert.strictEqual(neutralAttack.extraDamageDealt, 0, '이전 레이드 기록의 방어구 속성은 기본 공격에 부여되지 않는다.');
     assert.strictEqual(blackEchoDarkAttack.extraDamageDealt, 13, '검은 잔향 신발은 암속성 공격에만 3단계 추가 피해 13%를 적용해야 한다.');
     assert.strictEqual(blackEchoLightAttack.extraDamageDealt, 0, '검은 잔향 신발은 다른 속성 공격에 추가 피해를 적용하면 안 된다.');
 
@@ -112,11 +113,10 @@ try {
     assert.strictEqual(abyssSkill.state.ignoreHealingUntil, undefined, '심연의 신발은 원문에 없는 회복 무시를 부여하면 안 된다.');
 
     const beom = makeMember('범부', [{ name: '범부의 대나무', stage: 1 }]);
-    beom.baseSnapshot.elementChain = { rest: '명' };
     beom.runtime.equipmentState = {
         beomStacks: 7,
         beomStacksUntil: Date.now() + 10000,
-        trueBeomUntil: Date.now() + 10000,
+        trueBeom: true,
         fortuneExtraDamage: { value: 0.1, expiredAt: Date.now() + 10000 }
     };
     const beomMonster = { name: '대상', type: 'boss', hp: 1000, hpMax: 1000, def: 0, stats: { def: 0 }, debuffs: [] };
@@ -174,9 +174,10 @@ try {
     assert.deepStrictEqual(monster.debuffs[0], { id: 'burn:test', type: 'dot', dmg: 250, tick: 2, interval: 2, remain: 5 });
 
     const passives = rpg.getEquipmentPassives();
+    const catalog = Object.values(require('../DB/RPGenius/Equipment.json')).flat();
     for (const [name, desc] of Object.entries(transcendEquipment.uniquePassiveDescriptions)) {
         const id = transcendEquipment.uniquePassiveIds[name];
-        const data = Object.values(transcendEquipment.definitions).flat().find(equipment => equipment.name === name);
+        const data = catalog.find(equipment => equipment.name === (name === '흑백' ? '레지에로' : name));
         assert.ok(data, `${name}: 장비 정의가 필요하다.`);
         assert.strictEqual(data.passive_id, id, `${name}: passive_id가 EquipmentPassive와 일치해야 한다.`);
         assert.deepStrictEqual(passives[id], { name, desc, format: [] });

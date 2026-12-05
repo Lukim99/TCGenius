@@ -44,7 +44,7 @@ assert.ok((server.match(/receivedHits,/g) || []).length >= 2, '일반/H필드 �
 assert.ok(hfieldClient.includes('event.receivedHits'), '일반/H필드 UI는 받는 타격을 개별로 표시해야 합니다.');
 assert.ok(hfieldClient.includes('receivedDelay + index * 95'), '받는 연격은 타격별 간격을 두고 피격 연출해야 합니다.');
 assert.ok(hfieldClient.includes("label:hit.label||(index===0?event.skillName||'':'')") && hfieldClient.includes("label:hit.label||''"), '일반/H필드 UI는 각 추가 피해의 이름을 해당 수치와 함께 표시해야 합니다.');
-assert.ok(server.includes('effectElement: getWebFieldAttackElement(user, action, skillName, state.skills)') && server.includes('receivedEffectElement:'), '일반/H필드는 양쪽 공격의 실제 속성을 화면에 전달해야 합니다.');
+assert.ok(server.includes('...getWebFieldActionEffects(user, action, skillName, state.skills)') && server.includes('receivedEffectElement:'), '일반/H필드는 양쪽 공격의 실제 속성을 화면에 전달해야 합니다.');
 assert.ok(hfieldClient.includes('ELEMENT_EFFECT_COLORS') && hfieldClient.includes("effect.kind === 'burn'") && hfieldClient.includes("effect.kind === 'summon'") && hfieldClient.includes("effect.kind === 'equipment'") && hfieldClient.includes("effect.kind === 'skill'"), '일반/H필드는 화상·소환수·장비·스킬 전용 이펙트를 사용해야 합니다.');
 assert.ok(hfieldClient.includes("effect.element === '명'") && hfieldClient.includes("effect.element === '암'") && hfieldClient.includes("effect.element === '수'"), '일반/H필드는 화/수/명/암 속성별 이펙트를 구분해야 합니다.');
 assert.ok(hfieldClient.includes('outgoingHits.slice(1).forEach') && hfieldClient.includes('hits:[presentationHit]'), '연격과 추가 피해는 각 개별 수치에 맞는 이펙트를 순서대로 재생해야 합니다.');
@@ -52,8 +52,8 @@ assert.ok(rpgenius.includes('const effectContext = getFieldCombatContext(user);'
 assert.ok(rpgenius.includes("phaseChanged: sameField && before.phase != phaseAfter") && rpgenius.includes('rewards: getFieldTickRewards(user, before, message)'), '백그라운드 틱은 피해/처치뿐 아니라 페이즈 전환과 보상도 이벤트에 보존해야 합니다.');
 assert.ok(rpgenius.includes('clearFieldTickEvents(userName);\n    delete activeFieldChannels[userName];'), '필드 퇴장 시 웹 틱 이벤트 버퍼를 함께 비워야 합니다.');
 assert.ok(generalField.includes('state.events = drainWebFieldTickEvents(user.name, state, true, dailyMode);'), '일반·일일 필드 폴링은 일반몹 틱의 피해와 처치 이벤트를 공용 매퍼로 전달해야 합니다.');
-assert.ok(server.includes("action: 'tick'") && server.includes('rewards: Array.isArray(event && event.rewards)'), '웹 틱 이벤트는 렌더러가 소비할 action/hits/rewards 계약으로 매핑되어야 합니다.');
-assert.ok(server.includes('drainFieldActionEffectIds(user.name)') && server.includes('triggeredEffectIds,'), '일반/H필드는 실제로 발동한 장비·세트 이펙트 ID를 전투 이벤트에 전달해야 합니다.');
+assert.ok(server.includes("action: ilionDraw ? 'skill' : 'tick'") && server.includes('rewards: Array.isArray(event && event.rewards)'), '웹 틱 이벤트는 렌더러가 소비할 action/hits/rewards 계약으로 매핑되어야 합니다.');
+assert.ok(server.includes('rpgenius.drainFieldActionEffects(user.name)'), '일반/H필드는 실제로 발동한 장비·세트 이펙트 ID를 전투 이벤트에 전달해야 합니다.');
 assert.ok(hfieldClient.includes('effectCatalog.assetUrl(effectId)') && hfieldClient.includes('drawEffectAssets(time)'), '일반/H필드는 개별 생성 이펙트 PNG를 WebGL 텍스처로 재생해야 합니다.');
 assert.ok(hfieldClient.includes("effectCatalog.effectIdsFor(event, 'target', hit)") && hfieldClient.includes('effectCatalog.skillTarget(event)'), '일반/H필드는 공격·버프·복합 스킬의 표시 위치를 공용 분류로 결정해야 합니다.');
 assert.ok(hfieldClient.includes("skillAudience === 'actor' || skillAudience === 'both'") && hfieldClient.includes("this.attackKind = skillAudience === 'actor' ? 'buff'"), '자기 버프는 시전자에게만 표시하고 공격 돌진을 재생하지 않아야 합니다.');
@@ -61,7 +61,7 @@ assert.ok(hfieldClient.includes('presentationIndex: index + 1') && hfieldClient.
 assert.ok(hfieldClient.includes('profile.alpha') && hfieldClient.includes('this.effectSprites.slice(-8)'), '일반/H필드 이펙트는 투명도와 동시 표시 수를 제한해야 합니다.');
 assert.ok(hfieldClient.includes('playerEffectPoint(role)') && hfieldClient.includes('targetEffectPoint(display, event, advanceMob)'), '모바일 전투 이펙트는 시전자와 대상 종류별 기준점을 사용해야 합니다.');
 assert.ok(hfieldClient.includes("y: narrow ? .58 : .54") && hfieldClient.includes("y: position[1] - (narrow ? .07 : .085) * position[2]"), '모바일 기둥과 잡몹 이펙트는 실제 렌더 위치에 맞춰야 합니다.');
-assert.ok(hfieldClient.includes("receivedY=narrow?.68:.55") && hfieldClient.includes("y:narrow?.68:.54"), '모바일 피격·처치 숫자는 하단 캐릭터와 잡몹 위치에 맞춰야 합니다.');
+assert.ok(hfieldClient.includes("receivedY=embedded?renderer.playerEffectPoint('target').y:narrow?.68:.55") && hfieldClient.includes("y:narrow?.68:.54"), '모바일 피격·처치 숫자는 하단 캐릭터와 잡몹 위치에 맞춰야 합니다.');
 assert.ok(hfieldClient.includes(': Math.min(killed, positions.length)') && hfieldClient.includes('if (!strong) this.mobHiddenUntil[slot] = now + 780'), '일반 처치 연출은 실제 처치 수만큼의 잡몹 슬롯만 숨겨야 합니다.');
 assert.ok(hfieldClient.includes('if (strong) this.mobRespawnAt = now + 2100') && hfieldClient.includes('const allHidden = time < this.mobRespawnAt && !returning'), '전체 잡몹 밀쳐내기는 엘리트 조우 연출에서만 사용해야 합니다.');
 assert.ok(hfieldClient.includes("if(regularMode&&event.eliteEncountered)") && hfieldClient.includes("else if(!regularMode&&event.phaseChanged)"), '백그라운드 틱으로 발생한 일반/H필드 페이즈 전환도 화면에 연출해야 합니다.');
