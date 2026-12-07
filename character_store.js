@@ -303,7 +303,14 @@ function createStore(deps) {
         }
     }
 
-    return { accountFor, members, hydrate, migrate, settleInventoryScopes, transact, commit, flushGroup, readReceipt, receiptOperation, remember };
+    async function setWebPassword(accountId, before, changes) {
+        return serial([accountId], async () => {
+            await flushPending(accountId);
+            await transact([{ id: accountId, before, changes }]);
+        });
+    }
+
+    return { accountFor, members, hydrate, migrate, setWebPassword, settleInventoryScopes, transact, commit, flushGroup, readReceipt, receiptOperation, remember };
 }
 
 module.exports = { createStore };

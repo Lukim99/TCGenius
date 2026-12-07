@@ -5,7 +5,7 @@
 // 화면에 필요한 값은 public/account-stage.js가 API에서 받아 textContent로만 그린다.
 // 장면(하늘, 문, 호수, 캐릭터)은 WebGL 캔버스가 그리고, 여기 있는 단추와 글자는 그 위에 얹는 게임 HUD다.
 
-const VERSION = '20261124nickname';
+const VERSION = '20261207password';
 const CSS = '/static/account-stage.css?v=' + VERSION;
 const JS = '/static/account-stage.js?v=' + VERSION;
 const ART = '/static/assets/account-stage/';
@@ -50,9 +50,10 @@ function renderLogin() {
   <button type="button" class="as-wake" id="asWake">화면을 눌러 시작</button>
 
   <div class="as-plate" id="asPlate" hidden>
-    <p class="as-plate-label" id="asPlateLabel" aria-hidden="true">닉네임</p>
-    <input class="as-input" id="asName" form="asNameForm" name="name" type="text" aria-label="닉네임" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20" enterkeyhint="go" required aria-describedby="asHint asError">
+    <p class="as-plate-label" id="asPlateLabel" aria-hidden="true">아이디 (계정 이름)</p>
+    <input class="as-input" id="asName" form="asNameForm" name="name" type="text" aria-label="아이디 (계정 이름)" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20" enterkeyhint="go" required aria-describedby="asHint asError">
     <input class="as-input as-input-key" id="asCode" form="asKeyForm" name="code" type="text" aria-label="로그인 코드" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="32" enterkeyhint="go" aria-describedby="asKeyHint asError" hidden>
+    <input class="as-input" id="asPassword" form="asKeyForm" name="password" type="password" aria-label="비밀번호" autocomplete="current-password" maxlength="128" enterkeyhint="go" hidden>
     <input class="as-input as-input-key" id="asOtp" form="asKeyForm" name="otp" type="text" aria-label="OTP 코드" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]*" maxlength="6" enterkeyhint="go" aria-describedby="asKeyHint asError" hidden>
   </div>
 
@@ -62,13 +63,14 @@ function renderLogin() {
       <button type="button" class="as-mode" id="asModeRegister" aria-pressed="false">처음 시작</button>
     </div>
     <form class="as-form" id="asNameForm" novalidate>
+      <input id="asNewPassword" type="password" name="password" aria-label="비밀번호 (선택)" placeholder="비밀번호 8~128자 (선택)" autocomplete="new-password" maxlength="128" hidden>
       <p class="as-hint" id="asHint" hidden></p>
       <button type="submit" class="as-plaque" id="asNameSubmit"><span class="as-btn-label">로그인</span></button>
     </form>
     <form class="as-form" id="asKeyForm" novalidate hidden>
       <p class="as-hint" id="asKeyHint">처음 보는 기기입니다. 로그인 코드를 입력하세요.</p>
       <button type="submit" class="as-plaque" id="asKeySubmit"><span class="as-btn-label">로그인</span></button>
-      <p class="as-alt"><button type="button" class="as-link" id="asOtpToggle" hidden>OTP 코드로 로그인</button><button type="button" class="as-link" id="asBack">닉네임 다시 입력</button></p>
+      <p class="as-alt"><button type="button" class="as-link" id="asPasswordToggle" hidden>비밀번호로 로그인</button><button type="button" class="as-link" id="asOtpToggle" hidden>OTP 코드로 로그인</button><button type="button" class="as-link" id="asBack">아이디 다시 입력</button></p>
     </form>
     <p class="as-error" id="asError" role="alert"></p>
   </section>

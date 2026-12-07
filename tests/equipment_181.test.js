@@ -33,7 +33,7 @@ test('181제 착용 레벨, 초월 단계별 효과와 일반 스킬 전용 쿨�
         const stats = rpg.calculateUserStats(user);
         assert.equal(stats.equipment181['시간감옥'], 2);
         assert.equal(rpg.getSkillCooldownRate(stats), base);
-        assert.ok(Math.abs(rpg.getSkillCooldownRate(stats, true) - (base - 0.04 - 0.01 * stage)) < 1e-9);
+        assert.ok(Math.abs(rpg.getSkillCooldownRate(stats, true) - (base - .07 - .015 * (stage - 1))) < 1e-9);
     }
     user.level = 180;
     user.inventory.equipment = [{ type: 'shoes', id: equipment.shoes.findIndex(item => item.name === '정진') }];
@@ -156,7 +156,7 @@ test('블라인드 경매의 세 구간과 교환권 20초, 광폭 장비의 현
     const stats = rpg.calculateUserStats(user), state = {};
     let roll = 0;
     t.mock.method(Math, 'random', () => roll);
-    for (const [index, [chance, value]] of [[.49999, .12], [.50, .18], [.85, .28]].entries()) {
+    for (const [index, [chance, value]] of [[.49999, .18], [.50, .27], [.85, .42]].entries()) {
         roll = chance;
         gear.skillUsed(stats, state, user, {}, '자인', () => false, {}, index * 10000);
         assert.equal(state.auctionDamage, value);
@@ -169,8 +169,8 @@ test('블라인드 경매의 세 구간과 교환권 20초, 광폭 장비의 현
     assert.equal(gear.bonusSkills(stats.equipment181, state, 40000).length, 0);
     const base = rpg.calculateUserStats(player());
     const deferred = rpg.calculateUserStats(player('미완의 수읽기','백지 훈장','전술 수첩'));
-    assert.equal(deferred.pnt - base.pnt, 60);
-    assert.ok(Math.abs(deferred.afterSkill - base.afterSkill - .06) < 1e-9);
+    assert.equal(deferred.pnt - base.pnt, 60 + 150);
+    assert.ok(Math.abs(deferred.afterSkill - base.afterSkill - .14 - (.08 + .03 * 2)) < 1e-9);
 });
 
 test('원문에서 동시 착용을 금지한 세 쌍은 실제 장착 메뉴에서도 차단된다', () => {
@@ -190,11 +190,11 @@ test('롤링 워드의 독립 쿨타임, 보호막 주기 및 박자 6개 소모
     assert.deepEqual(gear.chat('롤링 워드', stats, state, user, 2000), ['연고점', '정수기']);
     const previous = stats.bossDmg || 0;
     gear.liveStats(stats, state, 0, 3000);
-    assert.ok(Math.abs(stats.bossDmg - previous - .20) < 1e-9);
+    assert.ok(Math.abs(stats.bossDmg - previous - .50) < 1e-9);
     assert.deepEqual(gear.chat('롤링 워드', stats, state, user, 31000), ['유아용']);
     const dawn = rpg.calculateUserStats(player('틈새빛 외투','새벽 봉인','잔광 보관함')), store = {};
     gear.shieldCycle(dawn, state, store, 1000, 1000, 10000);
-    assert.equal(store.shieldLayers[0].amount, 1060);
+    assert.equal(store.shieldLayers[0].amount, 1180);
     assert.equal(store.shieldLayers[0].expiresAt, 9000);
     gear.shieldCycle(dawn, state, store, 1000, 22000, 10000);
     assert.equal(state.dawnCycle, 21000);
@@ -209,5 +209,5 @@ test('롤링 워드의 독립 쿨타임, 보호막 주기 및 박자 6개 소모
     gear.skillUsed(rhythm, state, user, cooldowns, '자인', () => false, extra, 1100);
     assert.equal(cooldowns.자인, 18000);
     assert.equal(state.beats, 0);
-    assert.equal(extra.damageBonusMul, .15);
+    assert.equal(extra.damageBonusMul, .30);
 });

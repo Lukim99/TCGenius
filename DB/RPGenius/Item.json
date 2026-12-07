@@ -3702,5 +3702,59 @@
     "no_trade": true,
     "desc": "오메가 등급 이하의 각성 카드 캐릭터를 다른 각성 캐릭터로 무작위 변환한다. 등급과 각성 상태는 유지된다.",
     "accountScope": "character"
+  },
+  {
+    "name": "종말 유예 스펙터",
+    "type": "사용",
+    "use": "스펙터",
+    "specter": "종말 유예 스펙터",
+    "accountScope": "character",
+    "no_trade": true,
+    "desc": "전직 스펙터. 공격력의 360%로 공격하고, 4초 뒤 같은 적이 살아 있으면 360%로 한 번 더 공격합니다. MP 550 소모, 쿨타임 120초."
+  },
+  {
+    "name": "별똥별 스펙터",
+    "type": "사용",
+    "use": "스펙터",
+    "specter": "별똥별 스펙터",
+    "accountScope": "character",
+    "no_trade": true,
+    "desc": "전직 스펙터. 별똥별을 떨어뜨려 즉시 공격력의 400% 피해를 입힙니다. MP 300 소모, 쿨타임 75초."
+  },
+  {
+    "name": "송곳 스펙터",
+    "type": "사용",
+    "use": "스펙터",
+    "specter": "송곳 스펙터",
+    "accountScope": "character",
+    "no_trade": true,
+    "desc": "각성 스펙터. 방어 관통률이 8%p, 보스에게 주는 피해가 6%p 증가합니다."
+  },
+  {
+    "name": "불침번 스펙터",
+    "type": "사용",
+    "use": "스펙터",
+    "specter": "불침번 스펙터",
+    "accountScope": "character",
+    "no_trade": true,
+    "desc": "각성 스펙터. 최대 HP가 250 증가하고 받는 피해가 3%p 감소합니다."
+  },
+  {
+    "name": "적색 점화 스펙터",
+    "type": "사용",
+    "use": "스펙터",
+    "specter": "적색 점화 스펙터",
+    "accountScope": "character",
+    "no_trade": true,
+    "desc": "광폭 스펙터. 8초 동안 다음 일반 공격 1회와 일반 스킬 1회의 피해가 각각 25% 증가합니다."
+  },
+  {
+    "name": "최후의 연료 스펙터",
+    "type": "사용",
+    "use": "스펙터",
+    "specter": "최후의 연료 스펙터",
+    "accountScope": "character",
+    "no_trade": true,
+    "desc": "광폭 스펙터. 잃은 HP의 25%를 즉시 회복하고, 8초 동안 받는 피해가 12% 감소합니다."
   }
 ]

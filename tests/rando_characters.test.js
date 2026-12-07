@@ -148,10 +148,10 @@ test('메인 고정 슬롯 효과와 전용 제한, 행동 쿨타임 초 단위,
     u.card_slot[0].type = '광폭'; near(rpg.calculateUserStats(u).dotDamage, .10);
 });
 
-test('실제 필드 모드 전환: 5초가 3.5초로 감소, 일반 공격은 메인 슬롯 30% 감소로 2.45초 대기', async () => at(100000, async () => {
+test('실제 필드 모드 전환: 3초가 2.1초로 감소, 일반 공격은 메인 슬롯 30% 감소로 2.45초 대기', async () => at(100000, async () => {
     const u = trainingUser();
     await fixed(.5, () => rpg.useSkillInField(u, '모드 전환'));
-    assert.equal(u.field.wonyoddi.mode, '즐리'); assert.equal(u.field.skillCooldowns['모드 전환'], 103500);
+    assert.equal(u.field.wonyoddi.mode, '즐리'); assert.equal(u.field.skillCooldowns['모드 전환'], 102100);
     u.field.nextActionAt = 0;
     await fixed(.5, () => rpg.useBasicAttackInField(u));
     assert.equal(u.field.training.metrics.damage, 2272); assert.equal(u.field.basicUntil, 102450);
@@ -242,10 +242,10 @@ test('실제 키노 스킬은 MP 대신 정신력, 처치 보너스와 카스 2�
     const spray = trainingUser(16, '전직'); equip(spray, '박카스 스프레이', 3);
     await fixed(.5, () => rpg.useSkillInField(spray, '카스 살포'));
     near(spray.field.kino.value, 25); assert.equal(spray.field.skillCooldowns['카스 살포'], 348000);
-    assert.equal(spray.field.training.metrics.damage, 3576);
+    assert.equal(spray.field.training.metrics.damage, 4944);
     for (let i = 1; i <= 5; i++) await at(300000 + i * 2000, () => fixed(.5, () => rpg.tickTrainingCombat(spray)));
     assert.equal(spray.field.kino.dot, undefined);
-    assert.equal(spray.field.training.metrics.damage, 3576 + 744 * 5);
+    assert.equal(spray.field.training.metrics.damage, 4944 + 1032 * 5);
 }));
 
 test('실제 카스 살포는 회복 슬롯과 청심환 장착 시 최대 150 중 120에서 90 소모로 폭주한 뒤 타격 정신력 5만 회복한다', async () => at(320000, async () => {
@@ -299,7 +299,7 @@ test('실제 PvP: 모드 전환과 별도 일반 공격 쿨타임, 키노 정신
             battle.me.skillCooldowns = {}; battle.me.defendCooldownEnd = time + 10000;
             await fixed(.5, () => assert.equal(pvp.playerSkill(a, id === 15 ? '모드 전환' : '아이돌 할래?').ok, true));
             if (id === 15) {
-                assert.equal(battle.me.runtime.wonyoddi.mode, '즐리'); assert.equal(battle.me.skillCooldowns['모드 전환'] - time, 3500);
+                assert.equal(battle.me.runtime.wonyoddi.mode, '즐리'); assert.equal(battle.me.skillCooldowns['모드 전환'] - time, 2100);
                 assert.equal(battle.me.defendCooldownEnd - time, 7000);
                 time = battle.me.nextActionAt; await fixed(.5, () => assert.equal(pvp.playerAttack(a).ok, true));
                 assert.equal(battle.me.runtime.basicUntil - time, 3500); battle.me.nextActionAt = time;

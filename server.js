@@ -1,6 +1,7 @@
 const express = require('express');
 const compression = require('compression');
 const crypto = require('crypto');
+const webPassword = require('./web_password');
 const path = require('path');
 const rpgenius = require('./rpgenius.js');
 const { registerParadiseRoutes } = require('./paradise_web');
@@ -656,15 +657,21 @@ server.post('/api/login', async (req, res) => {
     try {
         const user = await rpgenius.getAccountUserByLogin(name);
         if (!user) return res.status(401).json({ error: '존재하지 않는 닉네임입니다.' });
-        const knownAgent = ua && Array.isArray(user.logged_in_agent) && user.logged_in_agent.includes(ua);
-        if (!code && !otp) {
+        const account = rpgenius.getCharacterStore().accountFor(user) || user;
+        const password = req.body?.password;
+        const knownAgent = !account.webPasswordHash && ua && Array.isArray(user.logged_in_agent) && user.logged_in_agent.includes(ua);
+        if (!code && !otp && password === undefined) {
             if (knownAgent) {
                 setCharacterSession(res, await rpgenius.ensureCharacterAccount(user));
                 return res.json({ ok: true, name: user.name });
             }
-            return res.json({ needCode: true, canOtp: !!user.otpSecret });
+            return res.json({ needCode: true, canOtp: !!user.otpSecret, canPassword: !!account.webPasswordHash });
         }
-        if (code) {
+        if (password !== undefined) {
+            if (!webPassword.takeAttempt(account.id)) return res.status(429).json({ error: '시도가 너무 많습니다. 10분 후 다시 시도해주세요.' });
+            if (!await webPassword.verify(password, account.webPasswordHash)) return res.status(401).json({ error: '아이디 또는 비밀번호가 올바르지 않습니다.' });
+            webPassword.clearAttempts(account.id);
+        } else if (code) {
             if (user.code !== code) return res.status(401).json({ error: '코드가 올바르지 않습니다.' });
             if (typeof user.changeCode == 'function') await user.changeCode();
         } else {
@@ -689,7 +696,9 @@ server.post('/api/register', async (req, res) => {
     const ua = String(req.headers['user-agent'] || '').trim();
     if (!name) return res.status(400).json({ error: '닉네임을 입력해주세요.' });
     try {
-        const result = await rpgenius.webRegisterRPGUser(name, ua);
+        const password = req.body?.password;
+        if (password !== undefined && !webPassword.valid(password)) return res.status(400).json({ error: '비밀번호는 8~128자로 입력해주세요.' });
+        const result = await rpgenius.webRegisterRPGUser(name, ua, password);
         if (result.error) return res.status(400).json({ error: result.error });
         setCharacterSession(res, await rpgenius.ensureCharacterAccount(result.user));
         res.json({ ok: true, name: result.user.name });
@@ -697,6 +706,27 @@ server.post('/api/register', async (req, res) => {
         console.error('register error:', e);
         res.status(500).json({ error: '서버 오류' });
     }
+});
+
+server.post('/api/account/password', requireAccount, async (req, res, next) => {
+    try {
+        const store = rpgenius.getCharacterStore(), account = store.accountFor(req.accountUser);
+        const { password, proof } = req.body || {};
+        if (!webPassword.valid(password)) return res.status(400).json({ error: '비밀번호는 8~128자로 입력해주세요.' });
+        if (typeof proof !== 'string' || !proof || proof.length > 128) return res.status(400).json({ error: '본인 확인 정보를 입력해주세요.' });
+        if (!webPassword.takeAttempt(account.id)) return res.status(429).json({ error: '시도가 너무 많습니다. 10분 후 다시 시도해주세요.' });
+        const before = { webPasswordHash: account.webPasswordHash }, changes = {};
+        if (account.code && proof === account.code) {
+            before.code = account.code;
+            changes.code = crypto.randomBytes(5).toString('hex').toUpperCase();
+        } else if (!(account.otpSecret && verifyTotp(account.otpSecret, proof)) && !await webPassword.verify(proof, before.webPasswordHash)) {
+            return res.status(401).json({ error: '본인 확인 정보가 올바르지 않습니다.' });
+        }
+        changes.webPasswordHash = await webPassword.hash(password);
+        await store.setWebPassword(account.id, before, changes);
+        webPassword.clearAttempts(account.id);
+        res.json({ ok: true });
+    } catch (error) { next(error); }
 });
 
 server.post('/api/logout', (req, res) => {
@@ -6511,6 +6541,10 @@ function getItemIconUrl(item) {
         return blessing ? getItemImageUrl('사용', blessing.name + ' 사용권.png') : null;
     }
     // 보주/스펙터는 type이 '사용'(use 디스패치용)이지만 이미지는 itemImage/보주/·itemImage/스펙터/에 있다
+    if (item.use === '스펙터') {
+        const sharedImage = rpgenius.findSpecterByName(item.name)?.image;
+        if (sharedImage) return getItemImageUrl('스펙터', sharedImage);
+    }
     const dir = item.use == '보주' ? '보주' : (item.use == '스펙터' ? '스펙터' : String(item.type));
     // 광폭의 결정과 조각은 관리자 이미지가 없으면 함께 배포한 그림을 쓴다.
     return getItemImageUrl(dir, String(item.name) + '.png')
@@ -9818,7 +9852,7 @@ function renderUserDashboard(sess, opts) {
 <script>window.__INITIAL_PAGE=${JSON.stringify(initialPage)};</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/account-gameplay.css"><link rel="stylesheet" href="/static/artifact-ui.css"><link rel="stylesheet" href="/static/potential-forge.css"><link rel="stylesheet" href="/static/black-market.css"><link rel="stylesheet" href="/static/shop-scene.css"><link rel="stylesheet" href="/static/market-stage.css"><link rel="stylesheet" href="/static/orb-fusion.css"></head><body>
-<header><div class="top-left"><h1>RPGenius</h1><nav class="group-tabs" id="groupTabs"></nav></div><div class="bar"><div class="point-pill" id="pointPill" title="보유 포인트"><img src="${getItemImageUrl('화폐', '포인트.png')}" alt="포인트"><b id="pointAmount">0</b><button id="pointAddBtn" type="button" aria-label="포인트 충전">+</button></div><span class="who" id="who">${escapeHtml(sess.name)}</span><button id="adminLink" class="primary" style="display:none;padding:8px 12px;font-size:13px">관리자</button><button id="otpBtn" style="padding:8px 12px;font-size:13px" title="2단계 인증 설정">OTP</button><button id="logout" style="padding:8px 12px;font-size:13px">로그아웃</button></div></header>
+<header><div class="top-left"><h1>RPGenius</h1><nav class="group-tabs" id="groupTabs"></nav></div><div class="bar"><div class="point-pill" id="pointPill" title="보유 포인트"><img src="${getItemImageUrl('화폐', '포인트.png')}" alt="포인트"><b id="pointAmount">0</b><button id="pointAddBtn" type="button" aria-label="포인트 충전">+</button></div><span class="who" id="who">${escapeHtml(sess.name)}</span><button id="adminLink" class="primary" style="display:none;padding:8px 12px;font-size:13px">관리자</button><button id="passwordBtn" type="button">비밀번호 설정</button><button id="otpBtn" style="padding:8px 12px;font-size:13px" title="2단계 인증 설정">OTP</button><button id="logout" style="padding:8px 12px;font-size:13px">로그아웃</button></div></header>
 <div class="subnav-bar" id="subNavBar"></div>
 <main id="app">
   <div class="page active" data-page="home"><section id="gameHome" class="panel game-home" aria-label="플레이 메뉴"></section><div id="homeBannerList" class="home-banner-list"></div></div>

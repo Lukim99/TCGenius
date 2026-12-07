@@ -10,6 +10,7 @@ const path = require('path');
 const crypto = require('crypto');
 const rpgenius = require('./rpgenius.js');
 const berserk = require('./berserk');
+const specterEcho = require('./specter_echo');
 const cardAwakening = require('./card_awakening');
 const ilionCards = require('./ilion_cards');
 const randoCharacters = require('./rando_characters');
@@ -484,7 +485,7 @@ function preparePartyTranscendSkill(member, skillName, isUltimate, room) {
         if (!result.superJackpot && getTranscendEquipmentEntry(member, '교촌 주머니')) {
             result.cooldownFlat += 30;
             state.kyochonGoldBuff = { value: getTranscendStageValue(member, '교촌 주머니', .10, .05), expiredAt: now + (30 + durationBonus) * 1000 };
-            if (getTranscendEquipmentEntry(member, '행운의 복주머니')) state.fortuneExtraDamage = { value: getTranscendStageValue(member, '행운의 복주머니', .10, .05), expiredAt: now + (10 + durationBonus) * 1000 };
+            if (getTranscendEquipmentEntry(member, '행운의 복주머니')) state.fortuneExtraDamage = { value: getTranscendStageValue(member, '행운의 복주머니', .15, .07), expiredAt: now + (10 + durationBonus) * 1000 };
         }
     }
     if (getTranscendSetCount(member, '심해의 순환') >= 4 && now >= Number(state.deepSetReadyAt || 0)) {
@@ -496,7 +497,7 @@ function preparePartyTranscendSkill(member, skillName, isUltimate, room) {
         result.selfCooldownCap = 3;
     }
     if (getTranscendEquipmentEntry(member, '심해의 모자')) {
-        state.deepNextBasic = getTranscendStageValue(member, '심해의 모자', .60, .15);
+        state.deepNextBasic = getTranscendStageValue(member, '심해의 모자', .90, .20);
         state.deepWaterAttackBuff = { value: .08, expiredAt: now + (6 + durationBonus) * 1000 };
     }
     if (getTranscendEquipmentEntry(member, '심해의 갑옷') && !Number(member.baseSnapshot.stats.disableShield || 0)) {
@@ -504,7 +505,7 @@ function preparePartyTranscendSkill(member, skillName, isUltimate, room) {
         result.selfShieldDuration = 5 + durationBonus;
     }
     if (getTranscendEquipmentEntry(member, '검은 잔향 신발') && now >= Number(state.blackEchoShoesReadyAt || 0)) {
-        state.blackEchoShoesBuff = { value: getTranscendStageValue(member, '검은 잔향 신발', .07, .03), expiredAt: now + (60 + durationBonus) * 1000 };
+        state.blackEchoShoesBuff = { value: getTranscendStageValue(member, '검은 잔향 신발', .12, .04), expiredAt: now + (60 + durationBonus) * 1000 };
         state.blackEchoShoesReadyAt = now + Math.max(0, 60 - cooldownReduction) * 1000;
     }
     if (getTranscendSetCount(member, '검은 잔향') >= 4 && now >= Number(state.blackEchoSetReadyAt || 0)) {
@@ -2545,6 +2546,12 @@ function stepRoom(room) {
                 partyBerserkHits(room, m, hits, target);
                 if (room.state !== 'inProgress' || target !== partyBerserkTarget(room)) return;
             }
+            if (r.specterEchoes) {
+                const target = partyBerserkTarget(room);
+                const hits = specterEcho.take(r, target + ':' + room.sharedKillCount, nowMs());
+                partyBerserkHits(room, m, hits, target);
+                if (room.state !== 'inProgress' || target !== partyBerserkTarget(room)) return;
+            }
             tickPartyKino(room, m);
             if (room.state !== 'inProgress') return;
             if (r.petHpRegenRate > 0 && r.hp > 0 && r.hp < r.hpMax && canPartyReceiveHealing(m)) {
@@ -3093,7 +3100,7 @@ function preparePartyAttackUnits(room, attacker, monster, extra, stats) {
         if (stage('핏빛 모자') && Date.now() >= Number(state.bloodHatReadyAt || 0)) {
             const cost = Math.max(1, Math.floor(Number(runtime.hp || 0) * .03));
             runtime.hp = Math.max(1, Number(runtime.hp || 0) - cost);
-            const buff = { value: scalePartyAttackBuff(attacker, value('핏빛 모자', .18, .04)), expiredAt: Date.now() + duration(15) * 1000 };
+            const buff = { value: scalePartyAttackBuff(attacker, value('핏빛 모자', .24, .05)), expiredAt: Date.now() + duration(15) * 1000 };
             attackBuffs.bloodHat = buff;
             state.bloodHatReadyAt = Date.now() + cooldown(15) * 1000;
             markHpCost();
@@ -3121,12 +3128,12 @@ function preparePartyAttackUnits(room, attacker, monster, extra, stats) {
                 if (!picked.includes(choice)) picked.push(choice);
             }
             for (const choice of picked) {
-                if (choice == 'extra') add(unit, 'extraDamageBonus', value('메가카운트 추첨기', .15, .05));
-                if (choice == 'final') add(unit, 'finalDamageBonus', value('메가카운트 추첨기', .15, .05));
+                if (choice == 'extra') add(unit, 'extraDamageBonus', value('메가카운트 추첨기', .25, .07));
+                if (choice == 'final') add(unit, 'finalDamageBonus', value('메가카운트 추첨기', .25, .07));
                 if (choice == 'mp') runtime.mp = Math.min(runtime.mpMax, Number(runtime.mp || 0) + Math.max(1, Math.round(runtime.mpMax * value('메가카운트 추첨기', .005, .005))));
                 if (choice == 'gold') {
                     runtime.pendingEquipmentGold = Number(runtime.pendingEquipmentGold || 0) + 500;
-                    if (stage('행운의 복주머니')) state.fortuneExtraDamage = { value: value('행운의 복주머니', .10, .05), expiredAt: Date.now() + duration(10) * 1000 };
+                    if (stage('행운의 복주머니')) state.fortuneExtraDamage = { value: value('행운의 복주머니', .15, .07), expiredAt: Date.now() + duration(10) * 1000 };
                 }
             }
         }
@@ -3144,7 +3151,7 @@ function preparePartyAttackUnits(room, attacker, monster, extra, stats) {
         }
         if (state.liberationBuff && Date.now() < Number(state.liberationBuff.expiredAt || 0)) {
             const choices = state.liberationBuff.choices || [];
-            if (choices.includes('attack')) add(unit, 'attackPercentBonus', scalePartyAttackBuff(attacker, value('해방의 열쇠', .10, .03)));
+            if (choices.includes('attack')) add(unit, 'attackPercentBonus', scalePartyAttackBuff(attacker, value('해방의 열쇠', .15, .05)));
             if (choices.includes('element')) add(unit, 'allElementAtk', Number(state.liberationBuff.elementValue || 0));
         }
 
@@ -3156,7 +3163,7 @@ function preparePartyAttackUnits(room, attacker, monster, extra, stats) {
         if (stage('레인보우 프리즘') && totalElement >= 1000) {
             add(unit, 'finalDamageBonus', value('레인보우 프리즘', .12, .04));
             if (Date.now() >= Number(state.rainbowReadyAt || 0)) {
-                add(unit, 'rainbowAttackRatio', value('레인보우 프리즘', 1.8, .4));
+                add(unit, 'rainbowAttackRatio', value('레인보우 프리즘', 1.4, .4));
                 state.rainbowReadyAt = Date.now() + cooldown(5) * 1000;
             }
         }
@@ -3367,6 +3374,8 @@ function computeBasicDamage(attacker, monster, room) {
 
 function calculateOutgoingDamage(attacker, monster, room, rawDamage, extra) {
     extra = extra || {};
+    const kind = extra.isSkill ? (attacker.baseSnapshot?.ultimateNames?.includes(extra.skillName) ? 'ultimate' : 'skill') : extra.isBasic ? 'basic' : null;
+    rawDamage *= berserk.ignite(attacker.runtime, kind, extra, nowMs());
     const originalRawDamage = rawDamage;
     const isDirectAttack = !extra.summonAttack && !extra.dotAttack;
     const snapshot = (attacker && attacker.baseSnapshot) || {};
@@ -4980,7 +4989,6 @@ function applyDamageToMember(room, member, dmg, source) {
     }
     if (r.shield > 0) {
         const result = combatShields.absorb(r, dmg);
-        berserk.shieldBroken(r, result, r.hp);
         if (result.broken.length && member.baseSnapshot?.stats?.equipment181?.['금 간 새벽'] >= 3) r.equipmentState.dawnBrokenUntil = nowMs() + gear181.duration(member.baseSnapshot.stats, 4);
         const absorbed = result.absorbed;
         refreshMemberShield(member);
@@ -5179,7 +5187,7 @@ function useSkill(name, skillName, targetName) {
     const def = gearSkill || resolveSkillDef(room, skillName, me);
     if (!def) return { error: '존재하지 않는 스킬입니다.' };
     if (def.type === 'passive') return { error: '패시브 스킬은 사용할 수 없습니다.' };
-    if (nowMs() < (me.runtime.cooldownsUntil[skillName] || 0)) return { error: '쿨타임 중입니다.' };
+    if (def.source !== 'berserk' && nowMs() < (me.runtime.cooldownsUntil[skillName] || 0)) return { error: '쿨타임 중입니다.' };
     if (nowMs() < (me.runtime.actionUntil || 0)) return { error: '행동 쿨타임 중입니다.' };
     if (def.source === 'berserk') return castPartyBerserk(room, me, skillName);
     if (skillName === '시벌론' && Number(me.runtime.sivalonCharge || 0) < 5) {
@@ -5205,7 +5213,7 @@ function useSkill(name, skillName, targetName) {
     if (typeof equipmentSkill.hpAfter !== 'undefined') me.runtime.hp = Math.max(1, Number(equipmentSkill.hpAfter));
     commitPartySkillEquipmentSideEffects(room, equipmentSkill);
     me.runtime.mp = stats.kino ? 0 : me.runtime.mp - mp;
-    berserk.gauge(stats, me.runtime, room.startedAt, nowMs(), me.baseSnapshot.ultimateNames?.includes(skillName) ? 40 : 8);
+    berserk.gauge(stats, me.runtime, room.startedAt, nowMs(), me.baseSnapshot.ultimateNames?.includes(skillName) ? 8 : 3);
     for (const ally of room.members) if (!ally.runtime?.dead) berserk.spendMp(ally.runtime, stats.kino ? 0 : mp, nowMs());
     berserk.onSkill(me.runtime, skillName, nowMs());
     me.runtime.actionUntil = nowMs() + getActionCooldownSeconds(me) * 1000;
@@ -5255,8 +5263,9 @@ function partyBerserkHits(room, member, hits, target) {
     for (const hit of hits) {
         const monster = getPhaseCombatMonster(room);
         if (!monster || target !== partyBerserkTarget(room) || room.state !== 'inProgress') break;
+        if (hit.target && hit.target !== target + ':' + room.sharedKillCount) continue;
         const extra = { ...hit.extra, rageHit: true, isSkill: true, skillName: hit.label, attackElement: hit.element, hitCount: 1 };
-        const positionBonus = extra.summonAttack || extra.precalculatedDamage || extra.isBasic ? 1 : getPositionStatMul(room, member, 'skillDmg');
+        const positionBonus = hit.target || extra.summonAttack || extra.precalculatedDamage || extra.isBasic ? 1 : getPositionStatMul(room, member, 'skillDmg');
         const raw = Math.round(hit.rawDamage * positionBonus);
         if (getQuestById(room.questId)?.phases[room.phaseIndex]?.type === 'mob') {
             applyMobPhaseDamage(room, member, monster, calculateOutgoingDamage(member, monster, room, raw, extra), 'skill', hit.label, false);
@@ -5287,7 +5296,7 @@ function castPartyBerserk(room, member, skillName) {
         deckStage: getTranscendEquipmentEntry(member, '무한홀덤덱')?.stage, motherStage: getTranscendEquipmentEntry(member, '어머니의 마음')?.stage,
         mark() { executeMainCardSkillEffect(room, member, '유서새김', resolveSkillDef(room, '유서새김', member), null, { extra: {} }); } });
     r.actionUntil = now + getActionCooldownSeconds(member) * 1000;
-    r.cooldownsUntil[skillName] = now + skill.cooltime;
+    delete r.cooldownsUntil[skillName];
     room.skillCastSerial = (room.skillCastSerial || 0) + 1;
     broadcast(room, 'skill-cast', { id: room.id + ':' + room.startedAt + ':skill-' + room.skillCastSerial,
         roomId: room.id, startedAt: room.startedAt, phaseIndex: room.phaseIndex, at: now, action: 'skill', skillName, actor: member.name,
@@ -5327,7 +5336,7 @@ function usePartySelfDestruct(room, member) {
     const stats = getPartyLiveStats(member, room);
     const slotEffects = member.baseSnapshot.slotEffects || {};
     const finalAtk = Number(stats.atk || 0);
-    berserk.gauge(stats, runtime, room.startedAt, now, 8);
+    berserk.gauge(stats, runtime, room.startedAt, now, 3);
     const ratio = getTranscendStageValue(member, '카카오의 계략', 3.30, .30);
     const rawDamage = Math.max(1, Math.round(finalAtk * ratio * (Number(botActive) + Number(sunataActive)) * (1 + Number(stats.afterSkill || 0) + Number(slotEffects.skillDamageBonus || 0)) * getPositionStatMul(room, member, 'skillDmg')));
     const extra = Object.assign({}, equipmentSkill.extra || {}, { isSkill: true, skillName: '자폭' });
@@ -5594,6 +5603,7 @@ function executeMainCardSkillEffect(room, caster, skillName, def, targetName, eq
         caster.runtime.nextSkillDamageBonus = 0;
     }
     let rawDamage = Math.round(finalAtk * multiplier * (1 + Number(stats.afterSkill || 0) + Number(slotEffects.skillDamageBonus || 0) + nextSkillBonus) * skillDmgMul);
+    if (skillName === '종말 유예') specterEcho.schedule(caster.runtime, partyBerserkTarget(room) + ':' + room.sharedKillCount, rawDamage, nowMs());
     if (skillName === '나인 멘스 모리스') {
         if (!caster.runtime.stackCounters) caster.runtime.stackCounters = {};
         const stacks = Math.min(9, Number(caster.runtime.stackCounters['나인멘스'] || 0));

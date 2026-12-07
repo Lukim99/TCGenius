@@ -5,8 +5,8 @@ const shields = require('./combat_shields');
 const cards = require('./DB/RPGenius/CharacterCards.json');
 const skills = require('./DB/RPGenius/Skills.json');
 
-const aurora = { name: '오로라 횡단', mp_cost: 80, cooltime: 20000, format: [{ base: 1.2 }],
-    desc: '강화가 가장 높은 두 속성으로 각각 공격력의 120% 피해를 입힙니다.' };
+const aurora = { name: '오로라 횡단', mp_cost: 80, cooltime: 20000, format: [{ base: 3.5 }],
+    desc: '강화가 가장 높은 두 속성으로 각각 공격력의 350% 피해를 입힙니다.' };
 const elements = { '화': 'fireAtk', '수': 'waterAtk', '명': 'lightAtk', '암': 'darkAtk' };
 const quarters = { '첫 번째 쿼터': '명', '두 번째 쿼터': '화', '세 번째 쿼터': '수', '네 번째 쿼터': '암', '파이널 쇼다운': '암' };
 const words = { '유아용': '크시 워드', '연고점': '두기 워드', '정수기': '칸나 워드' };
@@ -50,7 +50,7 @@ function applyPiece(name, ctx) {
     const g = stats.equipment181, stage = g[name];
     if (!stage) return false;
     if (quarters[name]) {
-        const element = quarters[name], rate = name === '파이널 쇼다운' ? .50 : .35 + .05 * stage;
+        const element = quarters[name], rate = name === '파이널 쇼다운' ? .50 : .31 + .04 * stage;
         ctx.damage(stats.atk * rate * ctx.element(element) * (g['S2TG의 사계절'] >= 4 ? 1.25 : 1), name);
         if (g['S2TG의 사계절'] >= 4) {
             state.quarters ||= {}; state.quarters[element] = true;
@@ -139,12 +139,12 @@ function skillUsed(stats, state, resources, cooldowns, skill, isUltimate, extra,
     triggerPiece('마지막 섬광', ctx);
     for (const [word, name] of Object.entries(words)) if (g[name] && Math.random() < .10) triggerWord(word, stats, state, resources, now);
     if (g['블라인드 경매품'] >= 4 && ready(state, '블라인드 경매품', now)) {
-        const roll = Math.random(); state.auctionDamage = roll < .5 ? .12 : roll < .85 ? .18 : .28;
+        const roll = Math.random(); state.auctionDamage = roll < .5 ? .18 : roll < .85 ? .27 : .42;
         state['블라인드 경매품'] = now + cooldown(stats, 10);
         state.auctionUntil = now + duration(stats, 10);
     }
     if (g['먼 길의 박자'] >= 3 && state.beats >= 6) {
-        state.beats = 0; add(extra, 'damageBonusMul', .15);
+        state.beats = 0; add(extra, 'damageBonusMul', .30);
         if (cooldowns[skill] > now) cooldowns[skill] = Math.max(now, cooldowns[skill] - 1000);
     }
 }
@@ -161,18 +161,18 @@ function liveStats(stats, state, shield, now) {
     const g = stats.equipment181;
     if (!g || !state) return;
     if (shield > 0) {
-        if (g['잔광 보관함']) add(stats, 'extraDamage', .03 + .02 * g['잔광 보관함']);
+        if (g['잔광 보관함']) add(stats, 'extraDamage', .06 + .03 * g['잔광 보관함']);
         if (g['새벽 이슬']) attackStats.addPercent(stats, .10);
-        if (g['금 간 새벽'] >= 3) add(stats, 'finalDamage', .10);
+        if (g['금 간 새벽'] >= 3) add(stats, 'finalDamage', .25);
     }
-    if (g['금 간 새벽'] >= 3 && state.dawnBrokenUntil > now) add(stats, 'finalDamage', .15);
+    if (g['금 간 새벽'] >= 3 && state.dawnBrokenUntil > now) add(stats, 'finalDamage', .30);
     if (state.strideUntil > now) add(stats, 'crit', g['발맞춤의 장단'] ? .10 : g['보폭 계수기'] ? .08 : 0);
     if (g['블라인드 경매품'] >= 4 && state.auctionUntil > now) add(stats, 'finalDamage', state.auctionDamage);
     const active = word => g[words[word]] && state.words?.[word]?.until > now;
-    if (active('유아용')) attackStats.addPercent(stats, .04 + .02 * g['크시 워드']);
-    if (active('연고점')) add(stats, 'afterSkill', .07 + .03 * g['두기 워드']);
-    if (active('정수기')) add(stats, 'critMul', .10 + .05 * g['칸나 워드']);
-    if (g['유사이어티 잔해'] >= 4 && Object.keys(words).every(active)) add(stats, 'bossDmg', .20);
+    if (active('유아용')) attackStats.addPercent(stats, .06 + .04 * g['크시 워드']);
+    if (active('연고점')) add(stats, 'afterSkill', .10 + .06 * g['두기 워드']);
+    if (active('정수기')) add(stats, 'critMul', .20 + .05 * g['칸나 워드']);
+    if (g['유사이어티 잔해'] >= 4 && Object.keys(words).every(active)) add(stats, 'bossDmg', .50);
 }
 
 function bonusSkills(g, state, now = Date.now()) {
@@ -195,7 +195,7 @@ function prepareAttack(stats, state, resources, cooldowns, cardId, extra, now) {
         extra.moonCombo = true;
     }
     if (basic && state.flashUntil > now && g['마지막 섬광']) {
-        add(extra, 'damageBonusMul', .05 + .03 * g['마지막 섬광']); delete state.flashUntil;
+        add(extra, 'damageBonusMul', .10 + .04 * g['마지막 섬광']); delete state.flashUntil;
     }
     if (basic && state.stars && g['유리별의 포화'] >= 4) {
         extra.glassStars = state.stars; state.stars = 0;
@@ -208,7 +208,7 @@ function prepareAttack(stats, state, resources, cooldowns, cardId, extra, now) {
     }
     extra.shadowFirst181 = basic && g['저문 달의 발자국'] >= 4;
     extra.on181Hit = (critical, first, damage, elementMul, component) => {
-        if (first && extra.glassStars) for (let i=0; i<extra.glassStars; i++) component(stats.atk * .30, 'additional', '유리별');
+        if (first && extra.glassStars) for (let i=0; i<extra.glassStars; i++) component(stats.atk * .45, 'additional', '유리별');
         const ctx = { stats, state, resources, cooldowns, cardId, now, element: elementMul,
             damage: (amount, label) => component(amount, 'additional', label) };
         for (const name of Object.keys(quarters)) {

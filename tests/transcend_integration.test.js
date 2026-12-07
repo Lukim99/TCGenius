@@ -40,8 +40,10 @@ const { rpg } = require('../scripts/paradise-lab/sandbox');
     const legendaryWeapons = equipment.weapon.filter(data => data && data.rarity === '레전더리');
     const legendaryArmor = equipment.armor.filter(data => data && data.rarity === '레전더리');
     const averageRatio = (list, key, level) => list.reduce((sum, data) => sum + Number(data.upgrade[level].stat[key] || 0) / Number(data.stat[key] || 1), 0) / list.length;
+    const decemberEquipment = require('../scripts/december_equipment_patch.json').equipment;
     for (const data of equipment.weapon.filter(data => data && data.rarity === '초월')) {
-        for (let level = 0; level < 15; level++) assert.strictEqual(data.upgrade[level].stat.atk, Math.round(data.stat.atk * averageRatio(legendaryWeapons, 'atk', level)));
+        const upgradeBase = decemberEquipment[data.name]?.['stat.atk']?.[0] ?? data.stat.atk;
+        for (let level = 0; level < 15; level++) assert.strictEqual(data.upgrade[level].stat.atk, Math.round(upgradeBase * averageRatio(legendaryWeapons, 'atk', level)));
     }
     for (const type of ['hat', 'armor', 'pants', 'shoes']) {
         for (const data of equipment[type].filter(data => data && (data.rarity === '초월' || data.rarity === '신화'))) {

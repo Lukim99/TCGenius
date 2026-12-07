@@ -46,7 +46,7 @@ test('17종 광폭 카드는 전용 표지·아이콘·필드 이미지·컷씬�
         const message = await rpg.useSkillInField(u, skill.name);
         assert.doesNotMatch(message, /^❌/, data.name + ' ' + message);
         assert.equal(u.field.rage.value, 0, data.name);
-        assert.ok(u.field.skillCooldowns[skill.name] > Date.now());
+        assert.equal(u.field.skillCooldowns[skill.name], undefined);
         const later = u.field.rage.until + 1;
         rpg.berserk.ticks(rpg.calculateUserStats(u), u.field, u.field.rage.target, later);
         assert.equal(u.field.rage.name, undefined);
@@ -120,7 +120,7 @@ test('17종 광폭 스킬을 레이드와 PvP의 스킬 입력으로 시전한�
             runtime.rage.at -= 101000;
             if (data.name === '이익태') runtime.sunata = { expired_at: Date.now() + 30000, nextAttackAt: Date.now() + 5000 };
             assert.equal(party.useSkill(u.name, skill).ok, true, data.name);
-            assert.ok(runtime.cooldownsUntil[skill] > Date.now());
+            assert.equal(runtime.cooldownsUntil[skill], undefined);
         } finally { party.leaveRoom(u.name); }
 
         let time = Date.now(); pvp.__setNow(() => time);
@@ -144,13 +144,13 @@ test('충전력 50%와 3회째 광폭 피해, 지속 중 충전 차단', () => {
     const stats = { berserkCard: { id: 6, star: 4, type: '광폭' }, atk: 100, equipment181: { '이름 없는 한 수': 3, '백지 훈장': 2 } };
     const runtime = {};
     assert.equal(rpg.berserk.gauge(stats, runtime, 1000, 11000, 3).charge, 19);
-    assert.equal(rpg.berserk.gauge(stats, runtime, 1000, 11000, 8).charge, 31);
-    assert.equal(rpg.berserk.gauge(stats, runtime, 1000, 11000, 40).charge, 91);
+    assert.equal(rpg.berserk.gauge(stats, runtime, 1000, 11000, 3).charge, 24);
+    assert.equal(rpg.berserk.gauge(stats, runtime, 1000, 11000, 8).charge, 36);
     const ctx = { stats, runtime, cooldowns: {}, resources: {}, allies: [], now: 20000, target: '훈련장' };
     for (let i = 1; i <= 3; i++) {
         rpg.berserk.gauge(stats, runtime, 1000, ctx.now, 100);
         const [hit] = rpg.berserk.cast(ctx);
-        assert.ok(Math.abs(hit.rawDamage - 280 * (i === 3 ? 1.52 : 1.17)) < 1e-8);
+        assert.ok(Math.abs(hit.rawDamage - 280 * (i === 3 ? 2 : 1.30)) < 1e-8);
         assert.equal(hit.extra.forceCritical, true);
     }
     runtime.rage.until = 30000;

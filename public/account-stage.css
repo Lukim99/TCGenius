@@ -143,6 +143,7 @@ body.as{
   -webkit-appearance:none;appearance:none;
 }
 .as-input:focus,.as-input:focus-visible{outline:none;color:rgba(236,242,255,.86);border-image:linear-gradient(90deg,transparent,var(--gold-hi) 30%,var(--gold-hi) 70%,transparent) 1}
+#asNewPassword{width:min(100%,22.5rem);height:42px;padding:0 12px;border:1px solid var(--ink-3);border-radius:4px;background:#111a2c;color:var(--ink);font:inherit}
 .as-input-key{letter-spacing:.22em;text-indent:.22em;color:rgba(236,242,255,.9)}
 
 .as-gate{position:absolute;z-index:3;left:50%;bottom:calc(var(--safe-b) + clamp(10px,3.4vh,40px));transform:translateX(-50%);width:min(calc(100vw - 24px),29rem);animation:as-rise .7s cubic-bezier(.2,.8,.2,1) both}

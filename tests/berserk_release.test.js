@@ -102,7 +102,7 @@ test('광폭모드 스펙터 구매, 각인 가능 등급, 기존 각인 보존�
         assert.match(await rpg.useSkillInField(fighter, '광폭모드'), /발동/);
         const { from, until } = fighter.field.rage;
         assert.equal(until - from, 12000);
-        assert.equal(fighter.field.skillCooldowns['광폭모드'] - from, 60000);
+        assert.equal(fighter.field.skillCooldowns['광폭모드'], undefined);
         assert.equal(rpg.calculateUserStats(fighter).atk, 1150);
         fighter.field.rage.until = Date.now();
         assert.equal(rpg.calculateUserStats(fighter).atk, 1000);

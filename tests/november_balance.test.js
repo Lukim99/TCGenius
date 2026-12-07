@@ -59,6 +59,7 @@ test('운영 패치는 요청 필드만 변경하고 재실행 시 동일하다'
         const item = items.find(x => x.name === name);
         if (name === '궁택토') item.desc = '운영자 안내. ' + oldText;
         else if (name === '교촌 주머니') item.desc = oldText + '. 기존 보상 보존.';
+        else if (name === '검은 잔향 하의') item.desc = oldText;
         else item.desc = item.desc.replace(newText, oldText);
     }
     delete items.find(x => x.name === '궁택토').plusStat.cooldown;
@@ -93,13 +94,13 @@ test('감옥열쇠는 80% 경계·초월 단계·일시 치명타 증가를 타�
     const stats = rpg.calculateUserStats(u); near(stats.crit, .8); near(stats.prisonKeyOverflow, .4); near(stats.prisonKeyConversion, 3);
 });
 
-test('실제 필드: 유드 알레프 520MP, 불사조 8초·취약 6초, 처형박수 취약 12초', async t => {
+test('실제 필드: 유드 알레프 520MP, 불사조 10초·취약 6초, 처형박수 취약 12초', async t => {
     const now = 500000; t.mock.method(Date, 'now', () => now); t.mock.method(Math, 'random', () => .99);
     const bread = dummy(); bread.mp = 520;
     assert.doesNotMatch(await rpg.useSkillInField(bread, '유드 알레프'), /^❌/); assert.equal(bread.mp, 0);
     const fire = dummy(3);
     assert.doesNotMatch(await rpg.useSkillInField(fire, '불사조'), /^❌/);
-    assert.equal(fire.field.skillCooldowns['불사조'], now + 8000);
+    assert.equal(fire.field.skillCooldowns['불사조'], now + 10000);
     assert.deepEqual(fire.field.buffs.receivedDamageMultiplier, { value: 1.5, expired_at: now + 6000 });
     fire.field.nextActionAt = 0; fire.field.training.overrides.crit = .60;
     assert.doesNotMatch(await rpg.useSkillInField(fire, '처형박수'), /^❌/);
@@ -121,7 +122,7 @@ test('각성 일리온·무한홀덤덱·궁택토·교촌 주머니의 단계�
     const ilion = user(14, '일반'), base = rpg.calculateUserStats(ilion);
     ilion.main_card.type = '각성'; near(rpg.calculateUserStats(ilion).afterBasic - base.afterBasic, .20);
     for (const stage of [1, 3]) {
-        equip(ilion, '무한홀덤덱', stage); near(rpg.calculateUserStats(ilion).afterBasic - base.afterBasic, .20 + .15 + .03 * (stage - 1));
+        equip(ilion, '무한홀덤덱', stage); near(rpg.calculateUserStats(ilion).afterBasic - base.afterBasic, .20 + .40 + .03 * (stage - 1));
         const bread = user(), before = rpg.calculateUserStats(bread); equip(bread, '궁택토', stage);
         near(rpg.calculateUserStats(bread).cooldown - before.cooldown, .05 * stage);
         const zeus = user(7), zeusBase = rpg.calculateUserStats(zeus); equip(zeus, '교촌 주머니', stage);
@@ -229,7 +230,7 @@ test('세트 실제 스탯은 마나번 공격력 15%, 심해 수속성 +150, TC
         let withoutSet; try { withoutSet = rpg.calculateUserStats(u); } finally { refs.forEach((x, i) => { x.set = labels[i]; }); }
         if (set === '마나번') assert.equal(withSet.atk, Math.round((withoutSet.atk + 250) * 1.15));
         if (set === '심해의 순환') assert.equal(withSet.waterAtk - withoutSet.waterAtk, 250);
-        if (set === 'TCG의 유산') { near(withSet.crit - withoutSet.crit, .10); assert.equal(withSet.equipmentEffectCooldownFlat - Number(withoutSet.equipmentEffectCooldownFlat || 0), 2); }
+        if (set === 'TCG의 유산') { near(withSet.crit - withoutSet.crit, .10); assert.equal(withSet.equipmentEffectCooldownFlat - Number(withoutSet.equipmentEffectCooldownFlat || 0), 1); }
     }
 });
 
@@ -240,7 +241,7 @@ test('검은 잔향 하의 80% 경계와 프리즘 속성 합계 1000 경계의 
     u.hp = 80001;
     assert.equal(rpg.applyTranscendPreAttack(u, context, 1000, { isSkill: true }, 'skill', { name: '검증' }), 1000);
     u.hp = 80000;
-    assert.equal(rpg.applyTranscendPreAttack(u, context, 1000, { isSkill: true }, 'skill', { name: '검증' }), 1200);
+    assert.equal(rpg.applyTranscendPreAttack(u, context, 1000, { isSkill: true }, 'skill', { name: '검증' }), 1300);
     assert.equal(rpg.applyTranscendPreAttack(u, context, 1000, { isBasic: true }, 'basic'), 1000);
     u.equipments = {}; equip(u, '레인보우 프리즘', 3);
     for (const sum of [999, 1000]) {
@@ -255,7 +256,11 @@ test('실제 필드 흐음티콘 지속 피해 30%(+10%)와 천공 심판 축적
     let now = 100000; t.mock.method(Date, 'now', () => now); t.mock.method(Math, 'random', () => .5);
     const base = dummy(13), equipped = dummy(13); equip(equipped, '흐음티콘', 3);
     await rpg.useSkillInField(base, '유서새김'); await rpg.useSkillInField(equipped, '유서새김');
-    assert.equal(equipped.field.mark.dot, Math.round(base.field.mark.dot * 1.5));
+    const checkDot = (u, bonus) => {
+        const stats = rpg.calculateUserStats(u), skill = read('Skills').find(s => s.name === '유서새김');
+        assert.equal(u.field.mark.dot, Math.round(stats.atk * rpg.getSkillValue(skill, 1, u.main_card.star) * (1 + stats.dotDamage + bonus)));
+    };
+    checkDot(base, 0); checkDot(equipped, .50);
     const u = dummy();
     u.field.equipmentState.judgment = { targetKey: 'field:훈련장', damage: 10000, expiresAt: now + 8000 };
     now += 7999; await rpg.tickTrainingCombat(u); assert.equal(u.field.training.metrics.damage, 0);

@@ -80,7 +80,7 @@ function activate(ctx) {
         ctx.mp(Math.max(0, ctx.mp() - Math.max(1, Math.round(ctx.maxMp * rate))));
         buff(key, { value: key === 'manaBurnAttackBuff' ? attack(value(name, base, per)) : value(name, base, per) }, 60);
     });
-    effect('핏빛 모자', () => { hpCost(.03); buff('bloodHatBuff', { value: attack(value('핏빛 모자', .18, .04)) }, 15); });
+    effect('핏빛 모자', () => { hpCost(.03); buff('bloodHatBuff', { value: attack(value('핏빛 모자', .24, .05)) }, 15); });
     effect('흐르는 피', () => { state.flowingBloodNext = value('흐르는 피', .12, .04); });
     effect('일레이나 전용 동전', () => {
         const water = Math.random() < .5;
@@ -115,20 +115,20 @@ function activate(ctx) {
     effect('피의 서약', () => ctx.culprit(value('피의 서약', .12, .04), value('피의 서약', .15, .05), duration(10)));
     effect('메가카운트 추첨기', () => {
         const choice = Math.floor(Math.random() * 4);
-        if (choice === 0) add('extraDamageBonus', value('메가카운트 추첨기', .15, .05));
-        if (choice === 1) add('finalDamageBonus', value('메가카운트 추첨기', .15, .05));
+        if (choice === 0) add('extraDamageBonus', value('메가카운트 추첨기', .25, .07));
+        if (choice === 1) add('finalDamageBonus', value('메가카운트 추첨기', .25, .07));
         if (choice === 2) mp(value('메가카운트 추첨기', .005, .005));
         if (choice === 3) {
             ctx.gold(500);
-            if (stage('행운의 복주머니')) buff('fortuneExtraDamage', { value: value('행운의 복주머니', .10, .05) }, 10);
+            if (stage('행운의 복주머니')) buff('fortuneExtraDamage', { value: value('행운의 복주머니', .15, .07) }, 10);
         }
     });
     effect('해방의 열쇠', () => buff('liberationBuff', { choices: [['element'], ['attack'], ['resist']][Math.floor(Math.random() * 3)], elementValue: value('해방의 열쇠', 70, 20), resistValue: value('해방의 열쇠', 80, 20) }, 10));
     effect('운명의 주사위', () => buff('destinyDiceBuff', { types: [Math.random() < .5 ? 'crit' : 'critMul'] }, 8));
     effect('심판의 주사위', () => buff('judgeDiceBuff', { types: [Math.random() < .5 ? 'crit' : 'critMul'] }, 10));
-    effect('행운의 복주머니', () => buff('fortuneExtraDamage', { value: value('행운의 복주머니', .10, .05) }, 10));
+    effect('행운의 복주머니', () => buff('fortuneExtraDamage', { value: value('행운의 복주머니', .15, .07) }, 10));
     effect('킹메이커 팔찌', () => ctx.defense(value('킹메이커 팔찌', .10, .02), duration(5)));
-    effect('레인보우 프리즘', () => damage(value('레인보우 프리즘', 1.8, .4), extra.attackElement));
+    effect('레인보우 프리즘', () => damage(value('레인보우 프리즘', 1.4, .4), extra.attackElement));
     effect('예고편', () => { state.previewNextFinal = value('예고편', .06, .02); });
     effect('예고의 예고', () => add('extraDamageBonus', value('예고의 예고', .15, .05)));
     effect('예고의 예고의 예고', () => add('critChanceBonus', value('예고의 예고의 예고', .10, .05)));
@@ -138,15 +138,15 @@ function activate(ctx) {
     effect('DMC 마이크', () => add('finalDamageBonus', value('DMC 마이크', .40, .10)));
     effect('쿨다운 목걸이', () => heal(ctx.maxHp * .001));
     effect('포상 정산 반지', () => { if (ctx.hp() / ctx.maxHp <= ctx.mp() / Math.max(1, ctx.maxMp)) heal(ctx.maxHp * .01); else mp(.01); });
-    effect('심해의 모자', () => { state.deepNextBasic = value('심해의 모자', .60, .15); buff('deepWaterAttackBuff', { value: .08 }, 6); });
+    effect('심해의 모자', () => { state.deepNextBasic = value('심해의 모자', .90, .20); buff('deepWaterAttackBuff', { value: .08 }, 6); });
     effect('심해의 갑옷', () => ctx.shield(ctx.maxHp * value('심해의 갑옷', .05, .01), now + duration(5), '심해의 갑옷'));
     effect('심해의 신발', () => ctx.cooldown(extra.skillName, value('심해의 신발', .04, .01), 3000));
     effect('해류를 거스르는 신발', () => { ctx.cooldown(extra.skillName, .08, 5000); mp(.03); });
-    effect('검은 잔향 신발', () => buff('blackEchoShoesBuff', { value: value('검은 잔향 신발', .07, .03) }, 60));
+    effect('검은 잔향 신발', () => buff('blackEchoShoesBuff', { value: value('검은 잔향 신발', .12, .04) }, 60));
     effect('심연의 신발', () => { hpCost(.02); buff('darkAttackBuff', { value: .25 }, 12); buff('abyssBuff', {}, 12); });
-    effect('천공의 모자', () => damage(value('천공의 모자', .10, .04), '명'));
-    effect('천공의 하의', () => damage(value('천공의 하의', .08, .03), '명'));
-    effect('심판자의 하의', () => damage(.70, '명'));
+    effect('천공의 모자', () => damage(value('천공의 모자', .20, .05), '명'));
+    effect('천공의 하의', () => damage(value('천공의 하의', .15, .04), '명'));
+    effect('심판자의 하의', () => damage(.75, '명'));
     effect('불멸하는 업화의 하의', () => buff('hellfireRage', { attack: attack(.20) }, 5));
     effect('잿불 모자', () => ctx.burn(value('잿불 모자', .30, .05), duration(8 + Number(stats.burnDurationFlat || 0))));
     effect('잿불 신발', () => ctx.detonate(value('잿불 신발', .60, .10), false));

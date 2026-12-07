@@ -153,6 +153,8 @@
     if (label) node.textContent = label;
     menu.appendChild(node);
   }
+  const password = byId('passwordBtn');
+  adopt(password, '비밀번호 설정');
   adopt(otp, '2단계 인증(OTP)');
   adopt(admin, '관리자');
   adopt(logout, '로그아웃');
@@ -251,7 +253,7 @@
     else if (!ev.shiftKey && doc.activeElement == last) { ev.preventDefault(); first.focus(); }
   });
   // 창 안의 단추(충전, OTP, 관리자, 로그아웃)를 누르면 그 일이 시작되므로 창은 접는다.
-  [pointAdd, otp, admin, logout].forEach(node => { if (node) node.addEventListener('click', () => close(false)); });
+  [pointAdd, password, otp, admin, logout].forEach(node => { if (node) node.addEventListener('click', () => close(false)); });
   doc.addEventListener('pointerdown', ev => { if (!panel.hidden && !panel.contains(ev.target) && !button.contains(ev.target)) close(false); });
   panel.addEventListener('focusout', ev => { if (ev.relatedTarget && !panel.contains(ev.relatedTarget) && ev.relatedTarget != button) close(false); });
   window.addEventListener('resize', () => { if (!panel.hidden) place(); });

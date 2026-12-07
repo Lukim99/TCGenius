@@ -92,7 +92,7 @@ try {
     blackEchoShoes.baseSnapshot.elementChain = { rest: '암' };
     const firstBlackEchoShoes = party.preparePartyTranscendSkill(blackEchoShoes, '첫 스킬', false, {});
     assert.strictEqual(firstBlackEchoShoes.state.ignoreHealingUntil, undefined, '검은 잔향 신발은 회복을 무시하면 안 된다.');
-    assert.strictEqual(firstBlackEchoShoes.state.blackEchoShoesBuff.value, .13);
+    assert.strictEqual(firstBlackEchoShoes.state.blackEchoShoesBuff.value, .20);
     assert.strictEqual(firstBlackEchoShoes.state.blackEchoShoesReadyAt, firstBlackEchoShoes.state.blackEchoShoesBuff.expiredAt,
         '장비 지속시간·쿨타임 보정이 없으면 효과와 쿨타임은 60초로 같아야 한다.');
     blackEchoShoes.runtime.equipmentState = firstBlackEchoShoes.state;
@@ -105,7 +105,7 @@ try {
     const blackEchoLightAttack = party.calculateOutgoingDamage(blackEchoShoes, blackEchoTarget, {}, 100, { skillElement: '명', disableCritical: true });
     const neutralAttack = party.calculateOutgoingDamage(blackEchoShoes, blackEchoTarget, {}, 100, { isBasic: true, disableCritical: true });
     assert.strictEqual(neutralAttack.extraDamageDealt, 0, '이전 레이드 기록의 방어구 속성은 기본 공격에 부여되지 않는다.');
-    assert.strictEqual(blackEchoDarkAttack.extraDamageDealt, 13, '검은 잔향 신발은 암속성 공격에만 3단계 추가 피해 13%를 적용해야 한다.');
+    assert.strictEqual(blackEchoDarkAttack.extraDamageDealt, 20, '검은 잔향 신발은 암속성 공격에만 3단계 추가 피해 20%를 적용해야 한다.');
     assert.strictEqual(blackEchoLightAttack.extraDamageDealt, 0, '검은 잔향 신발은 다른 속성 공격에 추가 피해를 적용하면 안 된다.');
 
     const abyssShoes = makeMember('심연의 신발', [{ name: '심연의 신발', stage: 1 }]);

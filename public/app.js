@@ -132,6 +132,19 @@ async function openOtpModal() {
         ]);
     }
 }
+if ($('#passwordBtn')) $('#passwordBtn').onclick = () => {
+    const proof = el('input', { type: 'password', autocomplete: 'off', placeholder: '로그인 코드, OTP 또는 현재 비밀번호', maxlength: '128' });
+    const password = el('input', { type: 'password', autocomplete: 'new-password', placeholder: '새 비밀번호 (8~128자)', maxlength: '128' });
+    const save = el('button', { class: 'primary' }, '저장');
+    save.onclick = async () => {
+        save.disabled = true;
+        try {
+            await postApi('/api/account/password', { proof: proof.value, password: password.value });
+            closeModal(); showAlert('비밀번호를 저장했습니다. 로그인할 때 기존 계정 이름과 비밀번호를 입력하세요.');
+        } catch (error) { showAlert(error.message); save.disabled = false; }
+    };
+    openRichModal('비밀번호 설정', '본인 확인 후 이 계정에 사용할 비밀번호를 설정하세요.', [proof, password, save]);
+};
 if ($('#otpBtn')) $('#otpBtn').onclick = openOtpModal;
 window.addEventListener('pagehide', closeWebChatStream);
 if ($('#adminLink')) $('#adminLink').onclick = () => { location.href = '/admin'; };

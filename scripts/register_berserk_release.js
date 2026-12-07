@@ -30,7 +30,7 @@ function prepare(before) {
             price: { goods: 'point', amount: price }, ...(limit && { purchaseScope: 'account', limits: { max: limit } }) });
     }
     if (idOf(specter.name) < 0) after.Item.push({ name: specter.name, type: '사용', use: '스펙터', specter: specter.name, no_trade: true,
-        desc: '일반·전직·각성 카드에 각인하면 광폭 스킬 ‘광폭모드’를 사용할 수 있습니다. 12초간 공격력이 15% 증가합니다. (쿨타임 60초)' });
+        desc: '일반·전직·각성 카드에 각인하면 광폭 스킬 ‘광폭모드’를 사용할 수 있습니다. 12초간 공격력이 15% 증가합니다.' });
     list('포인트', idOf(specter.name), 2000);
     for (const pack of packages) {
         if (idOf(pack.name) < 0) {

@@ -5,10 +5,11 @@ const skills = require('./DB/RPGenius/Berserk.json');
 const ilion = require('./ilion_cards');
 const rando = require('./rando_characters');
 const attackStats = require('./attack_stats');
-const modeSpecter = require('./DB/RPGenius/Specter.json').specters.find(specter => specter.type === '광폭');
+const modeSpecters = require('./DB/RPGenius/Specter.json').specters.filter(specter => specter.type === '광폭');
 
 function definition(card) {
-    if (card?.berserkSpecter === modeSpecter.name && cards[card.id] && ['일반', '전직', '각성'].includes(card.type || '일반')) {
+    const modeSpecter = card?.berserkSpecter && modeSpecters.find(spec => spec.name === card.berserkSpecter);
+    if (modeSpecter && cards[card.id] && ['일반', '전직', '각성'].includes(card.type || '일반')) {
         return modeSpecter.berserkSkill;
     }
     return card?.type === '광폭' && card.star >= 4 ? skills[cards[card.id]?.name] : null;
@@ -48,19 +49,28 @@ function cast({ stats, runtime, resources, cooldowns, slots, now, target, allies
     const card = stats.berserkCard, skill = definition(card), s = runtime.rage;
     const gear = stats.equipment181 || {}, rank = Number(card.star);
     const val = (base, step) => base + step * rank;
-    const stageBonus = stage => [0, .11, .17, .25][stage || 0] || 0;
+    const stageBonus = stage => [0, .20, .30, .40][stage || 0] || 0;
     s.uses++;
     s.bonus = 1 + stageBonus(gear['백지 훈장']) + stageBonus(gear['전술 수첩']) + (gear['완성된 수읽기'] ? .15 : 0)
-        + (gear['이름 없는 한 수'] >= 3 && s.uses % 3 === 0 ? .35 : 0);
+        + (gear['이름 없는 한 수'] >= 3 && s.uses % 3 === 0 ? .70 : 0);
     s.value = 0; s.at = now; s.from = now; s.until = now; s.target = target; s.name = skill.name; s.rank = rank;
     s.power = stats.atk * skillMultiplier(stats, slots) * s.bonus;
     const hits = [], shown = {};
     const hit = (rate, element, extra = {}, power = s.power) => hits.push({ rawDamage: power * rate, element, extra, label: skill.name });
     const duration = seconds => { s.until = now + seconds * 1000; };
     switch (skill.name) {
+    case '적색 점화':
+        duration(8); s.ignition = { basic: true, skill: true }; break;
+    case '최후의 연료': {
+        duration(8);
+        const self = allies.find(ally => ally.runtime === runtime);
+        if (self && self.canRecover !== false && !stats.block181Recovery && resources.hp > 0)
+            resources.hp += Math.max(0, Math.round((self.maxHp - resources.hp) * .25));
+        break;
+    }
     case '광폭모드': duration(12); break;
     case '유드 베트':
-        duration(8); s.echo = 0; s.count = 0; s.previous = 'skill'; hit(val(2, .1)); break;
+        duration(11); s.echo = 0; s.count = 0; s.previous = 'skill'; hit(val(2, .1)); break;
     case '수성못박기': {
         const until = runtime.sivalon?.expired_at ?? runtime.sivalon?.until ?? runtime.sivalonUntil ?? 0;
         const used = Math.min(6000, Math.max(0, until - now));
@@ -74,8 +84,8 @@ function cast({ stats, runtime, resources, cooldowns, slots, now, target, allies
     case '구국의 결단':
         duration(8);
         for (const ally of allies) {
-            if (ally.shield(Math.round(ally.maxHp * val(.5, .01) * (1 + (stats.shieldEfficiency || 0))), s.until) !== false)
-                ally.runtime.rageGuard = { until: s.until, heal: Math.round(ally.maxHp * val(.05, .0025)) };
+            ally.shield(Math.round(ally.maxHp * val(.5, .01) * (1 + (stats.shieldEfficiency || 0))), s.until);
+            ally.runtime.rageGuard = { until: s.until, heal: Math.round(ally.maxHp * val(.05, .0025)) };
         }
         break;
     case '불사조 : 임계점':
@@ -109,7 +119,7 @@ function cast({ stats, runtime, resources, cooldowns, slots, now, target, allies
     case '악몽': duration(10); break;
     case '의미있는 도전': duration(15); s.count = 0; mark(); break;
     case '샷 업':
-        duration(val(8, .2)); ilion.freeze(runtime, cooldowns, deckStage, motherStage, slots, now, s.until); break;
+        duration(val(9, .2)); ilion.freeze(runtime, cooldowns, deckStage, motherStage, slots, now, s.until); break;
     case '나이트피버':
         duration(12); s.mode = runtime.wonyoddi?.previous || '기본'; break;
     case '정신붕괴': {
@@ -127,9 +137,15 @@ function cast({ stats, runtime, resources, cooldowns, slots, now, target, allies
 
 function active(runtime, name, now) { return runtime?.rage?.name === name && now < runtime.rage.until; }
 function actionRate(runtime, now) { return active(runtime, '악몽', now) ? 1 - .30 - .01 * runtime.rage.rank : 1; }
-function incoming(runtime, now) { return runtime?.rageMitigation?.until > now ? 1 - runtime.rageMitigation.rate : 1; }
-function shieldBroken(runtime, result, hp) {
-    if (runtime.rageGuard && result.damage < hp && result.broken.some(layer => layer.source === 'skill:구국의 결단')) delete runtime.rageGuard;
+function incoming(runtime, now) {
+    const mitigation = runtime?.rageMitigation?.until > now ? 1 - runtime.rageMitigation.rate : 1;
+    return mitigation * (active(runtime, '최후의 연료', now) ? .88 : 1);
+}
+function ignite(runtime, kind, extra, now) {
+    if (!active(runtime, '적색 점화', now) || !runtime.rage.ignition?.[kind]
+        || extra.rageHit || extra.summonAttack || extra.dotAttack || extra.isBotAutoAttack || extra.counterDamage) return 1;
+    runtime.rage.ignition[kind] = false;
+    return 1.25;
 }
 function survive(runtime, nextHp, now) {
     if (nextHp > 0 || !(runtime?.rageGuard?.until > now)) return nextHp;
@@ -207,4 +223,4 @@ function ticks(stats, runtime, target, now) {
 
 const cueName = hit => hit.cue ? hit.label + ' ' + hit.cue : hit.label;
 
-module.exports = { skills, definition, scene, cueName, gauge, castError, cast, active, actionRate, incoming, shieldBroken, survive, spendMp, liveStats, onSkill, cooldown, onHit, ticks };
+module.exports = { skills, definition, scene, cueName, gauge, castError, cast, active, ignite, actionRate, incoming, survive, spendMp, liveStats, onSkill, cooldown, onHit, ticks };

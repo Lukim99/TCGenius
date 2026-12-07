@@ -692,10 +692,11 @@
     const brand = $('asBrand'), wakeButton = $('asWake'), gate = $('asGate'), plate = $('asPlate');
     const nameForm = $('asNameForm'), keyForm = $('asKeyForm');
     const nameInput = $('asName'), codeInput = $('asCode'), otpInput = $('asOtp');
+    const passwordInput = $('asPassword'), passwordToggle = $('asPasswordToggle'), newPassword = $('asNewPassword');
     const nameSubmit = $('asNameSubmit'), keySubmit = $('asKeySubmit');
     const errorBox = $('asError'), hint = $('asHint'), keyHint = $('asKeyHint'), plateLabel = $('asPlateLabel');
     const modeLogin = $('asModeLogin'), modeRegister = $('asModeRegister'), otpToggle = $('asOtpToggle');
-    let mode = 'login', pending = false, savedName = '', useOtp = false, typed = 0;
+    let mode = 'login', pending = false, savedName = '', method = 'code', typed = 0;
 
     const GATE_ASPECT = 1400 / 896;
     function layout(W, H) {
@@ -777,12 +778,14 @@
       drawInk();
     }
     function showInput(which) {
+      passwordInput.hidden = which !== passwordInput;
       nameInput.hidden = which != nameInput; codeInput.hidden = which != codeInput; otpInput.hidden = which != otpInput;
-      plateLabel.textContent = which == nameInput ? (mode == 'login' ? '닉네임' : '새 닉네임') : which == codeInput ? '로그인 코드' : 'OTP 코드';
+      plateLabel.textContent = which == nameInput ? (mode == 'login' ? '아이디 (계정 이름)' : '새 닉네임') : which === passwordInput ? '비밀번호' : which == codeInput ? '로그인 코드' : 'OTP 코드';
       drawInk();
     }
     function setMode(next) {
       mode = next;
+      newPassword.hidden = mode !== 'register'; newPassword.value = '';
       modeLogin.setAttribute('aria-pressed', mode == 'login' ? 'true' : 'false');
       modeRegister.setAttribute('aria-pressed', mode == 'register' ? 'true' : 'false');
       hint.textContent = mode == 'login' ? '' : '한글, 영문, 숫자로 10자까지. 이 이름이 첫 캐릭터가 됩니다.';
@@ -790,7 +793,7 @@
       nameSubmit.querySelector('.as-btn-label').textContent = mode == 'login' ? '로그인' : '등록';
       nameInput.maxLength = mode == 'login' ? 20 : 10;
       nameInput.autocomplete = mode == 'login' ? 'username' : 'off';
-      nameInput.setAttribute('aria-label', mode == 'login' ? '닉네임' : '새 닉네임');
+      nameInput.setAttribute('aria-label', mode == 'login' ? '아이디 (계정 이름)' : '새 닉네임');
       if (nameInput.value.length > nameInput.maxLength) nameInput.value = nameInput.value.slice(0, nameInput.maxLength);
       gate.setAttribute('aria-label', mode == 'login' ? '로그인' : '계정 등록');
       keyForm.hidden = true; nameForm.hidden = false;
@@ -799,11 +802,12 @@
       drawName();
     }
     function showKeyStep() {
-      keyHint.textContent = useOtp ? '인증 앱에 보이는 숫자 6자리를 입력하세요.' : '처음 보는 기기입니다. 로그인 코드를 입력하세요.';
-      otpToggle.textContent = useOtp ? '로그인 코드로 로그인' : 'OTP 코드로 로그인';
+      keyHint.textContent = method === 'password' ? '이 계정의 비밀번호를 입력하세요.' : method === 'otp' ? '인증 앱에 보이는 숫자 6자리를 입력하세요.' : '처음 보는 기기입니다. 로그인 코드를 입력하세요.';
+      passwordToggle.textContent = method === 'password' ? '로그인 코드로 로그인' : '비밀번호로 로그인';
+      otpToggle.textContent = method === 'otp' ? '로그인 코드로 로그인' : 'OTP 코드로 로그인';
       nameForm.hidden = true; keyForm.hidden = false;
-      showInput(useOtp ? otpInput : codeInput);
-      (useOtp ? otpInput : codeInput).focus();
+      const input = method === 'password' ? passwordInput : method === 'otp' ? otpInput : codeInput;
+      showInput(input); input.focus();
     }
     function wake(byKeyboard) {
       if (body.getAttribute('data-phase') != 'title') return;
@@ -844,7 +848,8 @@
     modeRegister.addEventListener('click', () => { if (pending || mode == 'register') return; Sound.play('tap', 0.5); setMode('register'); nameInput.focus(); });
     nameInput.addEventListener('input', drawName);
     $('asBack').addEventListener('click', () => { if (pending) return; setMode('login'); nameInput.focus(); });
-    otpToggle.addEventListener('click', () => { if (pending) return; errorBox.textContent = ''; useOtp = !useOtp; Sound.play('tap', 0.5); showKeyStep(); });
+    passwordToggle.addEventListener('click', () => { if (!pending) { method = method === 'password' ? 'code' : 'password'; errorBox.textContent = ''; showKeyStep(); } });
+    otpToggle.addEventListener('click', () => { if (pending) return; errorBox.textContent = ''; method = method === 'otp' ? 'code' : 'otp'; Sound.play('tap', 0.5); showKeyStep(); });
 
     nameForm.addEventListener('submit', async ev => {
       ev.preventDefault();
@@ -853,10 +858,11 @@
       if (!name) { showError('닉네임을 입력하세요.'); nameInput.focus(); return; }
       pending = true; setBusy(nameSubmit, true); errorBox.textContent = '';
       try {
-        const out = await api('POST', mode == 'login' ? '/api/login' : '/api/register', { name });
+        const out = await api('POST', mode == 'login' ? '/api/login' : '/api/register', mode === 'register' && newPassword.value ? { name, password: newPassword.value } : { name });
         if (out.ok) { enter(); return; }
         if (out.needCode) {
-          savedName = name; useOtp = false;
+          savedName = name; method = out.canPassword ? 'password' : 'code';
+          passwordToggle.hidden = !out.canPassword; passwordInput.value = '';
           otpToggle.hidden = !out.canOtp;
           codeInput.value = ''; otpInput.value = '';
           Sound.play('whoosh', 0.5);
@@ -868,11 +874,12 @@
     keyForm.addEventListener('submit', async ev => {
       ev.preventDefault();
       if (pending) return;
-      const input = useOtp ? otpInput : codeInput, value = input.value.trim();
-      if (!value) { showError(useOtp ? 'OTP 코드를 입력하세요.' : '로그인 코드를 입력하세요.'); input.focus(); return; }
+      const input = method === 'password' ? passwordInput : method === 'otp' ? otpInput : codeInput;
+      const value = method === 'password' ? input.value : input.value.trim();
+      if (!value) { showError(method === 'password' ? '비밀번호를 입력하세요.' : method === 'otp' ? 'OTP 코드를 입력하세요.' : '로그인 코드를 입력하세요.'); input.focus(); return; }
       pending = true; setBusy(keySubmit, true); errorBox.textContent = '';
       try {
-        const out = await api('POST', '/api/login', useOtp ? { name: savedName, otp: value } : { name: savedName, code: value });
+        const out = await api('POST', '/api/login', { name: savedName, [method]: value });
         if (out.ok) { enter(); return; }
         showError('로그인하지 못했습니다.');
       } catch (err) { showError(err.message); input.select(); }

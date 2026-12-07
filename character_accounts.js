@@ -122,6 +122,10 @@ function migrate(user, items, shops = {}) {
     const account = { id: 'account:' + user.id, recordType: 'account', name: user.name,
         schemaVersion: 2, characterIds: [user.id], activeCharacterId: user.id, capacity: 6,
         selectionRevision: 0 };
+    if (character.webPasswordHash) {
+        account.webPasswordHash = character.webPasswordHash;
+        delete character.webPasswordHash;
+    }
     character.accountId = account.id;
     character.characterNumber = 1;
     for (const key of SHARED_FIELDS) {
