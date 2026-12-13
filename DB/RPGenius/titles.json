@@ -1,6 +1,20 @@
 {
   "titles": [
     {
+      "id": "midnightMiracle",
+      "name": "자정에 도착한 기적",
+      "description": "프리미엄 2026X-MAS 패키지",
+      "stat": { "hp": 1000 },
+      "plusStat": { "exp": 0.05 }
+    },
+    {
+      "id": "firstSnowPostman",
+      "name": "첫눈의 우체부",
+      "description": "고급 2026X-MAS 패키지",
+      "stat": { "hp": 500 },
+      "plusStat": { "exp": 0.02 }
+    },
+    {
       "id": "newbieSlayer",
       "name": "뉴비즈 학살자",
       "description": "뉴비즈 1,000마리 사냥",

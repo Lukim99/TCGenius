@@ -21,6 +21,7 @@ const paradiseRoutes = require('./paradise_routes');
 const paradiseShieldHits = require('./paradise_shield_hits');
 const paradisePrism = require('./paradise_prism');
 const shopCatalog = require('./shop_catalog');
+const midnightPost = require('./midnight_post');
 const pointUsage = require('./point_usage');
 const { measureWork, waitFor, instrumentDynamo } = require('./paradise_timing');
 const { inventoryLocks: yutInventoryLocks } = require('./yut_event');
@@ -44,7 +45,7 @@ const BLESSING_DEFINITIONS = Object.freeze({
     rukim: Object.freeze({ key: 'rukim', name: '루킴의 축복', price: 990, durationMs: BLESSING_DURATION_MS })
 });
 const DATA_TABLE_NAME = 'rpgenius_data';
-const RPGENIUS_DATA_KEYS = ['Bundle', 'Coupon', 'Equipment', 'Item', 'Pack', 'Recipe', 'Shop', 'EliteState', 'Ices', 'Fashion', 'Auction', 'BuyOrder', 'Bait', 'ShopState', 'TradeLog', 'Patchnote', 'WorldBossState', 'VoteState', 'Pet', 'HotDealOverride', 'Logs', 'Ceil', 'Prob', 'PunchRank', 'PunchState', 'PointLogs', 'NameMatch', 'Banner', 'Capsule100', 'Quest', 'PointMine', 'Paradise', 'PersonalDraw', 'PeperoEvent', 'WinterExpress'];
+const RPGENIUS_DATA_KEYS = ['Bundle', 'Coupon', 'Equipment', 'Item', 'Pack', 'Recipe', 'Shop', 'EliteState', 'Ices', 'Fashion', 'Auction', 'BuyOrder', 'Bait', 'ShopState', 'TradeLog', 'Patchnote', 'WorldBossState', 'VoteState', 'Pet', 'HotDealOverride', 'Logs', 'Ceil', 'Prob', 'PunchRank', 'PunchState', 'PointLogs', 'NameMatch', 'Banner', 'Capsule100', 'Quest', 'PointMine', 'Paradise', 'PersonalDraw', 'PeperoEvent', 'WinterExpress', 'MidnightPost'];
 const VIEWMORE = '\u200e'.repeat(500);
 const pendingChecks = {};
 const CHARACTER_CARDS_PATH = path.join(__dirname, 'DB', 'RPGenius', 'CharacterCards.json');
@@ -105,11 +106,7 @@ const cocktail = require('./cocktail');
 const HELL_INVITATION_COST = hellFields['부타게임[H]'].cost;
 const EVENT_DICE_DROP_ITEM_NAME = '유생의 주사위';
 const PUNCH_TOKEN_ITEM_NAME = '펀치기계 토큰';
-// 송편을 대체하며 기존 확률과 사냥 조건을 유지한다.
-const POINT_MINE_DROP_ITEM_NAME = '곡괭이 상자 열쇠';
 const EVENT_DICE_END_TS = new Date('2026-07-10T23:59:00+09:00').getTime();
-const POINT_MINE_DROP_CHANCE = 0.10;
-const POINT_MINE_DROP_DAILY_LIMIT = 2;
 const AWAKENING_GEM_NAMES = ['용기의 보석', '희생의 보석', '투지의 보석', '권능의 보석', '지혜의 보석', '인내의 보석'];
 // 광폭조합: 같은 캐릭터의 일반, 전직, 각성 카드 1장씩과 광폭의 결정 1개. 결정은 조각 100개로 제작한다(Recipe).
 const BERSERK_CRYSTAL_NAME = '광폭의 결정';
@@ -6587,34 +6584,6 @@ function getWorldBossDailyState(user) {
     return user.worldBossDaily;
 }
 
-function getPointMineDropDailyState(user) {
-    const today = getKoreanDateKey(new Date());
-    if (!user.pointMineDropDaily || user.pointMineDropDaily.date != today) user.pointMineDropDaily = { date: today, count: 0 };
-    user.pointMineDropDaily.count = Number(user.pointMineDropDaily.count || 0);
-    return user.pointMineDropDaily;
-}
-
-function grantPeperoFieldDrops(user, killCount, lines) {
-    const config = getDataCache('PeperoEvent', null);
-    if (!config?.active || !(Date.now() < Date.parse(config.endsAt)) || !(config.dropChance > 0 && config.dropChance <= 1) || !Number.isInteger(config.dailyLimit) || config.dailyLimit < 1 || !Array.isArray(config.drops) || !config.drops.length) return;
-    const items = getDataCache('Item', []);
-    const drops = config.drops.map(drop => ({ ...drop, id: items.findIndex(item => item?.name === drop.name) }));
-    if (drops.some(drop => drop.id < 0 || !(drop.weight > 0))) return;
-    const date = getKoreanDateKey(new Date());
-    if (user.peperoDropDaily?.date !== date) user.peperoDropDaily = { date, count: 0 };
-    const daily = user.peperoDropDaily, granted = new Map();
-    const weight = drops.reduce((sum, drop) => sum + drop.weight, 0);
-    for (let i = 0; i < killCount && daily.count < config.dailyLimit; i++) {
-        if (Math.random() >= config.dropChance) continue;
-        let roll = Math.random() * weight;
-        const picked = drops.find(drop => (roll -= drop.weight) < 0) || drops[drops.length - 1];
-        addInventoryItem(user, picked.id, 1);
-        daily.count++;
-        granted.set(picked.name, (granted.get(picked.name) || 0) + 1);
-    }
-    for (const [name, count] of granted) lines.push('- ' + name + ' x' + count + ' 획득! (' + daily.count + '/' + config.dailyLimit + ')');
-}
-
 function getValorTokenItemId() {
     const items = getDataCache('Item', []);
     return items.findIndex(item => item && item.name == WORLD_BOSS_VALOR_TOKEN_NAME);
@@ -7025,6 +6994,7 @@ function grantDailyDungeonClearReward(user, dungeon, stats, slotEffects, extra, 
     if (levelUps > 0) lines.push('- 레벨업! Lv. ' + user.level);
     saveFieldCooldowns(user);
     finishDailyDungeonState(user, 'cleared');
+    midnightPost.recordProgress(user, getDataCache('MidnightPost'), getKoreanDateKey(new Date()), 0, true);
     getDailyDungeonDailyState(user).clearReward = {
         exp: expReward, gold: goldReward, lucky: rolled.lucky,
         items: grantedItems.map(({ name, count, itemId, discarded, converted, cards }) => ({
@@ -7196,6 +7166,7 @@ function buildHuntResult(user, dungeon, rawDamage, extra) {
     const levelMultiplier = getLevelExpMultiplier(user.level, dungeon.requireLevel);
     if (killCount > 0) {
         user.field.killCount = Number(user.field.killCount || 0) + killCount;
+        midnightPost.recordProgress(user, getDataCache('MidnightPost'), getKoreanDateKey(new Date()), killCount);
         if (dungeon.name && String(dungeon.name).includes('뉴비즈')) {
             const prog = getTitleProgress(user);
             prog.newbieKills = Math.min(1000, Number(prog.newbieKills || 0) + killCount);
@@ -7228,7 +7199,6 @@ function buildHuntResult(user, dungeon, rawDamage, extra) {
                 lines.push('- 일반 떡밥 x' + comma(baitDropCount));
             }
             grantButagameFieldBonusDrops(user, dungeon, killCount, lines);
-            grantPeperoFieldDrops(user, killCount, lines);
         }
         if (levelUps > 0) lines.push('- 레벨업! Lv. ' + user.level);
     }
@@ -7252,16 +7222,6 @@ function buildHuntResult(user, dungeon, rawDamage, extra) {
             const dropItemId = items.findIndex(item => item.name == '카드팩 상자');
             if (dropItemId != -1) {
                 lines.push(...formatItemReward(grantItemReward(user, dropItemId, 1)));
-            }
-        }
-        const pointMineDaily = getPointMineDropDailyState(user);
-        if (getDataCache('PointMine', null)?.active === true && Number(pointMineDaily.count || 0) < POINT_MINE_DROP_DAILY_LIMIT && Math.random() < POINT_MINE_DROP_CHANCE * dropMultiplier * levelMultiplier) {
-            const items = getDataCache('Item', []);
-            const dropItemId = items.findIndex(item => item.name == POINT_MINE_DROP_ITEM_NAME);
-            if (dropItemId != -1) {
-                addInventoryItem(user, dropItemId, 1);
-                pointMineDaily.count = Number(pointMineDaily.count || 0) + 1;
-                lines.push('- 🗝️ [이벤트]' + items[dropItemId].name + ' 획득! (' + comma(pointMineDaily.count) + '/' + comma(POINT_MINE_DROP_DAILY_LIMIT) + ')');
             }
         }
         const patienceGem = rollAwakeningGemDrop(user, '인내의 보석', 0.001 * dropMultiplier * levelMultiplier);
@@ -10544,6 +10504,12 @@ function formatPrice(price) {
     return comma(price.amount);
 }
 
+function isClosedEventProduct(product) {
+    if (product.type !== '아이템') return false;
+    const name = getDataCache('Item', [])[product.item_id]?.name;
+    return name === '곡괭이 상자 열쇠' || product.contentKey === '2026-pepero-package' || /^26빼빼로데이\d패키지$/.test(name);
+}
+
 function formatShop(shopType, user) {
     const shops = getDataCache('Shop', {});
     const shop = shops[shopType];
@@ -10551,6 +10517,7 @@ function formatShop(shopType, user) {
     
     const lines = ['[ ' + shopType + ' 상점 ]', VIEWMORE];
     shop.forEach((item, index) => {
+        if (isClosedEventProduct(item)) return;
         const limitSuffix = user ? formatShopLimitSuffix(user, shopType, index, item) : '';
         lines.push('│ [' + (index + 1) + '] 〈 ' + formatShopItem(item) + ' 〉' + limitSuffix);
         lines.push('│ 가격: ' + formatPrice(item.price));
@@ -13827,7 +13794,8 @@ async function useItem(user, itemName, countArg, options = {}) {
     if (item.type === '소모품' && paradise.heavenActive(user)) return '❌ 천상 탐험 중에는 소모품을 사용할 수 없습니다. 탐험을 종료한 뒤 사용해주세요.';
     const resources = paradise.getResources(user);
     if (item.name === '송편' && item.use === '송편') return '❌ 윷놀이 이벤트가 종료되어 송편을 사용할 수 없습니다.';
-    if (item.name === POINT_MINE_DROP_ITEM_NAME) return '❌ 곡괭이 상자 열쇠는 웹 포인트 광산에서 사용할 수 있습니다.\n\nhttps://rpgenius.kro.kr/?tab=' + encodeURIComponent('포인트 광산');
+    if (item.name === '곡괭이 상자 열쇠') return '❌ 포인트 광산 이벤트가 종료되었습니다.';
+    if (item.use === '아바타선택') return '❌ 웹 인벤토리에서 원하는 아바타를 선택해주세요.\nhttps://rpgenius.kro.kr/?tab=inventory';
     if (item.name == '봉인된 자물쇠') return '❌ 봉인된 자물쇠는 웹버전에서 이용 가능합니다.\n\nhttps://rpgenius.kro.kr/sealed-lock';
     if (item.use === '바인드큐브') return '❌ 바인드 큐브는 웹 인벤토리의 합성창에서 아바타 2개와 함께 사용해주세요.\n\nhttps://rpgenius.kro.kr/';
     if (!['소모품', '가챠', '번들', '사용', '미끼'].includes(item.type)) return '❌ 사용할 수 없는 아이템입니다.';
@@ -14499,6 +14467,7 @@ async function purchaseShopItem(user, shopType, indexArg, countArg, _out) {
     if (!Number.isInteger(count) || count < 1) return '❌ 갯수는 1 이상의 정수여야 합니다.';
 
     const shopItem = shop[itemIndex];
+    if (isClosedEventProduct(shopItem)) return '❌ 종료된 이벤트 상품입니다.';
     const { limits, remaining, rec } = getShopRemainingLimits(user, shopType, itemIndex, shopItem, new Date());
     if (typeof limits.max == 'number' && remaining.max < count) return '❌ 누적 구매 제한을 초과합니다. (잔여 ' + comma(remaining.max) + '/' + comma(limits.max) + ')';
     if (typeof limits.daily == 'number' && remaining.daily < count) return '❌ 오늘의 구매 제한을 초과합니다. (잔여 ' + comma(remaining.daily) + '/' + comma(limits.daily) + ')';
@@ -14540,7 +14509,11 @@ async function purchaseShopItem(user, shopType, indexArg, countArg, _out) {
                 instantPacks.set(reward, { pack, num: Number(gacha.num || 1) });
             }
             const cardRewards = bundleData.filter(reward => reward.type === '캐릭터카드');
-            if (shopItem.contentKey === 'winter-2026') {
+            if (shopItem.contentKey === 'xmas-2026' && (!bundleData.length || bundleData.some(reward =>
+                (reward.type === '칭호' && !getTitleById(reward.title_id)) ||
+                (reward.type === '펫' && !getPetData(reward.pet_id)) ||
+                (reward.type === '아이템' && !shopItems[reward.item_id])))) return '❌ 패키지 구성품을 확인해주세요.';
+            if (['winter-2026', 'xmas-2026'].includes(shopItem.contentKey)) {
                 const needed = cardRewards.reduce((sum, reward) => sum + Number(reward.count?.max ?? reward.count ?? 1), 0) * count * Number(shopItem.count || 1);
                 if (getRemainingCardInventorySpace(user) < needed) return '❌ 캐릭터 카드 인벤토리 공간이 부족합니다. (필요 ' + comma(needed) + '칸)';
             }
@@ -14616,8 +14589,8 @@ async function purchaseShopItem(user, shopType, indexArg, countArg, _out) {
     if (typeof limits.weekly == 'number') rec.weekly = Number(rec.weekly || 0) + count;
     if (typeof limits.monthly == 'number') rec.monthly = Number(rec.monthly || 0) + count;
 
-    if (shopType === '레이드' || ['artifact-package', 'rando-release-package', '2026-autumn-release-package', '2026-pepero-package', 'winter-2026'].includes(shopItem.contentKey)) {
-        try { await commitProtectedUserChange(user, ['inventory', 'boundItems', 'gold', 'garnet', 'point', 'mileage', 'shopPurchases', 'characterShopPurchases']); }
+    if (shopType === '레이드' || ['artifact-package', 'rando-release-package', '2026-autumn-release-package', 'xmas-2026', 'winter-2026'].includes(shopItem.contentKey)) {
+        try { await commitProtectedUserChange(user, ['inventory', 'boundItems', 'gold', 'garnet', 'point', 'mileage', 'shopPurchases', 'characterShopPurchases', 'titles']); }
         catch (error) { console.error('[raid shop] purchase:', error.name); return '❌ 보유 정보가 변경되었거나 저장하지 못했습니다. 상점을 다시 불러와주세요.'; }
     } else {
         const saved = await user.save();
@@ -18758,7 +18731,7 @@ module.exports = {
     isBlackCurtainHealingBlocked,
     getWorldBossContributionRanking,
     calculateCardSlotEffects,
-    getShopRemainingLimits,
+    isClosedEventProduct, getShopRemainingLimits,
     saveShopPackage,
     purchaseShopItem,
     grantPackReward,

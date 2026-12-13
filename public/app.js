@@ -213,7 +213,7 @@ const GROUPS = [
     { id: 'chat',      label: '채팅',     iconSvg: ICONS.chat,      pages: ['chat'] },
     { id: 'me',        label: '캐릭터',   iconSvg: ICONS.me,        pages: ['info', 'inventory', 'mail', 'preset'] },
     { id: 'content',   label: '콘텐츠',   iconSvg: ICONS.content,   pages: ['퀘스트', '사냥', 'dispatch', '낚시', 'pvp', 'combine', 'jobcombine', 'awakeningcombine', 'berserkcombine', 'orb-fusion', 'equipment-synthesis', 'dex', '레벨보상'] },
-    { id: 'events',    label: '이벤트',   iconSvg: ICONS.event,     pages: ['포인트 광산', '익스프레스', '퍼스널뽑기', '자물쇠', ...(EVENT_DICE_ENDED ? [] : ['event'])] },
+    { id: 'events',    label: '이벤트',   iconSvg: ICONS.event,     pages: ['자정의 선물 우체국', '익스프레스', '퍼스널뽑기', '자물쇠', ...(EVENT_DICE_ENDED ? [] : ['event'])] },
     { id: 'market',    label: '거래',     iconSvg: ICONS.market,    pages: ['shop', 'auction', 'buyorder', 'directtrade'] },
     { id: 'community', label: '커뮤니티', iconSvg: ICONS.community, pages: ['ranking', 'patchnotes'] },
 ];
@@ -270,14 +270,12 @@ function activateGroup(groupId) {
 }
 
 function navigatePage(pageId) {
-    if (pageId === '캡슐' || pageId === '윷놀이') pageId = '포인트 광산';
-    if (activePage === '포인트 광산' && pageId !== '포인트 광산' && window.pointMineGame) window.pointMineGame.pause();
+    if (['캡슐', '윷놀이', '포인트 광산'].includes(pageId)) pageId = '자정의 선물 우체국';
     if (pageId === '[H]필드') { location.href = '/hfield'; return; }
     if (activePage === 'chat' && pageId !== 'chat') closeWebChatStream();
     if (activePage === '낚시' && pageId !== '낚시') stopFishingRefresh();
     if (activePage === 'directtrade' && pageId !== 'directtrade') window.DirectTradeUI?.close();
     activePage = pageId;
-    document.body.classList.toggle('point-mine-active', pageId === '포인트 광산');
     if (activePage !== '퍼스널뽑기') window.personalDrawGame?.pause();
     $$('.page').forEach(p => p.classList.toggle('active', p.dataset.page === pageId));
     $$('.subnav-tab').forEach(t => t.classList.toggle('active', t.dataset.page === (FUSION_PAGES[pageId] ? 'combine' : pageId)));
@@ -304,7 +302,7 @@ function navigatePage(pageId) {
     if (pageId === 'pvp') loadPvp();
     if (pageId === 'event') loadEventDice();
     if (pageId === '익스프레스') loadWinterExpress();
-    if (pageId === '포인트 광산') loadPointMine();
+    if (pageId === '자정의 선물 우체국') loadMidnightPost();
     if (pageId === '퍼스널뽑기') loadPersonalDraw();
     if (pageId === '자물쇠') loadLockbox();
     if (pageId === '퀘스트') loadQuests();
@@ -610,7 +608,10 @@ async function loadHomeBanners() {
                 type: 'button',
                 title: targetLabel + '로 이동',
                 'aria-label': '메인 배너 ' + (index + 1) + ', ' + targetLabel + '로 이동',
-                onclick: () => isCustomUrl ? location.assign(item.targetUrl) : activatePage(item.targetTab)
+                onclick: () => {
+                    if (item.targetTab === '패키지') { shopTab = '패키지'; return activatePage('shop'); }
+                    return isCustomUrl ? location.assign(item.targetUrl) : activatePage(item.targetTab);
+                }
             }, image);
         }));
     } catch (e) {
@@ -2150,7 +2151,7 @@ function itemUseControls(item) {
         el('button', { type: 'button', onclick: () => syncAmount(amount + 1), 'aria-label': '수량 늘리기' }, '+'),
         el('button', { class: 'item-use-max', type: 'button', onclick: () => syncAmount(max) }, 'MAX')
     ) : null;
-    const useButton = el('button', { class: 'item-use-button', type: 'button', onclick: () => useInventoryItem(item, amount, useButton) }, ['바인드 큐브', '황금 바인드 큐브', '마스터 바인드 큐브'].includes(item.name) ? '합성창 열기' : item.choiceOptions?.length ? '주머니 열기' : item.name === '봉인된 자물쇠' ? '1회 개봉' : '1개 사용');
+    const useButton = el('button', { class: 'item-use-button', type: 'button', onclick: () => useInventoryItem(item, amount, useButton) }, ['바인드 큐브', '황금 바인드 큐브', '마스터 바인드 큐브'].includes(item.name) ? '합성창 열기' : item.choiceOptions?.[0]?.fashion ? '아바타 선택' : item.choiceOptions?.length ? '주머니 열기' : item.name === '봉인된 자물쇠' ? '1회 개봉' : '1개 사용');
     return el('section', { class: 'item-use-bar' },
         el('div', { class: 'item-use-bar-copy' }, el('span', null, '아이템 사용'), el('small', null, item.bulkUsable ? '사용할 수량을 선택해주세요.' : '이 아이템은 한 번에 1개씩 사용할 수 있습니다.')),
         quantity,
@@ -2829,23 +2830,16 @@ async function loadWinterExpress() {
     }
 }
 
-async function loadPointMine() {
-    const root = $('#pointMineRoot');
-    if (!root) return;
-    if (!document.querySelector('link[data-point-mine]')) {
-        const css = el('link', { rel: 'stylesheet', href: '/static/point-mine.css' });
-        css.dataset.pointMine = 'true';
-        document.head.appendChild(css);
+async function loadMidnightPost() {
+    const root = $('#midnightPostRoot');
+    if (!document.querySelector('link[href="/static/midnight-post.css"]')) {
+        document.head.appendChild(el('link', { rel: 'stylesheet', href: '/static/midnight-post.css' }));
     }
     try {
-        if (!window.pointMineGame) {
-            const { mountPointMine } = await import('/static/point-mine.js');
-            if (!window.pointMineGame) window.pointMineGame = mountPointMine(root);
-        }
-        await window.pointMineGame.refresh();
+        const { openPostOffice } = await import('/static/midnight-post.js');
+        await openPostOffice(root, { el, api, postApi, openChoicePouch, showAlert });
     } catch (error) {
-        root.replaceChildren(el('div', { class: 'empty err' }, '포인트 광산을 불러오지 못했습니다. ', error.message,
-            el('button', { onclick: loadPointMine }, '다시 불러오기')));
+        root.replaceChildren(el('div', { class: 'empty err' }, error.message, el('button', { onclick: loadMidnightPost }, '다시 불러오기')));
     }
 }
 
@@ -4371,6 +4365,8 @@ async function openChoicePouch(itemId, purchasedCount) {
     let detail = response.detail;
     if (!detail.choiceOptions?.length || detail.count < 1) throw new Error('개봉할 주머니가 없습니다.');
     if ($('.pouch-dialog')) return;
+    const avatar = !!detail.choiceOptions[0].fashion;
+    const kind = avatar ? '선택권' : '주머니';
     const total = Math.min(purchasedCount || detail.count, detail.count);
     let completed = 0, busy = false, selected = null;
     const dialog = el('dialog', { class: 'pouch-dialog', 'aria-labelledby': 'pouchTitle' });
@@ -4391,7 +4387,7 @@ async function openChoicePouch(itemId, purchasedCount) {
     function renderPreview(option) {
         return el('div', { class: 'pouch-preview' }, shopChoicePortrait(option),
             el('div', { class: 'pouch-preview-caption' },
-                el('span', null, '캐릭터 변환석'),
+                el('span', null, avatar ? '2026X-MAS 아바타' : '캐릭터 변환석'),
                 el('strong', null, option.displayName || option.name),
                 el('span', { class: 'pouch-preview-count' }, '×' + option.count)));
     }
@@ -4409,7 +4405,7 @@ async function openChoicePouch(itemId, purchasedCount) {
                 grid.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', button === event.currentTarget));
                 const nextPreview = renderPreview(option);
                 preview.replaceWith(nextPreview); preview = nextPreview;
-                confirm.textContent = (option.displayName || option.name) + ' 변환석 받기';
+                confirm.textContent = (option.displayName || option.name) + (avatar ? ' 아바타 받기' : ' 변환석 받기');
                 confirm.disabled = false;
             }
         }, shopChoicePortrait(option), el('span', { class: 'shop-choice-card-name' }, option.displayName || option.name))));
@@ -4436,9 +4432,9 @@ async function openChoicePouch(itemId, purchasedCount) {
                     el('div', { class: 'pouch-reward' },
                         rewardIcon ? el('span', { class: 'pouch-reward-icon' }, rewardIcon) : null,
                         el('span', null, reward.name), el('b', null, '×' + reward.count)),
-                    el('p', null, '남은 주머니 ' + detail.count + '개')));
+                    el('p', null, '남은 ' + kind + ' ' + detail.count + '개')));
             const more = completed < total && detail.count > 0;
-            const next = el('button', { type: 'button', class: 'primary pouch-next', onclick: more ? showChoices : close }, more ? '다음 주머니 열기' : '확인');
+            const next = el('button', { type: 'button', class: 'primary pouch-next', onclick: more ? showChoices : close }, more ? '다음 ' + kind + ' 열기' : '확인');
             footer.replaceChildren(...(more ? [el('button', { type: 'button', class: 'pouch-later', onclick: close }, '나중에 열기'), next] : [next]));
             next.focus({ preventScroll: true });
             loadInventory('items').catch(() => {});
@@ -4448,7 +4444,7 @@ async function openChoicePouch(itemId, purchasedCount) {
                 try {
                     detail = (await api('/api/inventory/items/' + itemId + '/detail')).detail;
                     if (detail.count > 0) showChoices();
-                    else { stage.replaceChildren(el('p', null, '남은 주머니가 없습니다.')); footer.replaceChildren(el('button', { type: 'button', onclick: close }, '닫기')); }
+                    else { stage.replaceChildren(el('p', null, '남은 ' + kind + (avatar ? '이' : '가') + ' 없습니다.')); footer.replaceChildren(el('button', { type: 'button', onclick: close }, '닫기')); }
                 } catch (_) { /* 같은 개봉 번호로 재시도할 수 있도록 현재 선택을 유지한다. */ }
             }
         }
@@ -6462,7 +6458,7 @@ async function refreshMailBadge() {
         renderProfile(profile);
         refreshMailBadge();
         const requestedTab = new URLSearchParams(location.search).get('tab');
-        const tab = ['캡슐', '윷놀이'].includes(requestedTab) ? '포인트 광산' : requestedTab;
+        const tab = ['캡슐', '윷놀이', '포인트 광산'].includes(requestedTab) ? '자정의 선물 우체국' : requestedTab;
         const initialPage = (typeof window !== 'undefined' && window.__INITIAL_PAGE) || '';
         if (tab && GROUPS.some(g => g.pages.includes(tab))) activatePage(tab);
         else if (me.dispatching) activatePage('dispatch');

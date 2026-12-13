@@ -235,7 +235,7 @@ test('빼빼로 실제 사용은 종류별 5/6/7성 또는 대왕을 지급하�
     assert.equal(rpg.getInventoryItemCount(user, id), 1);
 });
 
-test('실제 필드 빼빼로는 처치당 5%, 3종 합산 10개, 한국 자정 초기화와 종료 시각을 지킨다', async t => {
+test('종료된 빼빼로와 광산은 이전 설정이 남아도 사냥 드롭과 기록 변경이 없다', async t => {
     t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-11T23:59:59+09:00') });
     const eventConfig = rpg.getDataCache('PeperoEvent');
     Object.assign(eventConfig, structuredClone(pepero.EVENT_CONFIG));
@@ -251,23 +251,15 @@ test('실제 필드 빼빼로는 처치당 5%, 3종 합산 10개, 한국 자정 
         random.mock.restore(); assert.equal(result.ok, true, result.message);
         user = await rpg.getRPGUserByName(user.name);
     }
-    await hunt(.05); assert.equal(user.peperoDropDaily.count, 0);
-    await hunt(.049999); assert.equal(user.peperoDropDaily.count, 10);
-    await hunt(0); assert.equal(user.peperoDropDaily.count, 10);
-    t.mock.timers.tick(1000);
-    eventConfig.dropChance = 1;
-    await hunt(.5); assert.equal(user.peperoDropDaily.count, 10);
-    assert.equal(rpg.getInventoryItemCount(user, data.Item.findIndex(item => item.name === pepero.PEPERO_NAMES[1])), 10);
-    user.peperoDropDaily.count = 9;
+    user.peperoDropDaily = { date: '2026-12-10', count: 4 };
+    user.pointMineDropDaily = { date: '2026-12-10', count: 1 };
     await user.save();
-    await hunt(.8); assert.equal(user.peperoDropDaily.count, 10);
-    assert.equal(rpg.getInventoryItemCount(user, data.Item.findIndex(item => item.name === pepero.PEPERO_NAMES[2])), 1);
-    t.mock.timers.tick(86399000); // 12월 12일 23:59:59까지 드랍
-    user.peperoDropDaily.count = 9; await user.save();
-    await hunt(.8); assert.equal(rpg.getInventoryItemCount(user, data.Item.findIndex(item => item.name === pepero.PEPERO_NAMES[2])), 2);
-    t.mock.timers.tick(1000); // 12월 13일 00:00, 이벤트 종료
-    const previous = structuredClone(user.peperoDropDaily);
-    await hunt(0); assert.deepEqual(user.peperoDropDaily, previous);
+    await hunt(0);
+    assert.deepEqual(user.peperoDropDaily, { date: '2026-12-10', count: 4 });
+    assert.deepEqual(user.pointMineDropDaily, { date: '2026-12-10', count: 1 });
+    for (const name of [...pepero.PEPERO_NAMES, '곡괭이 상자 열쇠']) {
+        assert.equal(rpg.getInventoryItemCount(user, data.Item.findIndex(item => item.name === name)), 0);
+    }
 });
 
 test('대왕 빼빼로 실제 개봉은 5종 중 하나를 1개 지급한다', async t => {

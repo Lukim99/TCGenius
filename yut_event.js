@@ -6,7 +6,7 @@ const inventoryLocks = new Set();
 function registerYutRoutes(server, { requireUser }) {
     const ended = (req, res) => {
         res.setHeader('Cache-Control', 'no-store');
-        res.status(410).json({ error: '윷놀이 이벤트가 종료되었습니다. 포인트 광산을 이용해주세요.' });
+        res.status(410).json({ error: '윷놀이 이벤트가 종료되었습니다.' });
     };
     server.get('/api/yut', requireUser, ended);
     server.post('/api/yut/roll', requireUser, ended);
