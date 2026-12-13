@@ -303,6 +303,7 @@ function navigatePage(pageId) {
     if (pageId === 'event') loadEventDice();
     if (pageId === '익스프레스') loadWinterExpress();
     if (pageId === '자정의 선물 우체국') loadMidnightPost();
+    else midnightPostMusic?.pause();
     if (pageId === '퍼스널뽑기') loadPersonalDraw();
     if (pageId === '자물쇠') loadLockbox();
     if (pageId === '퀘스트') loadQuests();
@@ -2830,8 +2831,33 @@ async function loadWinterExpress() {
     }
 }
 
+let midnightPostMusic;
+function syncMidnightPostMusic() {
+    if (activePage !== '자정의 선물 우체국' || document.hidden || $('#midnightPostRoot .err')) {
+        midnightPostMusic?.pause();
+        return;
+    }
+    if (!midnightPostMusic) {
+        midnightPostMusic = new Audio('/static/assets/midnight-post/midnight-post.mp3');
+        midnightPostMusic.loop = true;
+        midnightPostMusic.volume = 0.3;
+    }
+    if (!midnightPostMusic.paused) return;
+    midnightPostMusic.play().catch(error => {
+        if (error.name === 'NotAllowedError') {
+            document.addEventListener('click', syncMidnightPostMusic, { once: true });
+            document.addEventListener('keydown', syncMidnightPostMusic, { once: true });
+        }
+    });
+}
+document.addEventListener('visibilitychange', syncMidnightPostMusic);
+window.addEventListener('pagehide', () => midnightPostMusic?.pause());
+window.addEventListener('pageshow', syncMidnightPostMusic);
+
 async function loadMidnightPost() {
     const root = $('#midnightPostRoot');
+    root.querySelector('.err')?.remove();
+    syncMidnightPostMusic();
     if (!document.querySelector('link[href="/static/midnight-post.css"]')) {
         document.head.appendChild(el('link', { rel: 'stylesheet', href: '/static/midnight-post.css' }));
     }
@@ -2839,6 +2865,7 @@ async function loadMidnightPost() {
         const { openPostOffice } = await import('/static/midnight-post.js');
         await openPostOffice(root, { el, api, postApi, openChoicePouch, showAlert });
     } catch (error) {
+        midnightPostMusic?.pause();
         root.replaceChildren(el('div', { class: 'empty err' }, error.message, el('button', { onclick: loadMidnightPost }, '다시 불러오기')));
     }
 }

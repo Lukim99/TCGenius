@@ -77,7 +77,7 @@ function registerMidnightPost(server, { rpg, requireUser, serializeItemUse, getI
                 daily.claimed = true;
                 daily.cleared = cleared;
                 event.daily = daily;
-                result = { name: '우편 도장 ' + stamps + '개 · 눈꽃 우표 ' + postage + '장', iconUrl: state.stampIcon };
+                result = { name: '우편 도장 ' + stamps + '개, 눈꽃 우표 ' + postage + '장', iconUrl: state.stampIcon };
             } else {
                 const exchange = action === 'exchange';
                 const reward = exchange ? config.shop.find(r => r.id === body.id) : config.milestones.find(r => r.stamps === body.stamps);

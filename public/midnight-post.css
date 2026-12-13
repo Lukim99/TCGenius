@@ -1,21 +1,20 @@
 main:has(>.page[data-page="자정의 선물 우체국"].active){width:100%;max-width:none;margin:0;gap:0}
-#midnightPostRoot{min-width:0;background:#051127;color:#eff7ff;--ice:#9be6ff;--muted:#bad2e8;--gold:#ffda91;--edge:#41617f;--gap:clamp(8px,1.12vh,18px);--unit:clamp(13px,min(1.12vw,1.58vh),24px);font-size:var(--unit);font-variant-numeric:tabular-nums}
+#midnightPostRoot{min-width:0;background:#051127;color:#eff7ff;--ice:#9be6ff;--muted:#bad2e8;--gold:#ffda91;--edge:#41617f;--gap:clamp(8px,1.12vh,18px);--unit:clamp(13px,min(1.12vw,1.58vh),24px);font-family:'NEXON Warhaven','Malgun Gothic',sans-serif;font-size:var(--unit);letter-spacing:.02em;word-spacing:.065em;font-variant-numeric:tabular-nums}
 #midnightPostRoot *{box-sizing:border-box}
 .post-scene{isolation:isolate;position:relative;display:grid;grid-template-rows:auto auto auto 1fr auto;gap:var(--gap);min-height:calc(100dvh - 104px);padding:0 4vw var(--gap);background:radial-gradient(ellipse at 85% 27%,#24487985,transparent 55%),linear-gradient(#07244c,#081a35 64%,#041329);overflow:hidden}
 .post-scene::before{content:"";position:absolute;inset:0;z-index:-2;background:url('/static/assets/midnight-post/night.png') center top/100% auto no-repeat;mask-image:linear-gradient(#000 0 10vw,transparent 12.8vw)}
 .post-scene::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(circle at 12% 25%,#d9f6ffbb 0 1px,transparent 2px) 0 0/137px 171px,radial-gradient(circle at 81% 78%,#ffffff8a 0 1px,transparent 2px) 0 0/89px 137px;animation:post-snow 21s linear infinite}
 @keyframes post-snow{to{background-position:137px 342px,0 137px}}
 .post-scene h1,.post-scene h2,.post-dialog h2,.post-scene p{margin:0;color:inherit;line-height:1.22}
-.post-scene h2,.post-dialog h2{font-size:1.39em;letter-spacing:-.035em;font-weight:850}
+.post-scene h2,.post-dialog h2{font-size:1.32em;letter-spacing:.01em}
 .post-hero,.post-wallet,.post-balance,.post-line,.post-heading,.post-level,.post-gift,.post-cost,.post-actions,.post-prize{display:flex;align-items:center;gap:.55em}
-.post-hero,.post-heading,.post-level,.post-progress .post-line{justify-content:space-between}
+.post-hero,.post-heading,.post-progress .post-line{justify-content:space-between}
 .post-hero{padding:clamp(18px,2.6vh,50px) 1.35vw 0;min-height:clamp(112px,min(11.7vw,15.5vh),320px)}
 .post-title{width:50%}
-.post-title h1{font-size:inherit}
-.post-title img{display:block;width:min(100%,67vh);filter:drop-shadow(0 4px 10px #071931)}
-.post-title p{font-weight:650;padding:.3em 0 0 .3em;letter-spacing:.06em;color:#d1e4fa;text-shadow:0 1px 5px #01132d}
+.post-title h1{font-size:clamp(35px,min(3.55vw,5.7vh),100px);font-weight:700;letter-spacing:.015em;color:#d8f1ff;background:linear-gradient(#fffdf6 12%,#d0edff 55%,#89bee6);background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 2px 1px #00122a) drop-shadow(0 1px 6px #072345)}
+.post-title p{padding:.3em 0 0 .3em;letter-spacing:.035em;color:#d1e4fa;text-shadow:0 1px 5px #01132d}
 .post-wallet{align-self:flex-end;gap:1em;margin-bottom:.45em}
-.post-balance{background:linear-gradient(#1c3554f5,#0e2037f5);padding:.36em .9em .36em .5em;border:1px solid #83aac9;border-radius:.65em;box-shadow:0 4px 15px #0005,inset 0 1px #fff2;color:#dbeeff;font-weight:700}
+.post-balance{background:linear-gradient(#1c3554f5,#0e2037f5);padding:.36em .9em .36em .5em;border:1px solid #83aac9;border-radius:.65em;box-shadow:0 4px 15px #0005,inset 0 1px #fff2;color:#dbeeff}
 .post-balance b{color:var(--gold);font-size:1.5em;margin-left:.3em}
 .post-icon{display:grid;place-items:center;position:relative;flex-shrink:0;width:2.1em;aspect-ratio:1}
 .post-icon img{display:block;position:absolute;width:164%;max-width:none;pointer-events:none;filter:drop-shadow(0 2px 3px #0008)}
@@ -23,41 +22,47 @@ main:has(>.page[data-page="자정의 선물 우체국"].active){width:100%;max-w
 .post-quest{display:grid;grid-template-columns:minmax(0,1fr) 17% auto 16%;align-items:center;gap:2vw;background:linear-gradient(110deg,#203e61,#11263f 72%,#1a3857);border-color:#85adce}
 .post-mission{display:grid;gap:.4em;border-left:3px solid #7edcff;padding-left:1em}
 .post-mission h2,.post-progress b,.post-level{color:var(--ice)}
-.post-mission strong{font-size:1.23em;letter-spacing:-.035em}
-.post-bonus{background:#14283e;border:1px solid #6287aa;color:#cee6ff;font-weight:800;border-radius:2em;padding:.2em .7em;font-size:.85em}
+.post-mission strong{font-size:1.18em;font-weight:400}
+.post-bonus{background:#14283e;border:1px solid #6287aa;color:#cee6ff;border-radius:2em;padding:.2em .7em;font-size:.85em}
 .post-bonus.today{color:#ffe5ab;background:linear-gradient(120deg,#832439,#54162b);border-color:#eaa958;box-shadow:0 0 12px #f4a83922}
-.post-progress{font-weight:700;color:var(--muted)}
-.post-progress progress{display:block;width:100%;height:.58em;appearance:none;border:none;border-radius:9px;overflow:hidden;margin-top:.6em;background:#08172a;box-shadow:0 1px #fff2}
-.post-progress progress::-webkit-progress-bar{background:#08172a}
-.post-progress progress::-webkit-progress-value{background:linear-gradient(90deg,#3d9cde,#adf3ff);border-radius:9px}
-.post-progress progress::-moz-progress-bar{background:#87e1ff}
-.post-daily{display:flex;gap:1em;padding:.43em .9em;background:#0c1a2db3;border:1px solid #4d6c8b;border-radius:.55em;font-weight:700}
+.post-progress{color:var(--muted)}
+.post-scene progress{display:block;width:100%;height:.58em;appearance:none;border:none;border-radius:9px;overflow:hidden;margin-top:.6em;background:#08172a;box-shadow:0 1px #fff2}
+.post-scene progress::-webkit-progress-bar{background:#08172a}
+.post-scene progress::-webkit-progress-value{background:var(--fill,linear-gradient(90deg,#3d9cde,#adf3ff));border-radius:9px}
+.post-scene progress::-moz-progress-bar{background:var(--fill,#87e1ff)}
+.post-daily{display:flex;gap:1em;padding:.43em .9em;background:#0c1a2db3;border:1px solid #4d6c8b;border-radius:.55em}
 .post-daily .post-icon{width:1.65em}
 .post-section{display:flex;flex-direction:column;gap:.6em}
 .post-heading{gap:.8em;padding:0 .1em .44em;border-bottom:1px solid #426482}
-.post-heading small,.post-name small,.post-foot,.post-receipt span{color:var(--muted);font-size:.89em;font-weight:550}
+.post-heading small,.post-details,.post-foot,.post-receipt>span{color:var(--muted);font-size:.94em}
+.post-details{display:flex;align-items:center;flex-wrap:wrap;row-gap:.2em}
+.post-details span+span{margin-left:.52em;padding-left:.52em;border-left:1px solid #92b5d480;line-height:1}
 .post-heading b{margin-left:auto;color:var(--gold)}
 .post-stages,.post-shop{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.7em;flex:1}
 .post-stage,.post-product{position:relative;border:1px solid var(--edge);border-radius:.63em;background:linear-gradient(#203c58,#14283d);padding:.55em .7em;box-shadow:inset 0 1px #fff1}
-.post-stage{display:grid;grid-template-rows:auto 1fr auto;gap:.46em}
-.post-level{font-size:1.18em;font-weight:850;border-bottom:1px solid var(--edge);padding-bottom:.35em}
-.post-level small{font-size:.71em}
+.post-stage{display:grid;grid-template-rows:auto auto 1fr auto;gap:.39em}
+.post-level{font-size:1.1em;font-weight:700;gap:.32em}
+.post-level .post-icon{width:1.26em}
+.post-level small{font-size:.8em;font-weight:400;margin-left:auto}
+.post-stage progress{margin:0;height:3px;--fill:#83d9ff}
+.post-stage.featured progress{--fill:var(--gold)}
+.post-stage.received progress{--fill:#75b9b0}
 .post-stage.featured{--edge:#bd8b46;background:radial-gradient(ellipse at 20% 15%,#743440,#351e30 90%);border-color:#ffcf75;box-shadow:inset 0 0 16px #ffbc5b12,0 0 12px #ffbb6020}
 .featured .post-level,.featured .post-name small{color:var(--gold)}
 .post-gift{min-height:3.55em}
 .post-gift .post-icon,.post-product>.post-icon,.post-receipt .post-icon{width:clamp(36px,min(3.5vw,5.5vh),88px);background:linear-gradient(#0e1e33,#081727);border:1px solid var(--edge);border-radius:.52em;box-shadow:inset 0 1px 7px #0006}
 .post-gift .post-icon img,.post-product>.post-icon img,.post-receipt .post-icon img{width:153%}
-.post-name{display:grid;gap:.22em;min-width:0;line-height:1.22;word-break:keep-all;overflow-wrap:anywhere;letter-spacing:-.02em}
-.post-name strong{font-size:1em;font-weight:760}
-.post-name small{font-size:.86em}
+.post-name{display:grid;gap:.22em;min-width:0;line-height:1.28;word-break:keep-all;overflow-wrap:anywhere}
+.post-name strong{font-weight:400}
+.post-name small{font-size:.925em}
 .post-shop{grid-template-columns:repeat(3,minmax(0,1fr));gap:.48em .8em}
 .post-product{display:grid;grid-template-columns:auto 1fr auto 5.2em;align-items:center;gap:.7em;padding:.35em .7em}
 .post-product>.post-icon{width:clamp(33px,min(3.2vw,4.7vh),84px)}
 .post-product>.post-icon.compact img{width:120%}
 .post-product .post-name strong{font-size:1.045em}
-.post-cost{color:var(--gold);font-weight:750;gap:.32em;white-space:nowrap}
+.post-cost{color:var(--gold);gap:.32em;white-space:nowrap}
 .post-cost .post-icon{width:1.3em}
-.post-btn{display:block;position:relative;border:0;background:transparent url('/static/assets/midnight-post/claim.png') center/100% 100% no-repeat;color:#052943;min-height:2.28em;font:inherit;font-weight:850;cursor:pointer;padding:.36em .7em;border-radius:.52em;touch-action:manipulation;transition:filter .18s,transform .18s}
+.post-btn{display:block;position:relative;border:0;background:transparent url('/static/assets/midnight-post/claim.png') center/100% 100% no-repeat;color:#052943;min-height:2.28em;font:inherit;letter-spacing:inherit;cursor:pointer;padding:.36em .7em;border-radius:.52em;touch-action:manipulation;transition:filter .18s,transform .18s}
 .post-btn.daily{min-height:3em;background-image:url('/static/assets/midnight-post/daily.png');font-size:1.15em}
 .post-btn.exchange{background-image:url('/static/assets/midnight-post/exchange.png');color:#40200a}
 .post-btn:disabled,.post-btn.cancel{border:1px solid #496480;box-shadow:inset 0 0 0 2px #16283c,inset 0 0 0 3px #3a516a;color:#a9c0d7;background:linear-gradient(#273e55,#17283e);opacity:1}
@@ -66,20 +71,19 @@ main:has(>.page[data-page="자정의 선물 우체국"].active){width:100%;max-w
 .post-btn:not(:disabled):hover{filter:brightness(1.14) drop-shadow(0 0 6px #86dbff47);transform:translateY(-1px)}
 .post-btn:focus-visible{outline:2px solid #fff;outline-offset:3px}
 #midnightPostRoot[aria-busy] .post-btn{pointer-events:none;cursor:wait}
-.post-foot{text-align:center;font-size:.83em;letter-spacing:.03em}
+.post-foot{text-align:center;font-size:.87em;word-break:keep-all}
 .post-dialog{width:min(91vw,380px);color:#e8f3ff;text-align:center;box-shadow:0 12px 60px #0009,inset 0 0 30px #67cdff1f;padding:1.5em;background:linear-gradient(145deg,#1a3859,#0c1c31)}
 .post-dialog::backdrop{background:#020d21bb;backdrop-filter:blur(4px)}
 .post-dialog h2{color:var(--ice)}
 .post-receipt{display:grid;justify-items:center;gap:.75em;margin:1.5em auto;word-break:keep-all}
 .post-receipt .post-icon{width:5.5em}
-.post-receipt strong{font-size:1.16em;color:var(--gold)}
+.post-receipt strong{font-size:1.16em;font-weight:400;color:var(--gold)}
 .post-card{width:120px}
 .post-actions>*{flex:1;min-height:40px}
-@media(min-width:1021px) and (max-height:820px){
+@media(min-width:1021px) and (max-height:840px){
     .post-scene{--gap:8px;padding-inline:3vw}
-    .post-section,.post-quest{padding:.63em 1em;gap:.5em}
-    .post-hero{padding-top:14px;min-height:92px}
-    .post-title img{max-width:410px}
+    .post-section,.post-quest{padding:.55em 1em;gap:.5em}
+    .post-hero{padding-top:24px;min-height:92px}
     .post-foot{display:none}
     .post-scene{grid-template-rows:auto auto auto 1fr}
     .post-gift .post-icon,.post-product>.post-icon{width:34px}
@@ -106,9 +110,8 @@ main:has(>.page[data-page="자정의 선물 우체국"].active){width:100%;max-w
 }
 @media(max-width:760px){
     .post-hero{min-height:146px;flex-direction:column;justify-content:flex-end;align-items:stretch;padding:20px 1.5vw 0;gap:.85em}
-    .post-title{width:100%;overflow:hidden}
-    .post-title img{width:min(114%,450px)}
-    .post-title h1{overflow:hidden}
+    .post-title{width:100%}
+    .post-title h1{font-size:min(8.3vw,44px)}
     .post-title p{font-size:.9em}
     .post-scene::before{background-position:77% 0;background-size:1320px auto;mask-image:linear-gradient(#000 0 117px,transparent 168px)}
     .post-wallet{align-self:stretch;margin:0}
@@ -123,7 +126,7 @@ main:has(>.page[data-page="자정의 선물 우체국"].active){width:100%;max-w
     .post-btn.daily{font-size:1em;min-width:7em}
     .post-section,.post-quest{padding:.85em}
     .post-heading{flex-wrap:wrap;gap:.35em}
-    .post-heading small{order:3;width:100%}
+    .post-heading small{order:3;width:100%;line-height:1.45;word-break:keep-all}
     .post-heading b{font-size:.91em}
     .post-shop{grid-template-columns:1fr}
     .post-product .post-name{font-size:1em}
@@ -132,7 +135,7 @@ main:has(>.page[data-page="자정의 선물 우체국"].active){width:100%;max-w
 }
 @media(max-width:555px){
     .post-stages{grid-template-columns:repeat(2,minmax(0,1fr));gap:.55em}
-    .post-stage .post-icon{width:35px}
+    .post-gift .post-icon{width:35px}
     .post-stage .post-name{font-size:.97em}
     .post-scene{--gap:10px}
     .post-product{grid-template-columns:auto 1fr auto 4.4em}
@@ -145,8 +148,8 @@ main:has(>.page[data-page="자정의 선물 우체국"].active){width:100%;max-w
     .post-daily{gap:.38em}
     .post-daily .post-line{gap:.15em}
     .post-gift{flex-direction:column;text-align:center}
-    .post-stage .post-icon{width:42px}
-    .post-level small{font-size:.66em}
+    .post-gift .post-details{justify-content:center}
+    .post-gift .post-icon{width:42px}
     .post-product{grid-template-columns:auto 1fr auto 4.15em;padding:.45em}
     .post-cost .post-icon{display:none}
 }
