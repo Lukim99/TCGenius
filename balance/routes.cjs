@@ -84,7 +84,7 @@ function createLab(deps){
         const history=rpg.getDataCache('Patchnote',null)?
             (await getPatchnoteList()).filter(Boolean).map(({title,date,id,textbody})=>({title,date,id,textbody})):[];
         const result=await answer({question,objects:data.objects,library:catalog.library(ctx),report,history,gameRoot,
-            generate:p=>bridge.generate(req,p),modelName:'GPT-5.4 mini',ollamaModel:process.env.BALANCE_OLLAMA_MODEL});
+            generate:p=>bridge.generate(req,p),modelName:'GPT-6 Luna',ollamaModel:process.env.BALANCE_OLLAMA_MODEL});
         return {...result,asOf,revision:data.revision};
     }));
     router.use((req,res)=>res.sendStatus(404));
