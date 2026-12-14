@@ -48,6 +48,9 @@ server.get('/healthz', async (req, res) => {
 });
 const webchat = createWebChat({ onChat: rpgenius.onChat, getUserByName: rpgenius.getRPGUserByName });
 server.use(compression()); // SSE(/api/chat/:roomId/stream)는 Cache-Control: no-transform으로 자동 제외됨
+server.use('/balance', require('./balance/routes.cjs').createLab({
+    express, rpg: rpgenius, webPassword, verifyTotp, getPatchnoteList, gameRoot: __dirname
+}));
 server.use(express.json({ limit: '5mb' }));
 server.use((req, res, next) => pointUsage.withSource('web', next));
 server.use('/static', express.static(path.join(__dirname, 'public'), {

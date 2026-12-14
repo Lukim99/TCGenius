@@ -1,0 +1,15 @@
+{
+  "framework": null,
+  "outputDirectory": "public",
+  "installCommand": "",
+  "buildCommand": "",
+  "regions": ["icn1"],
+  "redirects": [
+    {"source": "/", "destination": "https://rpgenius.kro.kr/balance/", "permanent": false},
+    {"source": "/index.html", "destination": "https://rpgenius.kro.kr/balance/", "permanent": false}
+  ],
+  "headers": [
+    {"source": "/(.*)", "headers":[{"key":"Cache-Control","value":"private, no-store"},{"key":"X-Content-Type-Options","value":"nosniff"},{"key":"Referrer-Policy","value":"no-referrer"}]}
+  ],
+  "functions": {"api/explain.mjs":{"maxDuration":28}}
+}

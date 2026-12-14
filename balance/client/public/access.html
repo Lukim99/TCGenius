@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#07090f">
+  <link rel="icon" href="/balance/art/mark.svg"><link rel="stylesheet" href="/balance/access.css">
+  <title>RPGenius 밸런스 연구소 로그인</title>
+</head>
+<body>
+<header><img src="/balance/art/mark.svg" width="33" alt="">RPGenius</header>
+<main>
+  <div class="orbit" aria-hidden="true">
+    <svg viewBox="0 0 800 720" fill="none"><g transform="rotate(28 392 349)" stroke="currentColor">
+      <ellipse cx="390" cy="358" rx="566" ry="108"/>
+      <ellipse cx="390" cy="358" rx="540" ry="139"/>
+      <ellipse cx="390" cy="358" rx="532" ry="160"/>
+      <ellipse cx="390" cy="358" rx="502" ry="185"/>
+      <circle cx="207" cy="186" r="6" fill="currentColor"/><circle cx="682" cy="449" r="4" fill="currentColor"/>
+    </g></svg>
+    <img alt="" src="/balance/art/orbit.png" fetchpriority="high" width="1728" height="1728">
+  </div>
+  <form>
+    <h1>밸런스 연구소</h1>
+    <p>RPGenius 관리자 계정으로 로그인하세요.</p>
+    <label for="name">계정 닉네임</label>
+    <input id="name" autocomplete="username" maxlength="128" required>
+    <fieldset aria-label="인증 방법">
+      <button type="button" aria-pressed="true" data-method="password">비밀번호</button>
+      <button type="button" aria-pressed="false" data-method="code">로그인 코드</button>
+      <button type="button" aria-pressed="false" data-method="otp">OTP</button>
+    </fieldset>
+    <label for="proof" class="sr">비밀번호</label>
+    <input id="proof" type="password" autocomplete="current-password" maxlength="128" placeholder="비밀번호" required>
+    <button id="enter" type="submit">로그인<svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+    <div id="error" role="alert"></div>
+  </form>
+</main>
+<script src="/balance/access.js" defer></script>
+</body>
+</html>

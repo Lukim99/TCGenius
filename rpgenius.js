@@ -3153,7 +3153,7 @@ function getCardSlotGradeBonus(card) {
     return [.01, .02, .03, .04, .06, .08, .10, .12][Math.min(7, Number(card?.star || 0) - 4)] || 0;
 }
 
-function calculateCardSlotEffects(user) {
+function calculateCardSlotEffects(user, preview) {
     if (paradisePower.context(user)) return { ...paradisePower.context(user).slots };
     const effects = {
         expBonus: 0,
@@ -3200,13 +3200,13 @@ function calculateCardSlotEffects(user) {
         if (typeof effects[key] === 'undefined') return;
         effects[key] += value;
     };
-    const slotCards = getCharacterSlotCards(user);
+    const slotCards = preview?.slotCards ?? getCharacterSlotCards(user);
     [user.main_card, ...slotCards].filter(Boolean).forEach(card => {
         const star = Math.max(card === user.main_card ? 4 : 0, Number(card.star || 0));
-        getCardSlotEffectDefinitions(card).forEach(effect => applyEffect(effect.effect, getSlotEffectValueAtStar(effect, star)));
+        getCardSlotEffectDefinitions(card).forEach(effect => applyEffect(effect.effect, getSlotEffectValueAtStar(effect, star) + (preview?.slotBonus?.(card, effect, star) ?? 0)));
     });
     effects.finalAttackBonus += slotCards.reduce((sum, card) => sum + getCardSlotGradeBonus(card), 0);
-    const levelSum = getLinkedCharacterLevelSum(user);
+    const levelSum = preview?.linkedLevel ?? getLinkedCharacterLevelSum(user);
     effects.linkedHp = levelSum;
     effects.goldBonus += levelSum / 1000;
     effects.expBonus += levelSum / 1000;
@@ -4329,10 +4329,13 @@ function equipTitleByName(user, name) {
 
 const attackStats = require('./attack_stats');
 
-function calculateUserStats(user, _out) {
+function calculateUserStats(user, _out, preview) {
     if (paradisePower.context(user)) return attackStats.applyAllElements({ ...paradisePower.context(user).stats });
     const resources = paradise.getResources(user);
     const stats = getBaseStat(user.main_card);
+    // Balance previews supply immutable, request-local definitions on a detached character.
+    if (preview?.base) addStats(stats, preview.base);
+    const lookupEquipment = preview?.getEquipment || getEquipmentData;
     if (user.main_card && ['전직', '각성', '광폭'].includes(user.main_card.type)) {
         ['atk', 'def', 'hp', 'mp', 'pnt'].forEach(k => { if (stats[k]) stats[k] = Math.round(stats[k] * (user.main_card.type === '광폭' ? 1.04 : 1.02)); });
     }
@@ -4372,7 +4375,7 @@ function calculateUserStats(user, _out) {
         }
     });
     EQUIPMENT_SINGLE_SLOTS.filter(type => type != 'support').map(type => [type, user.equipments && user.equipments[type]]).forEach(entry => {
-        const data = entry[1] && getEquipmentData(entry[0], entry[1].id);
+        const data = entry[1] && lookupEquipment(entry[0], entry[1].id);
         if (data && isEquipmentEffectActive(user, data)) {
             addStats(stats, getEquipmentStatsAtLevel(data, entry[1].level));
             addStats(plusStats, getEquipmentPlusStatsAtLevel(data, entry[1].level));
@@ -4384,7 +4387,7 @@ function calculateUserStats(user, _out) {
     const accessories = user.equipments && user.equipments.accessory || {};
     Object.keys(accessories).forEach(key => {
         const equip = accessories[key];
-        const data = equip && getEquipmentData('accessory', equip.id);
+        const data = equip && lookupEquipment('accessory', equip.id);
         if (data && isEquipmentEffectActive(user, data)) {
             addStats(stats, getEquipmentStatsAtLevel(data, equip.level));
             addStats(plusStats, getEquipmentPlusStatsAtLevel(data, equip.level));
@@ -4407,7 +4410,7 @@ function calculateUserStats(user, _out) {
     });
     const support = user.equipments && user.equipments.support;
     if (support && typeof support.id != 'undefined') {
-        const data = getEquipmentData('support', support.id);
+        const data = lookupEquipment('support', support.id);
         if (data && isEquipmentEffectActive(user, data)) {
             const level = Number(support.level || 0);
             addStats(stats, getEquipmentStatsAtLevel(data, level));
@@ -4427,20 +4430,20 @@ function calculateUserStats(user, _out) {
     }
     applyTranscendEquipmentStats(user, stats, plusStats);
     const equippedPassiveIds = getEquippedPassiveIds(user);
-    if (equippedPassiveIds.has(0)) stats.trueDamageChance = Math.max(Number(stats.trueDamageChance || 0), DESTINY_AION_TRUE_DAMAGE_CHANCE);
+    if (equippedPassiveIds.has(0)) stats.trueDamageChance = Math.max(Number(stats.trueDamageChance || 0), (preview?.destiny ?? DESTINY_AION_TRUE_DAMAGE_CHANCE));
     if (equippedPassiveIds.has(1)) stats.hasAbyssDoom = true;
     if (equippedPassiveIds.has(2)) stats.hasCelestia = true;
     if (equippedPassiveIds.has(armorExpansion.PASSIVE_IDS.clairvoyance)) stats.hasClairvoyance = true;
     if (equippedPassiveIds.has(armorExpansion.PASSIVE_IDS.hellfire)) stats.hasHellfireRage = true;
     if (equippedPassiveIds.has(armorExpansion.PASSIVE_IDS.stormWalker)) stats.hasStormWalker = true;
-    const fashion = getCardStatFashion(user.main_card);
+    const fashion = preview?.fashion || getCardStatFashion(user.main_card);
     if (fashion && (fashion.uniqueSeries !== 1 || hasAvatar(user, fashion.name)) && Number(user.main_card && user.main_card.star || 0) >= Number(fashion.requireStar || 0)) {
         addStats(stats, fashion.option && fashion.option.stat || {});
         addStats(plusStats, fashion.option && fashion.option.plusStat || {});
         if (fashion.uniqueSeries === 1) {
             const card = user.main_card;
             const avatar = findUserAvatar(user, fashion.name, card.statSkin ? card.statAvatarId : card.avatarId);
-            if (avatar) addStats(stats, require('./unique_avatar').option(avatar.option).stats);
+            if (avatar) addStats(stats, preview?.uniqueStats || require('./unique_avatar').option(avatar.option).stats);
         }
     }
     // 칭호 스탯 (장비와 동일하게 stat/plusStat 누적 → 아래 마무리 연산에서 처리)
@@ -4469,7 +4472,7 @@ function calculateUserStats(user, _out) {
     ['gold', 'potion', 'afterBasic', 'avd', 'afterSkill', '000', 'exp', 'eliteDmg', 'mpReduce', 'itemDropChance', 'recoveryEfficiency', 'crit', 'critMul', 'critDef', 'cmb', 'maxCmb', 'skillCooldown', 'skillTrueDmg', 'takenDamage', 'damageBonus', 'finalDamage', 'extraDamage', 'bossDmg', 'summonDuration', 'cooldown', 'dotDamage', 'waldolandDmg', 'butagamePartyQuestDmg', 'ultimateDamage', 'elementalExtraDamage', 'burnDamage', 'lightFinalDamage', 'nonElementDamage'].forEach(key => {
         stats[key] = Number(stats[key] || 0) + Number(plusStats[key] || 0);
     });
-    const slotEffects = calculateCardSlotEffects(user);
+    const slotEffects = preview?.slots ?? calculateCardSlotEffects(user, preview);
     stats.hp = Number(stats.hp || 0) + Number(slotEffects.linkedHp || 0);
     stats.crit = Number(stats.crit || 0) + slotEffects.crit;
     stats.critMul = Number(stats.critMul || 0) + slotEffects.critMul;
@@ -4524,8 +4527,8 @@ function calculateUserStats(user, _out) {
         stats.hp = Math.max(1, Math.round(Number(stats.hp || 0) * (1 - Number(gunryeokSeal.sealRate || 0))));
     }
     const artifactEquip = user.equipments && user.equipments.artifact;
-    const artifactData = artifactEquip && getEquipmentData('artifact', artifactEquip.id);
-    const artifactValues = artifactData ? artifacts.evaluate(artifactEquip, artifactData.rarity, { ...user, card_slot: getCharacterSlotCards(user) }, stats, getEquipmentData).values : {};
+    const artifactData = artifactEquip && lookupEquipment('artifact', artifactEquip.id);
+    const artifactValues = artifactData ? artifacts.evaluate(artifactEquip, artifactData.rarity, { ...user, card_slot: preview?.slotCards ?? getCharacterSlotCards(user) }, stats, lookupEquipment).values : {};
     for (const [key, value] of Object.entries(artifactValues)) {
         if (['hp', 'mp', 'pnt'].includes(key)) stats[key] = Math.round(Number(stats[key] || 0) * (1 + value));
         else if (key === 'atk') plusStats.atk += value;
@@ -4670,14 +4673,14 @@ function getAdvancedEquipmentCombatPowerModifiers(user, stats) {
     return result;
 }
 
-function calculateCombatPower(user, knownStats, knownSlots) {
+function calculateCombatPower(user, knownStats, knownSlots, preview) {
     const stats = knownStats ? { ...knownStats } : calculateUserStats(user);
     const slot = knownSlots || calculateCardSlotEffects(user);
     if (findEquipWithPassiveId(user, 4)) {
         const passive = getEquipmentPassives()[4];
         if (passive) stats.finalDamage = (Number(stats.finalDamage || 0) + Number(passive.format && passive.format[1] && passive.format[1].base || 0.05));
     }
-    const base = computeCombatPowerFromStats(stats, slot, getAdvancedEquipmentCombatPowerModifiers(user, stats));
+    const base = computeCombatPowerFromStats(stats, slot, getAdvancedEquipmentCombatPowerModifiers(user, stats), preview);
     return paradisePower.apply(user, stats, slot, base);
 }
 
@@ -4692,7 +4695,7 @@ function getTotalDefenseReductionRate(stats, slotEffects) {
     return Math.max(0, Math.min(1, Number(stats && stats.pntPercent || 0) + Number(slotEffects && slotEffects.defReduction || 0)));
 }
 
-function computeCombatPowerFromStats(stats, slot, equipmentModifiers) {
+function computeCombatPowerFromStats(stats, slot, equipmentModifiers, preview) {
     stats = stats || {};
     slot = slot || {};
     equipmentModifiers = equipmentModifiers || {};
@@ -4727,7 +4730,8 @@ function computeCombatPowerFromStats(stats, slot, equipmentModifiers) {
         mHits += reachesHit * hitCritMultiplier * comboDamageMultiplier;
     }
     const mPen = 1 + (pnt + Math.max(0, Number(stats.atkDefReduce || 0))) / W.PEN_DIVISOR + pntPercent * W.DEF_REDUCTION_RATIO;
-    const abyssDoomBonus = stats.hasAbyssDoom ? Math.min(1, crit) * 0.3 / (1 - Math.min(0.9, Math.min(1, crit) * 0.3)) : 0;
+    const abyssChance = preview?.abyssChance ?? 0.3;
+    const abyssDoomBonus = stats.hasAbyssDoom ? Math.min(1, crit) * abyssChance / (1 - Math.min(0.9, Math.min(1, crit) * abyssChance)) : 0;
     const celestiaBonus = stats.hasCelestia ? 0.03 : 0;
     const lightProcBonus = critChance * Number(stats.critLightBonus || 0) + (1 - critChance) * Number(stats.nonCritLightBonus || 0);
     const mExtra = 1 + Math.min(1, Number(stats['000'] || 0)) * W.TRIPLE_ZERO_RATIO
@@ -5257,7 +5261,7 @@ function calculateAttackHitResult(rawDamage, defense, penetration, stats, slotEf
         const criticalResult = applyCriticalDamage(baseDamage, stats, hitExtra, defenderStats);
         if (finalDamageMultiplier > 0) criticalResult.damage *= Math.max(0, finalDamageMultiplier + cardAwakening.conditionalFinalDamage(stats, criticalResult.isCritical)) / finalDamageMultiplier;
         if (!extra?.moonCombo && criticalResult.isCritical && extra && extra.extraOnCrit && totalHits < maxCriticalHits) totalHits++;
-        if (!extra?.moonCombo && criticalResult.isCritical && stats && stats.hasAbyssDoom && extra && extra.isBasic && !abyssDoomUsed && random() < 0.3) {
+        if (!extra?.moonCombo && criticalResult.isCritical && stats && stats.hasAbyssDoom && extra && extra.isBasic && !abyssDoomUsed && random() < (extra.powerPreview ? extra.abyssChance ?? 0.3 : 0.3)) {
             totalHits++;
             abyssDoomUsed = true;
             extra.onEquipmentProc?.('심연');
@@ -18681,6 +18685,7 @@ module.exports = {
     getDailyDungeonDailyState,
     enterDailyDungeon,
     getRegularFieldDungeons,
+    getLevelExpMultiplier,
     getParadiseFieldTemplates,
     formatDungeonLevelRange,
     getDungeonRecommendedCP,
@@ -18743,6 +18748,7 @@ module.exports = {
     formatDisassemblePreview,
     runDisassemble,
     getCraftRecipeStatus,
+    getMaxCraftableCount, getCraftMaterialStatus,
     craftRecipeByName,
     getEquipmentUpgradeRates,
     getEquipmentUpgradeCost,
