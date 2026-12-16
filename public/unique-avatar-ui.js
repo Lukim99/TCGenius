@@ -715,10 +715,10 @@ void main(){float r=length(gl_PointCoord-0.5)*2.0;float a=((1.0-smoothstep(0.1,1
                 mark.append(icon('check'));
                 const pic = art('ua-item-art', synthesisAvatarImage(a), '', false, a.name);
                 pic.append(mark);
-                const meta = h('span', 'ua-item-meta', joinMeta(a.equipped ? '장착 중' : '', tradesText(a.remainingTrades)));
+                const meta = h('span', 'ua-item-meta', joinMeta(a.characterName, a.equipped ? '장착 중' : '', tradesText(a.remainingTrades)));
                 pic.append(h('span', 'ua-item-order'));
                 b.append(pic, h('span', 'ua-item-name', a.name || ''), meta);
-                b.title = a.name || '';
+                b.title = joinMeta(a.name, a.characterName);
                 grid.append(b);
             });
         }
@@ -762,7 +762,7 @@ void main(){float r=length(gl_PointCoord-0.5)*2.0;float a=((1.0-smoothstep(0.1,1
                 slot.inner.append(empty);
                 return;
             }
-            slot.inner.append(art('ua-slot-art', synthesisAvatarImage(a), '', true, a.name), h('span', 'ua-slot-name', a.name || ''));
+            slot.inner.append(art('ua-slot-art', synthesisAvatarImage(a), '', true, a.name), h('span', 'ua-slot-name', a.characterName ? a.characterName + ' 전용' : a.name || ''));
             const x = h('span', 'ua-slot-x');
             x.setAttribute('aria-hidden', 'true');
             x.append(icon('x'));
@@ -853,7 +853,7 @@ void main(){float r=length(gl_PointCoord-0.5)*2.0;float a=((1.0-smoothstep(0.1,1
                 b.setAttribute('aria-pressed', String(at >= 0));
                 b.querySelector('.ua-item-order').textContent = at >= 0 ? String(at + 1) : '';
                 const a = findAvatar(b.dataset.id);
-                b.setAttribute('aria-label', (a ? a.name + ', ' + (a.grade || '') : '') + (a && a.equipped ? ', 장착 중' : '') + (at >= 0 ? ', 재료 ' + (at + 1) + '로 선택됨' : ''));
+                b.setAttribute('aria-label', (a ? joinMeta(a.name, a.characterName) + ', ' + (a.grade || '') : '') + (a && a.equipped ? ', 장착 중' : '') + (at >= 0 ? ', 재료 ' + (at + 1) + '로 선택됨' : ''));
             });
 
             // 실행 줄

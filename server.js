@@ -1166,8 +1166,8 @@ server.get('/api/mail/giftable', requireUser, async (req, res) => {
             .filter(i => !i.noTrade)
             .map(i => ({ id: i.id, name: i.name, count: i.count, type: i.type, desc: i.desc, iconUrl: i.iconUrl, frameUrl: i.frameUrl }));
         const avatars = rpgenius.getUserAvatars(user)
-            .filter(entry => entry && !rpgenius.getAvatarTradeBlockReason(user, entry.name, entry.id))
-            .map(entry => Object.assign({ ...entry, grade: rpgenius.getAvatarGradeByName(entry.name) }, getAvatarDisplayAssets(entry.name)));
+            .filter(entry => entry && !rpgenius.getAvatarTradeBlockReason(user, rpgenius.avatarKey(entry), entry.id))
+            .map(entry => Object.assign({ ...entry, name: rpgenius.avatarKey(entry) }, getAvatarDisplayAssets(rpgenius.avatarKey(entry))));
         const cardVersion = inventoryVersion(user, 'cards');
         const cards = (user.inventory.card || []).map((card, index) => ({ ...card, index, version: cardVersion, name: rpgenius.formatUserCard(card),
             iconUrl: getCardIconUrl(card, user), ticketCost: rpgenius.getCardTicketCost(card) })).filter(card => !card.locked);
@@ -2436,7 +2436,7 @@ function getHFieldCharacterSprite(mainCard) {
     const name = getHFieldSpritePart(mainCard.name);
     if (mainCard.skin === '[1차]유니크 ' + mainCard.name) return '/rpg-ui?file=' + encodeURIComponent('유니크아바타/전신/' + name + '.png');
     const cardType = mainCard.type == '전직' ? '전직' : '일반';
-    const skin = getHFieldSpritePart(mainCard.skin);
+    const skin = getHFieldSpritePart(mainCard.skinKey || mainCard.skin);
     const candidates = [];
     if (mainCard.type === '각성') {
         if (skin) candidates.push([name, '각성', skin].join('__') + '.png');
@@ -4040,7 +4040,7 @@ function findAvatarShopListing(user, avatarName, now) {
 function getAvatarMediaUrls(card, option) {
     const character = readJson(CHARACTER_CARDS_PATH, [])[card.id];
     if (!character) return { portraitUrl: null, cutsceneUrl: null };
-    const name = getHFieldSpritePart(character.name), skin = getHFieldSpritePart(option.name);
+    const name = getHFieldSpritePart(character.name), skin = getHFieldSpritePart(option.key);
     // 전투에서 쓰는 해당 스킨의 전신만 전시한다. 카드용 인물 레이어나 기본 외형으로 대체하지 않는다.
     const types = card.type === '각성' ? ['각성', '일반', '전직'] : ['일반', '전직'];
     const candidates = types.flatMap(type => [name + '__' + type + '__' + skin + '.png', path.join(name, type + '__' + skin + '.png')]);
@@ -4072,12 +4072,12 @@ server.get('/api/cards/avatars', requireUser, async (req, res) => {
             instances: option.instances,
             ...getAvatarMediaUrls(card, option),
             uniqueOptions: option.grade === '유니크' ? require('./unique_avatar').OPTIONS.map(({ id, label }) => ({ id, label })) : [],
-            selectedAvatarId: card.statSkin === option.name ? card.statAvatarId : card.avatarId,
+            selectedAvatarId: option.statApplied ? card.statAvatarId : card.avatarId,
             statLines: buildAvatarStatLines(option.fashion),
             imageUrl: getCardImageUrl({ id: Number(card.id), star: Number(card.star || 0), type: card.type || '일반', skin: option.name, specter: card.specter, awakeningSpecter: card.awakeningSpecter, berserkSpecter: card.berserkSpecter }, user),
-            shop: findAvatarShopListing(user, option.name, now)
+            shop: findAvatarShopListing(user, option.key, now)
         }));
-        res.json({ avatars, current: typeof card.skin == 'string' ? card.skin : '' });
+        res.json({ avatars, current: avatars.find(a => a.equipped)?.name || '' });
     } catch (e) {
         console.error('card avatars error:', e);
         res.status(500).json({ error: '서버 오류' });
@@ -5782,10 +5782,10 @@ server.get('/api/lookup/pet', requireAdmin, (req, res) => {
 server.get('/api/lookup/fashion', requireAdmin, (req, res) => {
     const fashion = rpgenius.getDataCache('Fashion', []);
     res.json((fashion || []).map(skin => skin ? {
-        name: skin.name,
+        name: rpgenius.avatarKey(skin),
         primary_card: Array.isArray(skin.primary_card) ? skin.primary_card : [],
         requireStar: Number(skin.requireStar || 0),
-        ...getAvatarDisplayAssets(skin.name),
+        ...getAvatarDisplayAssets(rpgenius.avatarKey(skin)),
         previewUrl: getCardImageUrl({ id: (skin.primary_card || [])[0], star: Number(skin.requireStar || 0), type: skin.type || '일반', skin: skin.name }, { prestige: false, jobPrestige: false })
     } : null).filter(Boolean));
 });
@@ -6018,7 +6018,7 @@ server.post('/api/admin/package/create', requireAdmin, async (req, res) => {
                 if (cardType === '광폭' && !rpgenius.berserk.definition({ id: r.card_id, star: star - 1, type: cardType })) return res.status(400).json({ error: '광폭 카드는 광폭 스킬이 있는 캐릭터의 5성 이상 카드여야 합니다.' });
                 Object.assign(entry, { card_id: r.card_id, display_star: star, card_type: cardType });
                 if (r.skin) {
-                    if (!fashion.some(skin => skin && skin.name === r.skin && (skin.primary_card || []).map(Number).includes(r.card_id) && star - 1 >= Number(skin.requireStar || 0))) return res.status(400).json({ error: '해당 캐릭터 카드에 적용할 수 없는 아바타입니다.' });
+                    if (!fashion.some(skin => skin && rpgenius.avatarKey(skin) === r.skin && (skin.primary_card || []).map(Number).includes(r.card_id) && star - 1 >= Number(skin.requireStar || 0))) return res.status(400).json({ error: '해당 캐릭터 카드에 적용할 수 없는 아바타입니다.' });
                     entry.skin = r.skin;
                 }
             }
@@ -6759,12 +6759,14 @@ function serializeCard(card, user, context) {
             specterInfo = { name: String(card.specter), skill: null };
         }
     }
+    const fashion = rpgenius.getCardFashion(card);
     return {
         id: Number(card.id),
         star: Number(card.star || 0),
         starText: formatStar(card.star),
         type: card.type || '일반',
-        skin: card.skin || '',
+        skin: fashion?.name || card.skin || '',
+        skinKey: fashion?.key,
         name: data.name,
         formatted: rpgenius.formatUserCard(card),
         imageUrl: getCardImageUrl(card, user, false, data),
@@ -8232,11 +8234,11 @@ function buildRewardSummaryDisplay(summary) {
 function buildItemChoiceOptions(item) {
     if (item?.use === '아바타선택' && !item.no_consume && !item.require?.length) {
         const cards = readJson(CHARACTER_CARDS_PATH, []);
-        return rpgenius.getFashionData().filter(f => item.choices?.includes(f.name)).map(f => {
+        return rpgenius.getFashionData().filter(f => item.choices?.includes(rpgenius.avatarKey(f))).map(f => {
             const id = f.primary_card[0];
-            return { itemId: id, fashion: f.name, name: f.name + ' 아바타', displayName: cards[id].name, count: 1,
+            return { itemId: id, fashion: rpgenius.avatarKey(f), name: f.name + ' 아바타', displayName: cards[id].name, count: 1,
                 imageUrl: getCardImageUrl({ id, star: 8, type: '일반', skin: f.name }, {}),
-                iconUrl: getAvatarDisplayAssets(f.name).iconUrl };
+                iconUrl: getAvatarDisplayAssets(rpgenius.avatarKey(f)).iconUrl };
         });
     }
     if (item?.use !== '아이템선택' || item.no_consume || (item.require || []).length) return null;
@@ -8609,7 +8611,7 @@ function getCurrencyLabel(currency) {
 function getAvatarPreviewImageUrl(name) {
     const key = String(name || '').trim();
     if (!key) return null;
-    const fashions = rpgenius.getFashionData().filter(fashion => fashion && fashion.name == key && Array.isArray(fashion.primary_card) && fashion.primary_card.length > 0);
+    const fashions = rpgenius.getFashionData().filter(fashion => fashion && rpgenius.avatarKey(fashion) == key && Array.isArray(fashion.primary_card) && fashion.primary_card.length > 0);
     if (fashions.length == 0) return null;
     const fashion = fashions.find(entry => entry.type !== '전직') || fashions[0];
     const isJob = fashion.type === '전직';
@@ -8630,7 +8632,7 @@ function getAvatarDisplayAssets(name) {
 
 function buildAvatarAuctionStatLines(payload) {
     const key = String(payload && payload.name || '').trim();
-    const fashion = rpgenius.getFashionData().find(entry => entry && entry.name == key);
+    const fashion = rpgenius.getFashionData().find(entry => entry && rpgenius.avatarKey(entry) == key);
     const lines = fashion ? buildAvatarStatLines(fashion) : [];
     if (lines.length > 0) lines.push('메인카드 장착 시 스탯 적용');
     const grade = payload && payload.grade || rpgenius.getAvatarGradeByName(key);
@@ -8898,13 +8900,12 @@ function buildSellableAssets(user) {
         })
         .filter(Boolean);
     const avatars = rpgenius.getUserAvatars(user)
-        .filter(entry => entry && !rpgenius.getAvatarTradeBlockReason(user, entry.name, entry.id))
+        .filter(entry => entry && !rpgenius.getAvatarTradeBlockReason(user, rpgenius.avatarKey(entry), entry.id))
         .map(entry => Object.assign({
             id: entry.id,
-            name: entry.name,
-            grade: rpgenius.getAvatarGradeByName(entry.name),
+            name: rpgenius.avatarKey(entry),
             trades: Number(entry.trades || 0)
-        }, getAvatarDisplayAssets(entry.name)));
+        }, getAvatarDisplayAssets(rpgenius.avatarKey(entry))));
     return { cards, equipment, items, pets, avatars };
 }
 
@@ -8974,7 +8975,7 @@ async function registerAuction(sellerName, body) {
         if (blockReason) return { error: blockReason };
         const removed = rpgenius.removeUserAvatar(user, avatarName, body.avatarId);
         if (!removed) return { error: '보유하지 않은 아바타입니다.' };
-        payload = { ...removed, grade: rpgenius.getAvatarGradeByName(avatarName) };
+        payload = { ...removed, name: avatarName, grade: rpgenius.getAvatarGradeByName(avatarName) };
     }
 
     const entry = {
@@ -9615,11 +9616,12 @@ function buildBuyOrderLookups() {
     const seenAvatar = new Set();
     const avatarList = [];
     (rpgenius.getFashionData() || []).forEach(fashion => {
-        if (!fashion || !fashion.name || seenAvatar.has(fashion.name)) return;
-        seenAvatar.add(fashion.name);
-        const grade = rpgenius.getAvatarGradeByName(fashion.name);
+        const key = fashion && rpgenius.avatarKey(fashion);
+        if (!key || seenAvatar.has(key)) return;
+        seenAvatar.add(key);
+        const grade = rpgenius.getAvatarGradeByName(key);
         if (grade == '프레스티지') return;
-        avatarList.push(Object.assign({ name: fashion.name, grade }, getAvatarDisplayAssets(fashion.name)));
+        avatarList.push(Object.assign({ name: key, grade }, getAvatarDisplayAssets(key)));
     });
     return { cards: cardList, equipment: equipmentList, items: itemList, pets: petList, avatars: avatarList };
 }
@@ -9670,7 +9672,7 @@ function buildFulfillableAssets(user, entry) {
         result.avatar = Object.assign({
             name: avatarName,
             owned: rpgenius.hasAvatar(user, avatarName),
-            instances: rpgenius.getUserAvatars(user).filter(avatar => avatar.name === avatarName && !rpgenius.getAvatarTradeBlockReason(user, avatarName, avatar.id)),
+            instances: rpgenius.getUserAvatars(user).filter(avatar => rpgenius.avatarKey(avatar) === avatarName && !rpgenius.getAvatarTradeBlockReason(user, avatarName, avatar.id)),
             tradeBlockReason: rpgenius.getAvatarTradeBlockReason(user, avatarName)
         }, getAvatarDisplayAssets(avatarName));
     } else if (entry.kind == 'pet') {

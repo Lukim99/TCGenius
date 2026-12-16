@@ -36,16 +36,16 @@ function prepare(before, publish = false) {
     const { Item, Pet, Fashion, Shop, Bundle } = after;
     validateShopCatalog(Shop);
     const add = (list, entry) => {
-        const id = list.findIndex(it => it?.name === entry.name);
+        const id = list.findIndex(it => entry.key ? (it?.key || it?.name) === entry.key : it?.name === entry.name);
         return id < 0 ? list.push(entry) - 1 : id;
     };
     const choices = roster.map(name => {
         const id = characters.findIndex(c => c.name === name);
         if (id < 0) throw Error('캐릭터 누락 ' + name);
-        const avatar = '2026X-MAS ' + name;
-        add(Fashion, { name: avatar, primary_card: [id], exclusive: true, requireStar: 0,
+        const key = '2026X-MAS ' + name;
+        add(Fashion, { name: '2026X-MAS', key, primary_card: [id], exclusive: true, requireStar: 0,
             option: { stat: { atk: 80, hp: 1000 }, plusStat: {} } });
-        return avatar;
+        return key;
     });
     const petId = add(Pet, { name: petName, rarity: '고유', stat: {}, plusStat: { gold: 0.05, exp: 0.05 }, special: {}, upgrade: [],
         desc: '자정의 우편물을 배달하는 루돌프. 골드와 경험치 획득량이 각각 5% 증가한다.' });

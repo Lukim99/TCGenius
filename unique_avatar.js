@@ -30,7 +30,7 @@ function synthesize(user, body, rpg, random = Math.random) {
     const ids = body.avatarIds;
     if (!Array.isArray(ids) || ids.length !== 2 || ids.some(id => typeof id !== 'string') || ids[0] === ids[1]) return fail('서로 다른 아바타 2개를 등록해주세요.');
     const materials = ids.map(id => rpg.getUserAvatars(user).find(entry => entry.id === id));
-    if (materials.some(entry => !entry || !rpg.getAvatarGradeByName(entry.name))) return fail('보유한 아바타 2개를 선택해주세요.');
+    if (materials.some(entry => !entry || !rpg.getAvatarGradeByName(rpg.avatarKey(entry)))) return fail('보유한 아바타 2개를 선택해주세요.');
     const item = rpg.getDataCache('Item', [])[body.cubeId];
     const cube = CUBES.find(entry => entry.name === item?.name);
     if (!Number.isInteger(body.cubeId) || !cube || rpg.getInventoryItemCount(user, body.cubeId) < 1) return fail('선택한 바인드 큐브가 부족합니다.');
@@ -43,7 +43,7 @@ function synthesize(user, body, rpg, random = Math.random) {
     const guaranteed = failures >= 14;
     const won = guaranteed || random() < cube.chance;
     const resultFashion = won ? unique : general[Math.floor(random() * general.length)];
-    materials.forEach(entry => rpg.removeUserAvatar(user, entry.name, entry.id));
+    materials.forEach(entry => rpg.removeUserAvatar(user, rpg.avatarKey(entry), entry.id));
     rpg.removeInventoryItem(user, body.cubeId, 1);
     rpg.unlockAvatar(user, resultFashion.name, 0);
     const avatar = user.avatars[user.avatars.length - 1];

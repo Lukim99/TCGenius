@@ -4426,7 +4426,7 @@ async function openChoicePouch(itemId, purchasedCount) {
         const confirm = el('button', { type: 'button', class: 'primary pouch-claim', disabled: true, onclick: claim }, '캐릭터를 선택해주세요');
         detail.choiceOptions.forEach(option => grid.appendChild(el('button', {
             type: 'button', class: 'shop-choice-card', 'data-item-id': option.itemId,
-            'aria-label': option.name + ' ' + option.count + '개', 'aria-pressed': false,
+            'aria-label': (avatar ? option.displayName + '용 ' : '') + option.name + ' ' + option.count + '개', 'aria-pressed': false,
             onclick: event => {
                 selected = option;
                 grid.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', button === event.currentTarget));

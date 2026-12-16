@@ -2661,12 +2661,18 @@ function getFashionData() {
     return Array.isArray(cached) ? cached : readJson(FASHION_PATH, []);
 }
 
+// 캐릭터 선택형 아바타는 같은 이름을 써도 보유권과 거래 단위는 각각 다르다.
+// 기존 보유분과 장착 카드, 우편 및 거래에는 이전 이름이 식별자로 남아 있다.
+function avatarKey(entry) {
+    return entry.key || entry.name;
+}
+
 function getCardFashion(card) {
     if (!card || typeof card.skin != 'string' || !card.skin.trim()) return null;
     const skin = card.skin.trim();
     // 아바타는 일반/전직 타입 구분 없이 캐릭터만 맞으면 적용된다
     return getFashionData().find(fashion => {
-        if (!fashion || fashion.name != skin) return false;
+        if (!fashion || avatarKey(fashion) != skin) return false;
         return (fashion.primary_card || []).map(id => Number(id)).includes(Number(card.id));
     }) || null;
 }
@@ -2676,7 +2682,7 @@ function getCardStatFashion(card) {
     if (card && typeof card.statSkin == 'string' && card.statSkin.trim()) {
         const skin = card.statSkin.trim();
         const fashion = getFashionData().find(entry => {
-            if (!entry || entry.name != skin) return false;
+            if (!entry || avatarKey(entry) != skin) return false;
             return (entry.primary_card || []).map(id => Number(id)).includes(Number(card.id));
         });
         if (fashion) return fashion;
@@ -2687,16 +2693,16 @@ function getCardStatFashion(card) {
 function applyPackSkinToCard(card, skinName) {
     const skin = typeof skinName == 'string' ? skinName.trim() : '';
     if (!card || !skin) return;
-    const fashion = getFashionData().find(data => data && data.name == skin && Array.isArray(data.primary_card) && data.primary_card.length > 0);
+    const fashion = getFashionData().find(data => data && avatarKey(data) == skin && Array.isArray(data.primary_card) && data.primary_card.length > 0);
     if (!fashion) return;
     const primaryCards = fashion.primary_card.map(id => Number(id)).filter(id => Number.isInteger(id) && id >= 0);
     if (primaryCards.length == 0) return;
     card.id = primaryCards[randomInt(0, primaryCards.length - 1)];
-    if (Number(card.star || 0) >= Number(fashion.requireStar || 0)) card.skin = fashion.name;
+    if (Number(card.star || 0) >= Number(fashion.requireStar || 0)) card.skin = avatarKey(fashion);
 }
 
 // ===== 아바타 (계정 단위 패션 해금) =====
-// user.avatars: [{ id, name, trades, option? }] — 중복 보유는 개별 id로 구별하고 trades는 거래된 횟수다.
+// user.avatars: [{ id, name, key?, trades, option? }] — 중복 보유는 개별 id로 구별하고 trades는 거래된 횟수다.
 // 등급: uniqueSeries=1 유니크(3회), exclusive=한정(1회), isHigh=프레스티지(불가), 그 외 일반(무제한).
 
 function getUserAvatars(user) {
@@ -2709,7 +2715,7 @@ function getUserAvatars(user) {
 
 function findUserAvatar(user, name, id) {
     const key = String(name || '').trim();
-    const entries = getUserAvatars(user).filter(entry => entry && entry.name == key && (!id || entry.id === id));
+    const entries = getUserAvatars(user).filter(entry => entry && avatarKey(entry) == key && (!id || entry.id === id));
     return entries.sort((a, b) => Number(a.trades || 0) - Number(b.trades || 0))[0] || null;
 }
 
@@ -2719,7 +2725,7 @@ function hasAvatar(user, name) {
 
 function getAvatarGradeByName(name) {
     const key = String(name || '').trim();
-    const entries = getFashionData().filter(fashion => fashion && fashion.name == key);
+    const entries = getFashionData().filter(fashion => fashion && avatarKey(fashion) == key);
     if (entries.length == 0) return null;
     if (entries.some(entry => entry.uniqueSeries === 1)) return '유니크';
     if (entries.some(entry => entry.exclusive === true)) return '한정';
@@ -2729,8 +2735,10 @@ function getAvatarGradeByName(name) {
 
 function unlockAvatar(user, name, trades, instance) {
     const key = String(name || '').trim();
-    if (!key || !getAvatarGradeByName(key)) return false;
-    const entry = { id: instance?.id || require('crypto').randomUUID(), name: key, trades: Math.max(0, Number(trades || 0)) };
+    const fashion = key && getFashionData().find(f => f && avatarKey(f) === key);
+    if (!fashion) return false;
+    const entry = { id: instance?.id || require('crypto').randomUUID(), name: fashion.name, trades: Math.max(0, Number(trades || 0)) };
+    if (fashion.key) entry.key = fashion.key;
     if (getAvatarGradeByName(key) === '유니크') entry.option = require('./unique_avatar').option(instance?.option).id;
     if (getUserAvatars(user).some(old => old.id === entry.id)) return false;
     user.avatars.push(entry);
@@ -2782,18 +2790,19 @@ function getAvatarOptionsForCard(user, card) {
         if (seen.has(fashion.name)) return false;
         seen.add(fashion.name);
         return true;
-    }).map(fashion => ({
-        fashion,
-        name: fashion.name,
-        grade: getAvatarGradeByName(fashion.name),
-        unlocked: hasAvatar(user, fashion.name),
-        ownedCount: getUserAvatars(user).filter(entry => entry.name === fashion.name).length,
-        instances: getUserAvatars(user).filter(entry => entry.name === fashion.name).map(entry => ({ ...entry })),
-        requireStar: Number(fashion.requireStar || 0),
-        starOk: star >= Number(fashion.requireStar || 0),
-        equipped: typeof card.skin == 'string' && card.skin.trim() == fashion.name,
-        statApplied: typeof card.statSkin == 'string' && card.statSkin.trim() == fashion.name
-    }));
+    }).map(fashion => {
+        const key = avatarKey(fashion);
+        const instances = getUserAvatars(user).filter(entry => avatarKey(entry) === key)
+            .map(entry => ({ ...entry, name: fashion.name }));
+        return {
+            fashion, key, name: fashion.name, grade: getAvatarGradeByName(key),
+            unlocked: instances.length > 0, ownedCount: instances.length, instances,
+            requireStar: Number(fashion.requireStar || 0),
+            starOk: star >= Number(fashion.requireStar || 0),
+            equipped: typeof card.skin == 'string' && card.skin.trim() == key,
+            statApplied: typeof card.statSkin == 'string' && card.statSkin.trim() == key
+        };
+    });
 }
 
 // 카드에 아바타 장착/해제. name이 비면 해제. 성공 시 null, 실패 시 사유 문자열.
@@ -2805,14 +2814,14 @@ function equipAvatarOnCard(user, card, name, id) {
         delete card.avatarId;
         return null;
     }
-    const instance = findUserAvatar(user, key, id);
+    const option = getAvatarOptionsForCard(user, card).find(entry => entry.name === key || entry.key === key);
+    const instance = findUserAvatar(user, option?.key || key, id);
     if (!instance) return '보유하지 않은 아바타입니다.';
-    const option = getAvatarOptionsForCard(user, card).find(entry => entry.name == key);
     if (!option) return '이 카드에 적용할 수 없는 아바타입니다.';
     if (!option.starOk) return (option.requireStar + 1) + '성 이상 카드에만 장착할 수 있습니다.';
-    card.skin = key;
+    card.skin = option.key;
     card.avatarId = instance.id;
-    if (typeof card.statSkin == 'string' && card.statSkin.trim() == key) { delete card.statSkin; delete card.statAvatarId; }
+    if (typeof card.statSkin == 'string' && card.statSkin.trim() == option.key) { delete card.statSkin; delete card.statAvatarId; }
     return null;
 }
 
@@ -2826,17 +2835,17 @@ function applyAvatarStatsOnCard(user, card, name, id) {
         delete card.statAvatarId;
         return null;
     }
-    const instance = findUserAvatar(user, key, id);
+    const option = getAvatarOptionsForCard(user, card).find(entry => entry.name === key || entry.key === key);
+    const instance = findUserAvatar(user, option?.key || key, id);
     if (!instance) return '보유하지 않은 아바타입니다.';
-    const option = getAvatarOptionsForCard(user, card).find(entry => entry.name == key);
     if (!option) return '이 카드에 적용할 수 없는 아바타입니다.';
     if (!option.starOk) return (option.requireStar + 1) + '성 이상 카드에만 적용할 수 있습니다.';
-    if (typeof card.skin == 'string' && card.skin.trim() == key && (!card.avatarId || card.avatarId === instance.id)) {
+    if (typeof card.skin == 'string' && card.skin.trim() == option.key && (!card.avatarId || card.avatarId === instance.id)) {
         delete card.statSkin; // 장착 중인 아바타는 이미 스탯이 적용된다
         delete card.statAvatarId;
         return null;
     }
-    card.statSkin = key;
+    card.statSkin = option.key;
     card.statAvatarId = instance.id;
     return null;
 }
@@ -2851,7 +2860,7 @@ function migrateUserToAvatarSystem(user) {
     getUserAvatars(user);
     items.forEach((item, itemId) => {
         if (!item || !item.fashion) return;
-        if (!fashions.some(fashion => fashion && fashion.name == item.fashion && fashion.exclusive === true)) return;
+        if (!fashions.some(fashion => fashion && avatarKey(fashion) == item.fashion && fashion.exclusive === true)) return;
         const count = getInventoryItemCount(user, itemId);
         if (count > 0) {
             unlockAvatar(user, item.fashion, 0);
@@ -15928,9 +15937,10 @@ function describeMailGift(gift) {
         return { type: 'title', titleId: gift.titleId, name, label: '🏅 칭호 「' + name + '」' };
     }
     if (gift.type == 'avatar') {
-        const name = String(gift.name || '알 수 없는 아바타');
-        const grade = getAvatarGradeByName(name);
-        return { type: 'avatar', avatarName: name, grade: grade || '일반', name: name + ' 아바타', label: '🧥 ' + name + ' 아바타' + (grade && grade != '일반' ? ' [' + grade + ']' : '') };
+        const key = avatarKey(gift);
+        const name = getFashionData().find(f => f && avatarKey(f) === key)?.name || gift.name || '알 수 없는 아바타';
+        const grade = getAvatarGradeByName(key);
+        return { type: 'avatar', avatarName: key, grade: grade || '일반', name: name + ' 아바타', label: '🧥 ' + name + ' 아바타' + (grade && grade != '일반' ? ' [' + grade + ']' : '') };
     }
     return null;
 }
@@ -16052,7 +16062,7 @@ async function claimMailGifts(user, id) {
         else if (g.type == 'card' && g.card) { user.inventory.card.push(structuredClone(g.card)); const d = describeMailGift(g); lines.push(d ? d.label : '캐릭터 카드'); }
         else if (g.type == 'item') { lines.push(...formatItemReward(grantItemReward(user, Number(g.id), Number(g.count || 0)))); }
         else if (g.type == 'title') { const t = getTitleById(g.titleId); const first = unlockTitle(user, g.titleId); lines.push('🏅 칭호 「' + (t ? t.name : g.titleId) + '」' + (first ? '' : ' (이미 보유)')); }
-        else if (g.type == 'avatar') { unlockAvatar(user, g.name, Number(g.trades || 0), g); lines.push('🧥 ' + String(g.name) + ' 아바타'); }
+        else if (g.type == 'avatar') { unlockAvatar(user, avatarKey(g), Number(g.trades || 0), g); lines.push('🧥 ' + describeMailGift(g).name); }
     });
     e.claimed = true;
     if (!e.read) { e.read = true; e.readAt = Date.now(); }
@@ -18582,6 +18592,7 @@ module.exports = {
     markPetTraded,
     formatUserCard,
     getFashionData,
+    avatarKey,
     getCardFashion,
     getUserAvatars,
     findUserAvatar,

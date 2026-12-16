@@ -24,7 +24,7 @@ function createGamePresentation({ inventories, card, itemAssets, rpg }) {
                 iconUrl: entry.iconUrl || entry.imageUrl, frameUrl: entry.frameUrl, count: kind === 'items' ? entry.count : 1 });
         }));
         for (const [key, name] of Object.entries(currencies)) entries.push({ key, kind: 'currency', name, count: Number(user[key] || 0) });
-        (user.avatars || []).forEach(avatar => entries.push({ key: 'avatar:' + avatar.name, kind: '아바타', name: avatar.name, count: 1 }));
+        (user.avatars || []).forEach(avatar => entries.push({ key: 'avatar:' + (avatar.key || avatar.name), kind: '아바타', name: avatar.name, count: 1 }));
         (user.titles || []).forEach(id => { const title = rpg.getTitleById(id); entries.push({ key: 'title:' + id, kind: '칭호', name: title?.name || '칭호', count: 1 }); });
         return { entries, level: Number(user.level || 1), hp: Number(user.hp || 0), mp: Number(user.mp || 0),
             exp: Number(user.exp || 0), mainCard: user.main_card && card(user.main_card, user),

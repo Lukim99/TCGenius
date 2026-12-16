@@ -51,6 +51,9 @@ before(async () => {
     httpUser = makeUser();
     webUsers.set(httpUser.name, httpUser);
     rpg.getRPGUserByName = async name => webUsers.get(name) || null;
+    rpg.getUserByPrimaryId = async id => [...webUsers.values()].find(user => user.id === id) || null;
+    rpg.ensureCharacterAccount = async user => user;
+    rpg.getCharacterStore = () => ({ accountFor: user => ({ id: 'account:' + user.id, activeCharacterId: user.id, selectionRevision: 0 }) });
     process.env.ADMIN_SESSION_SECRET = 'unique-isolated-test'; process.env.PORT = '0';
     http = require('../server')();
     await new Promise(resolve => http.on('listening', resolve));

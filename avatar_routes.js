@@ -9,15 +9,18 @@ function registerAvatarRoutes(server, deps) {
         return fashion ? uiImage('유니크아바타/전신/' + characters[fashion.primary_card[0]].name + '.png') : null;
     };
     const view = (avatar, characterId) => {
-        const display = assets(avatar.name);
-        const fashion = rpg.getFashionData().find(f => f.name === avatar.name && f.primary_card?.includes(characterId));
-        return { ...avatar, ...display, imageUrl: Number.isInteger(characterId)
+        const key = rpg.avatarKey(avatar);
+        const display = assets(key);
+        const fashion = rpg.getFashionData().find(f => rpg.avatarKey(f) === key && (characterId == null || f.primary_card?.includes(characterId)));
+        return { ...avatar, ...display, name: fashion?.name || avatar.name,
+            characterName: fashion?.key ? characters[fashion.primary_card[0]].name : undefined,
+            imageUrl: Number.isInteger(characterId)
             ? cardImage({ id: characterId, star: 6, type: fashion?.type === '전직' ? '전직' : '일반', skin: avatar.name }, {}) : display.imageUrl || display.iconUrl,
-            portraitUrl: portrait(avatar.name), remainingTrades: rpg.getAvatarGradeByName(avatar.name) === '유니크' ? Math.max(0, 3 - Number(avatar.trades || 0)) : null };
+            portraitUrl: portrait(avatar.name), remainingTrades: display.grade === '유니크' ? Math.max(0, 3 - Number(avatar.trades || 0)) : null };
     };
     function state(user) {
-        const avatars = rpg.getUserAvatars(user).filter(entry => rpg.getAvatarGradeByName(entry.name)).map(entry => ({ ...view(entry),
-            equipped: [user.main_card, ...(user.card_slot || []), ...(user.inventory?.card || [])].some(card => card?.avatarId === entry.id || card?.statAvatarId === entry.id || (!card?.avatarId && card?.skin === entry.name) || (!card?.statAvatarId && card?.statSkin === entry.name)) }));
+        const avatars = rpg.getUserAvatars(user).filter(entry => rpg.getAvatarGradeByName(rpg.avatarKey(entry))).map(entry => ({ ...view(entry),
+            equipped: [user.main_card, ...(user.card_slot || []), ...(user.inventory?.card || [])].some(card => card?.avatarId === entry.id || card?.statAvatarId === entry.id || (!card?.avatarId && card?.skin === rpg.avatarKey(entry)) || (!card?.statAvatarId && card?.statSkin === rpg.avatarKey(entry))) }));
         const items = rpg.getDataCache('Item', []);
         return { version: unique.version(user), avatars, attempts: Number(user.avatarSynthesisFailures || 0), guaranteedAt: 15,
             blockedReason: blocked(user), options: unique.OPTIONS.map(({ id, label }) => ({ id, label })),

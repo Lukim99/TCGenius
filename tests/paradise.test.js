@@ -55,6 +55,9 @@ DynamoDBDocumentClient.prototype.send = async command => {
     throw new Error('Unexpected isolated DB command: ' + type + '/' + input.TableName);
 };
 const rpg = require('../rpgenius');
+// 이 파일의 단일 유저 DB는 계정 분리를 다루지 않는다. 세션은 같은 테스트 캐릭터에 고정한다.
+rpg.ensureCharacterAccount = async user => user;
+rpg.getCharacterStore = () => ({ accountFor: () => ({ id: 'account:' + account.id, activeCharacterId: account.id, selectionRevision: 0 }) });
 const corridor = require('../paradise');
 let listener, base;
 before(async () => {
@@ -636,10 +639,10 @@ test('지옥 12종 보상은 지정 가중치 경계를 지키고 중복 없이 
     const user = await env.user(); env.hell.enter(user, env.hell.KEYS[0].name, () => .99);
     user.paradise.clearedFloor = 100; user.paradise.bonusChests = 1; user.paradise.richChests = 1;
     env.hell.finish(user, 'cleared', () => .999);
-    assert.equal(user.paradise.chests.length, 5);
-    assert.equal(new Set(user.paradise.chests.map(chest => chest.category)).size, 5);
-    assert.equal(new Set(user.paradise.chests.map(chest => chest.id)).size, 5);
-    assert.equal(user.paradise.chests[4].stones, 330); assert.equal(user.paradise.opensRemaining, 1);
+    assert.equal(user.paradise.chests.length, 4);
+    assert.equal(new Set(user.paradise.chests.map(chest => chest.category)).size, 4);
+    assert.equal(new Set(user.paradise.chests.map(chest => chest.id)).size, 4);
+    assert.equal(user.paradise.chests[3].stones, 330); assert.equal(user.paradise.opensRemaining, 1);
     await user.save(); const view = (await request('/api/paradise')).data;
     assert.ok(view.run.chests.every(chest => !chest.loot && chest.categoryName && chest.rewardText && Object.hasOwn(chest, 'iconUrl') && Object.hasOwn(chest, 'stonesIconUrl')));
     const snapshot = structuredClone(user.paradise.chests);
@@ -769,8 +772,8 @@ test('지옥 11의 배수에는 제단만 나오고 40/20/20/20 구간 및 추�
         else {
             assert.equal(user.paradise.phase, 'chests');
             assert.equal(user.paradise.opensRemaining, 1);
-            assert.equal(user.paradise.chests.length, expected === 'rocket' ? 3 : 4);
-            if (expected === 'rich') assert.equal(user.paradise.chests.at(-1).rich, true);
+            assert.equal(user.paradise.chests.length, expected === 'chest' ? 4 : 3);
+            assert.equal(user.paradise.chests.filter(chest => chest.rich).length, expected === 'rich' ? 1 : 0);
         }
     }
 });
@@ -828,14 +831,27 @@ test('풍요로운 황금 주머니·검은 불 상자도 강화석만 3배 지�
     }
 });
 
-test('제단 추가 상자는 후보만 늘리고 1개만 개봉하며 풍요 보상은 재접속·재전송에도 한 번 지급한다', async t => {
-    const rows = require('../paradise_hell_content').INITIAL_CONFIG.rewards.filter(row => ['fragment','goldPouch','heavenTicket','blackFlame','key'].includes(row.id)).sort((a,b) => a.id === 'fragment' ? -1 : b.id === 'fragment' ? 1 : 0);
+test('풍요 확정은 후보를 늘리지 않고 누적되며 남은 후보는 기본 확률로 풍요를 뽑는다', async t => {
+    const env = setupHell(t);
+    for (const [richChests, roll, expected] of [[2, .99, 2], [2, .09, 3], [4, .99, 3]]) {
+        const user = await env.user();
+        env.hell.enter(user, env.hell.KEYS[0].name, () => .99);
+        Object.assign(user.paradise, { clearedFloor: 44, richChests });
+        env.hell.finish(user, 'retired', () => roll);
+        assert.equal(user.paradise.chests.length, 3);
+        assert.equal(user.paradise.chests.filter(c => c.rich).length, expected);
+        assert.equal(user.paradise.opensRemaining, 1);
+    }
+});
+
+test('상자 추가와 풍요 확정을 함께 받아도 개봉은 한 번이며 재접속과 재전송 시 중복 지급하지 않는다', async t => {
+    const rows = require('../paradise_hell_content').INITIAL_CONFIG.rewards.filter(row => ['fragment','goldPouch','heavenTicket','blackFlame'].includes(row.id)).sort((a,b) => a.id === 'fragment' ? -1 : b.id === 'fragment' ? 1 : 0);
     const env = setupHell(t, rows), user = await env.user(); env.hell.enter(user, env.hell.KEYS[0].name, () => .99);
     Object.assign(user.paradise, { clearedFloor: 30, bonusChests: 1, richChests: 1 }); env.hell.finish(user, 'cleared', () => .99); await user.save();
     let state = (await request('/api/paradise')).data;
-    assert.equal(state.run.chests.length, 5); assert.equal(state.run.opensRemaining, 1); assert.ok(state.run.chests.every(chest => !Object.hasOwn(chest, 'loot')));
-    assert.equal(state.run.chests[4].rich, true); assert.equal(state.run.chests[4].stones, 120);
-    const body = { ...bodyFor(state), chest: state.run.chests[4].id };
+    assert.equal(state.run.chests.length, 4); assert.equal(state.run.opensRemaining, 1); assert.ok(state.run.chests.every(chest => !Object.hasOwn(chest, 'loot')));
+    assert.equal(state.run.chests[3].rich, true); assert.equal(state.run.chests[3].stones, 120);
+    const body = { ...bodyFor(state), chest: state.run.chests[3].id };
     const results = await Promise.all([request('/api/paradise/chest', body), request('/api/paradise/chest', body)]);
     assert.ok(results.every(r => r.status === 200), JSON.stringify(results)); state = (await request('/api/paradise')).data;
     assert.equal(results[0].data.reveal.kind, 'rewards');

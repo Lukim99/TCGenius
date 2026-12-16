@@ -91,7 +91,7 @@ function altar(user, random = Math.random) {
     if (roll < .4) { run.bonusChests++; run.altarResult = { id: 'chest', name: '상자 개수 +1' }; }
     else if (roll < .6) { run.dropsRemaining++; run.altarResult = { id: 'drop', name: '낙하 횟수 +1' }; }
     else if (roll < .8) { run.rocketJump = true; run.altarResult = { id: 'rocket', name: '로켓 점프' }; }
-    else { run.richChests++; run.altarResult = { id: 'rich', name: '풍요로운 상자 +1' }; }
+    else { run.richChests++; run.altarResult = { id: 'rich', name: '풍요로운 상자 1개 확정' }; }
     run.altarUsed = true; run.clearedFloor = run.floor;
     return { message: run.altarResult.name };
 }
@@ -145,7 +145,7 @@ function finish(user, outcome = 'retired', random = Math.random) {
     const chests = [];
     if (run.clearedFloor > 0) {
         const pool = run.rewardTable.filter(reward => (reward.weight ?? 1) > 0);
-        const count = Math.min(pool.length, 3 + run.bonusChests + run.richChests);
+        const count = Math.min(pool.length, 3 + run.bonusChests);
         const richStart = count - Math.min(run.richChests, count);
         for (let i = 0; i < count; i++) {
             const reward = rollReward(pool, random);

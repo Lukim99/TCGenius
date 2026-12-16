@@ -80,8 +80,10 @@
         }
         if (kind === 'avatar') {
             const grade = entry.grade || '일반', color = grade === '한정' ? '#ff6b6b' : grade === '유니크' ? '#b77cff' : grade === '프레스티지' ? '#facc15' : '#ff9ccf';
-            return { kind, kindLabel: '아바타', title: (entry.name || '') + ' 아바타', art: { iconUrl: entry.iconUrl || entry.imageUrl, frameUrl: entry.iconUrl ? entry.frameUrl : null }, accent: color, tag: '아바타',
-                chips: [{ text: '아바타', color: DIM }, { text: grade, color }].concat(grade === '한정' ? [{ text: '재거래 불가', color: WARN }] : []), lines: [], fx: { code: FX.glass, strength: .5, hue: hueOf(color) } };
+            const target = entry.name?.startsWith('2026X-MAS ') ? entry.name.slice('2026X-MAS '.length) : '';
+            const tag = target ? target + ' 전용' : '아바타';
+            return { kind, kindLabel: '아바타', title: (target ? '2026X-MAS' : entry.name || '') + ' 아바타', art: { iconUrl: entry.iconUrl || entry.imageUrl, frameUrl: entry.iconUrl ? entry.frameUrl : null }, accent: color, tag,
+                chips: [{ text: tag, color: target ? color : DIM }, { text: grade, color }].concat(grade === '한정' ? [{ text: '재거래 불가', color: WARN }] : []), lines: [], fx: { code: FX.glass, strength: .5, hue: hueOf(color) } };
         }
         if (CURRENCY[kind]) {
             const c = CURRENCY[kind];
