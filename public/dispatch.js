@@ -48,7 +48,7 @@
         if (state && !started && data.serverTime < state.serverTime) return; // 늦게 도착한 옛 응답
         state = data; offset = data.serverTime - Date.now(); refreshAt = 0; error('');
         const run = data.run;
-        if (started && run) enqueue('depart', run);
+        if (started && run?.status === 'active') enqueue('depart', run);
         if (run && run.status === 'completed' && load(characterKey(SEEN_KEY)) !== run.id && load(SEEN_KEY) !== run.id) {
             // 귀환 연출은 서버가 완료를 알려 준 파견마다 한 번만 보여 준다.
             save(characterKey(SEEN_KEY), run.id);
@@ -68,30 +68,34 @@
         }
     }
 
-    async function start(destination) {
+    function start(destination) {
         if (busy || !state) return;
         if (pending && pending.destination !== destination) return;
         pending ||= { destination, requestId: crypto.randomUUID(), previousId: state.run?.id || null };
+        return submit('start', pending);
+    }
+
+    async function submit(action, request) {
+        const turn = generation, starting = action === 'start';
         busy = true; fetchToken++; error(''); renderButtons();
-        const turn = generation, request = pending;
         try {
-            const data = await postApi('/api/dispatch/start', request);
+            const data = await postApi('/api/dispatch/' + action, request);
             pending = null;
-            if (root && turn === generation) receive(data, !!data.run && data.run.id !== request.previousId);
+            if (root && turn === generation) receive(data, starting && data.run?.id === request.requestId);
         } catch (e) {
             if (root && turn === generation) {
                 if (e.status && e.status < 500) pending = null;
-                // 응답만 잃은 경우를 새 구매 없이 확인한다.
+                // 응답만 잃은 경우에는 같은 파견의 처리 결과를 다시 조회한다.
                 try {
                     const data = await api('/api/dispatch');
-                    const arrived = !!data.run && data.run.id === request.requestId;
-                    if (arrived) pending = null;
-                    else if (!data.run || data.run.id === request.previousId) { /* 같은 요청으로 다시 시도할 수 있게 둔다. */ }
-                    else pending = null;
-                    if (turn === generation) receive(data, arrived);
+                    if (turn !== generation) return;
+                    const arrived = starting ? data.run?.id === request.requestId
+                        : data.run?.id === request.runId && data.run.status === 'canceled';
+                    if (arrived || data.run && data.run.id !== request.previousId) pending = null;
+                    receive(data, starting && arrived);
                     if (arrived) return;
                 } catch (_) { /* 연결이 돌아오면 같은 요청을 다시 보낼 수 있다. */ }
-                error(e.message); sfx('deny', .3);
+                if (turn === generation) { error(e.message); sfx('deny', .3); }
             }
         } finally {
             busy = false;
@@ -102,6 +106,11 @@
 
     function renderButtons() {
         if (!root || !state) return;
+        const confirm = root.querySelector('.dispatch-confirm');
+        if (confirm) {
+            confirm.closest('fieldset').disabled = busy;
+            confirm.textContent = busy ? '취소 중' : '취소 확정';
+        }
         const fieldSelect = root.querySelector('.dispatch-field');
         if (fieldSelect) fieldSelect.disabled = busy || !!pending;
         root.querySelectorAll('[data-dispatch]').forEach(node => {
@@ -118,6 +127,8 @@
         if (shown?.status === 'active') {
             const left = Math.max(0, shown.endsAt - now()), label = root.querySelector('.dispatch-clock');
             if (label) label.textContent = left > 0 ? time(left) : '귀환 처리 중';
+            const actions = root.querySelector('.dispatch-actions');
+            if (actions) actions.disabled = busy || !left;
             root.style.setProperty('--p', Math.min(100, 100 * (1 - left / Math.max(1, shown.endsAt - shown.startedAt))).toFixed(2));
         }
         const run = state.run;
@@ -162,6 +173,21 @@
         return box;
     }
 
+    function cancelButton(run, destination) {
+        return button('파견 취소', () => {
+            if (cineSkip) cineSkip();
+            if (busy || run.endsAt <= now() || state.run?.id !== run.id || state.run.status !== 'active') return;
+            const note = root.querySelector('.dispatch-note'), actions = root.querySelector('.dispatch-actions');
+            note.textContent = '취소하면 보상을 받을 수 없고 ' + destination.ticket + ' ' + fmt(destination.cost) + '장은 반환되지 않습니다.'
+                + (run.floor ? ' 천상 랭킹에도 기록되지 않습니다.' : '');
+            const keep = button('파견 유지', () => { render(true); root.querySelector('.dispatch-cancel')?.focus(); }, 'dispatch-switch');
+            actions.replaceChildren(keep, button('취소 확정', () => {
+                if (!busy && run.endsAt > now()) submit('cancel', { runId: run.id });
+            }, 'dispatch-cancel dispatch-confirm'));
+            keep.focus();
+        }, 'dispatch-cancel');
+    }
+
     function report(run) {
         const destination = destinationOf(run.destination), active = run.status === 'active';
         const box = el('section', 'dispatch-report ' + (active ? 'is-active' : 'is-complete') + (!active && fresh ? ' is-fresh' : '')), copy = el('div', 'dispatch-report-copy');
@@ -170,8 +196,11 @@
         copy.append(owner, el('h2', '', destination.field || destination.name));
         if (run.floor) copy.append(el('p', 'dispatch-floor', '천상 ' + fmt(run.floor) + '층'));
         if (active) {
-            copy.append(el('strong', 'dispatch-clock', time(run.endsAt - now())),
-                el('p', 'dispatch-note', '파견 중에는 이 캐릭터를 플레이할 수 없습니다. 다른 캐릭터로 전환할 수 있습니다.'));
+            const note = el('p', 'dispatch-note', '파견 중에는 이 캐릭터를 플레이할 수 없습니다. 다른 캐릭터로 전환할 수 있습니다.');
+            const actions = el('fieldset', 'dispatch-actions');
+            note.setAttribute('aria-live', 'polite');
+            if (!frozen) actions.append(cancelButton(run, destination));
+            copy.append(el('strong', 'dispatch-clock', time(run.endsAt - now())), note, actions);
         } else {
             copy.append(el('p', 'dispatch-note', '보상을 소지품에 지급했습니다.' + (run.floor ? ' 천상 랭킹에 기록되었습니다.' : '')));
             const rewards = el('ul', 'dispatch-rewards');
@@ -250,6 +279,12 @@
             const caption = el('div', 'dispatch-cine-caption');
             caption.append(window.NicknameColors.mark(el('span', '', state.characterName), state.characterName), el('strong', '', destination.field || destination.name), el('em', '', kind === 'depart' ? '출발' : '귀환'));
             layer.append(el('i', 'dispatch-cine-veil'), el('i', 'dispatch-cine-sigil'), marker, caption, el('span', 'dispatch-cine-skip', '눌러서 건너뛰기'));
+            // 헬 파견은 출발 연출보다 빨리 끝나므로 연출 중에도 취소할 수 있게 한다.
+            if (kind === 'depart' && run.endsAt - now() <= DEPART_MS) {
+                const cancel = cancelButton(run, destination);
+                layer.append(cancel);
+                timers.push(setTimeout(() => cancel.remove(), run.endsAt - now()));
+            }
             let done = false;
             const finish = () => {
                 if (done) return; done = true;

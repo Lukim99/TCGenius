@@ -99,6 +99,11 @@ html:has(.dispatch-screen){overflow:hidden}
 .dispatch-report.is-active{position:absolute;left:0;right:0;bottom:0;padding:var(--pad) var(--pad) calc(var(--pad) + env(safe-area-inset-bottom));text-align:center}
 .dispatch-report.is-active .dispatch-report-copy{display:grid;gap:8px;justify-items:center;max-width:640px;margin:0 auto}
 .dispatch-clock{display:block;font-size:clamp(38px,8vmin,76px);font-weight:300;line-height:1.1;letter-spacing:.03em;font-variant-numeric:tabular-nums;color:#ffeec4;text-shadow:0 0 28px rgba(255,214,140,.35),0 2px 14px rgba(0,0,0,.8)}
+.dispatch-actions{display:flex;gap:10px;margin:4px 0 0;padding:0;border:0;min-width:0}
+.dispatch-screen .dispatch-actions button,.dispatch-screen .dispatch-cancel{min-height:44px;padding:8px 22px;font-size:14px}
+.dispatch-screen .dispatch-cancel{border:1px solid rgba(255,161,133,.6);background:rgba(46,19,16,.8);color:#ffbda7}
+.dispatch-screen .dispatch-cancel:hover:enabled,.dispatch-screen .dispatch-confirm{border-color:#ffa98f;background:#792f24;color:#fff2e9}
+.dispatch-actions:disabled{opacity:.5}
 
 /* 귀환 보고 */
 [data-view=done]{--dx:76%;--dy:50%;--ds:min(34vmin,280px)}
@@ -128,6 +133,7 @@ html:has(.dispatch-screen){overflow:hidden}
 .dispatch-cine-caption strong{font-size:clamp(26px,5vmin,48px);font-weight:800;letter-spacing:.06em;line-height:1.25}
 .dispatch-cine-caption em{font-style:normal;font-size:15px;letter-spacing:.5em;margin-right:-.5em;color:var(--gold)}
 .dispatch-cine-skip{position:absolute;right:calc(var(--pad) + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));font-size:12px;color:rgba(255,255,255,.62)}
+.dispatch-cine .dispatch-cancel{position:absolute;left:calc(var(--pad) + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom))}
 .dispatch-cine.depart .dispatch-cine-veil{animation:dispatchGoVeil 2.3s ease both}
 .dispatch-cine.depart .dispatch-cine-sigil{animation:dispatchGoSigil 1.7s cubic-bezier(.5,0,.8,.4) both}
 .dispatch-cine.depart .dispatch-cine-marker{animation:dispatchGoMarker 1.45s cubic-bezier(.6,0,.9,.3) both}
@@ -193,8 +199,9 @@ html:has(.dispatch-screen){overflow:hidden}
 .dispatch-door{padding-top:4px;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
 [data-view=active]{--dx:27%;--dy:56%;--ds:min(56vmin,230px)}
 [data-view=active] .dispatch-main::before{background:linear-gradient(270deg,rgba(7,9,13,.95) 0,rgba(7,9,13,.75) 44%,transparent 74%)}
-.dispatch-report.is-active{left:48%;top:0;display:flex;align-items:center;text-align:left;padding-right:calc(var(--pad) + env(safe-area-inset-right))}
-.dispatch-report.is-active .dispatch-report-copy{justify-items:start;margin:0}
+.dispatch-report.is-active{left:48%;top:0;display:flex;overflow-y:auto;text-align:left;padding:6px calc(var(--pad) + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) var(--pad)}
+.dispatch-report.is-active .dispatch-report-copy{justify-items:start;margin:auto 0;gap:4px}
+.dispatch-report.is-active .dispatch-note{font-size:13px;line-height:1.45}
 [data-view=done]{--dx:80%;--ds:min(44vmin,190px)}
 }
 @media (max-width:520px){

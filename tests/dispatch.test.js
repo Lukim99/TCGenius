@@ -19,6 +19,7 @@ const character = (action, data) => request('/api/characters/' + action, { ...da
 async function reset(id = sandbox.account.id) {
     const user = await rpg.getUserByPrimaryId(id);
     user.level = 200; user.dispatch = null; user.field = null; user.paradise = null; user.fishing = false;
+    user.paradiseWeekly = null;
     user.pendingAction = null; user.pendingFragment = null; user.gold = 1000;
     user.inventory.equipment = []; user.inventory.item = [];
     rpg.addInventoryItem(user, ticketId('헬 초대장'), 100);
@@ -136,6 +137,50 @@ test('중복 출발은 한 번만 소모하고 파견 캐릭터의 플레이를 
     assert.deepEqual((await rpg.getUserByPrimaryId(user.id)).inventory.equipment, equipment);
 });
 
+test('파견 취소는 즉시 플레이를 허용하고 중복 요청이나 만료 후에도 입장권·보상·랭킹을 변경하지 않는다', async () => {
+    const user = await reset(), body = bodyFor(user, 'heaven');
+    const { run } = (await request('/api/dispatch/start', body)).data;
+    const cancel = () => request('/api/dispatch/cancel', { runId: run.id });
+    assert.equal((await request('/api/dispatch/cancel', { runId: run.id }, '')).status, 401);
+    assert.equal((await request('/api/dispatch/cancel', {})).status, 409);
+    const results = await Promise.all([cancel(), cancel()]);
+    for (const result of results) {
+        assert.equal(result.status, 200);
+        assert.equal(result.data.run.status, 'canceled');
+        assert.equal(result.data.destinations.find(dest => dest.id === 'heaven').blocked, null);
+    }
+    assert.equal((await request('/api/me')).data.dispatching, false);
+    assert.equal((await request('/api/dispatch/start', body)).data.run.status, 'canceled');
+    await dispatch.settleDue(run.endsAt);
+    const saved = await rpg.getUserByPrimaryId(user.id);
+    assert.equal(saved.gold, user.gold);
+    assert.deepEqual(saved.paradiseWeekly, user.paradiseWeekly);
+    assert.equal(rpg.getInventoryItemCount(saved, ticketId(corridor.TICKET)), 4);
+
+    const next = await request('/api/dispatch/start', bodyFor(saved, 'hell'));
+    assert.equal(next.status, 200);
+    assert.equal((await cancel()).status, 409);
+    assert.equal((await request('/api/dispatch/cancel', { runId: next.data.run.id })).status, 200);
+    const returned = await dispatch.complete(user.id, next.data.run.endsAt);
+    assert.equal(returned.dispatch.status, 'canceled');
+    assert.equal(rpg.getInventoryItemCount(returned, ticketId('헬 초대장')), 70);
+    assert.deepEqual(returned.inventory.equipment, []);
+});
+
+test('귀환 시간이 지난 파견은 취소 요청이 먼저 와도 한 번만 정상 정산한다', async () => {
+    const user = await reset();
+    await dispatch.start(user, bodyFor(user, 'heaven'));
+    user.dispatch.endsAt = Date.now() - 1;
+    await rpg.getCharacterStore().commit([user]);
+    const cancel = () => request('/api/dispatch/cancel', { runId: user.dispatch.id });
+    assert.equal((await cancel()).status, 409);
+    assert.equal((await cancel()).status, 409);
+    const saved = await rpg.getUserByPrimaryId(user.id);
+    assert.equal(saved.dispatch.status, 'completed');
+    assert.equal(saved.gold, user.gold + user.dispatch.floor * 100);
+    assert.equal(saved.paradiseWeekly.reachedAt, user.dispatch.endsAt);
+});
+
 test('직접 클리어의 추가 장비에 드랍 보너스를 적용하고 파견은 10%로 고정한다', async () => {
     const user = await reset();
     user.blessings = { rukim: Date.now() + 60000 };
@@ -157,6 +202,7 @@ test('캐릭터마다 파견하며 전환 뒤에도 원래 캐릭터의 보상�
     await dispatch.start(first, bodyFor(first, 'heaven'));
     assert.equal((await character('select', { id: altId })).status, 200);
     assert.equal((await request('/api/dispatch/start', bodyFor(other, 'hell'))).status, 200);
+    assert.equal((await request('/api/dispatch/cancel', { runId: first.dispatch.id })).status, 409);
     assert.equal((await request('/api/characters')).data.characters.filter(row => row.dispatch?.status === 'active').length, 2);
     assert.equal((await character('select', { id: first.id })).status, 200);
     const saved = await rpg.getUserByPrimaryId(first.id);

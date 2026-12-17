@@ -67,6 +67,19 @@ async function start(user, body) {
     await rpg().commitProtectedUserChange(user, ['dispatch', 'inventory', 'boundItems']);
 }
 
+async function cancel(user, body) {
+    const run = user.dispatch;
+    if (!body.runId || run?.id !== body.runId) fail('파견 상태가 바뀌었습니다. 화면을 다시 열어주세요.', 409);
+    if (run.status === 'canceled') return;
+    const now = Date.now();
+    if (!active(user) || run.endsAt <= now) fail('이미 귀환한 파견입니다.', 409);
+    // 출발 요청이 뒤늦게 재전송돼도 입장권을 다시 쓰지 않도록 파견 번호를 보존한다.
+    run.status = 'canceled';
+    run.canceledAt = now;
+    delete run.rewards;
+    await rpg().commitProtectedUserChange(user, ['dispatch']);
+}
+
 async function complete(id, now = Date.now()) {
     const seed = await rpg().getUserByPrimaryId(id);
     if (!active(seed) || seed.dispatch.endsAt > now) return seed;
@@ -133,19 +146,21 @@ function registerDispatchRoutes(server, { requireUser, itemIcon, rewardView }) {
             res.json(state(await complete(user.id)));
         } catch (error) { next(error); }
     });
-    server.post('/api/dispatch/start', requireUser, async (req, res) => {
+    const handle = (action, failure) => async (req, res) => {
         try {
             const seed = await rpg().getRPGUserByName(req.session.name);
             await rpg().enqueueFieldAction(seed, async () => {
                 const user = await complete(seed.id);
-                await start(user, req.body || {});
+                await action(user, req.body || {});
                 res.json(state(user));
             });
         } catch (error) {
-            if (!error.status) console.error('[dispatch start]', error.message);
-            res.status(error.status || 503).json({ error: error.status ? error.message : '출발 저장을 확인하지 못했습니다. 같은 요청으로 재시도해주세요.', retryable: !error.status });
+            if (!error.status) console.error('[dispatch ' + action.name + ']', error.message);
+            res.status(error.status || 503).json({ error: error.status ? error.message : failure, retryable: !error.status });
         }
-    });
+    };
+    server.post('/api/dispatch/start', requireUser, handle(start, '출발 저장을 확인하지 못했습니다. 같은 요청으로 재시도해주세요.'));
+    server.post('/api/dispatch/cancel', requireUser, handle(cancel, '파견 취소를 확인하지 못했습니다. 다시 시도해주세요.'));
     startScheduler();
 }
 
