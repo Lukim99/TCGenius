@@ -18,12 +18,7 @@ const ARMOR_HP_UPGRADE_RATIOS = [
     0.636147, 0.793805, 0.973745, 1.250456, 1.522702
 ];
 
-const MAIN_CARD_IDS = {
-    '빵귤': 0, '뭔마': 1, '글렌첵': 2, '오버라이드': 3,
-    '일레이나': 4, '진필규': 5, '켄시': 6, '제우스': 7,
-    '타이란트': 8, '마쉐비': 9, '딜러장': 10, '이익태': 11,
-    '안성재': 12, '흠시원': 13, '일리온': 14, '워뇨띠': 15, '키노': 16, '에휴에요': 17
-};
+const MAIN_CARD_IDS = Object.fromEntries(require('./DB/RPGenius/CharacterCards.json').map((card, id) => [card.name, id]));
 
 function weapon(name, atk, desc, owner, upgradeBase = atk) {
     return {

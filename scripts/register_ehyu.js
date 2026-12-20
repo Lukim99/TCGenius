@@ -8,12 +8,12 @@ const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
 const { DynamoDBDocumentClient, GetCommand, TransactWriteCommand } = require('@aws-sdk/lib-dynamodb');
 const { newShopItemId, validateShopCatalog } = require('../shop_catalog');
 const { CARD_ID } = require('../ehyu');
+const { registerCharacterStone } = require('./init_character_stone_pouch');
 const weapons = require('../transcend_equipment').definitions.weapon;
 const orbs = require('../DB/RPGenius/Orb.json').orbs.filter(orb => orb.series === 'TIME PRISON');
 const card = (card_type, display_star) => ({ type: '캐릭터카드', card_type, display_star, card_id: CARD_ID, count: 1 });
 const choiceName = '에휴에요 스타터 카드 선택팩';
 const randomName = 'TIME PRISON 랜덤 보주';
-const stoneName = '에휴에요 캐릭터 변환석';
 
 function prepare(before, publish = false) {
     const after = structuredClone(before);
@@ -36,7 +36,7 @@ function prepare(before, publish = false) {
         desc: '에휴에요 전용 보조장비. 공격력 +110~200, 스킬 공격 피해 +5~10%, 최대 HP +500~1500.'
     }) };
     add(Fashion, { name: '캔디팝', primary_card: [CARD_ID], requireStar: 6, option: { stat: { atk: 80, hp: 1000 }, plusStat: {} } });
-    add(Item, { name: stoneName, type: '사용', use: '변환', charId: CARD_ID, no_trade: true, accountScope: 'account', desc: '지정한 캐릭터 카드의 캐릭터를 에휴에요로 변환한다.' });
+    const stoneName = registerCharacterStone(Item, CARD_ID);
     add(Item, { name: choiceName, type: '사용', use: '카드선택', no_trade: true, accountScope: 'account',
         desc: '사용한 캐릭터에게 에휴에요 카드 1장을 지급합니다.\n9성 광폭, 9성 각성, 제타 전직, 제타 일반 중 선택',
         choices: [card('광폭', 9), card('각성', 9), card('전직', 10), card('일반', 10)] });

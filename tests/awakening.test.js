@@ -461,7 +461,17 @@ test('등급별 각성 변환석은 등급 제한을 웹 선택과 실제 변환
     }
 });
 
-test('지정 변환석 14종은 모든 각성 등급과 스펙터 상태를 유지하고 같은 캐릭터는 제외한다', async () => {
+test('모든 캐릭터가 지정 변환석과 주머니 선택지에 한 번씩 연결된다', () => {
+    const catalog = require('../DB/RPGenius/Item.json');
+    const pouch = catalog.find(item => item?.name === '지정 캐릭터 변환석 주머니');
+    for (const [charId, character] of characters.entries()) {
+        const stones = catalog.filter(item => item?.use === '변환' && item.charId === charId);
+        assert.equal(stones.length, 1, character.name);
+        assert.equal(pouch.choices.filter(choice => catalog[choice.id] === stones[0]).length, 1, character.name);
+    }
+});
+
+test('지정 변환석은 모든 각성 등급과 스펙터 상태를 유지하고 같은 캐릭터는 제외한다', async () => {
     for (const stone of items.filter(i => i.use === '변환')) for (let star = 4; star <= 11; star++) {
         const u = user('빵귤');
         const source = stone.charId === 0 ? '뭔마' : '빵귤';

@@ -1107,6 +1107,22 @@ test('TCG 추가 발동은 보호막 금지와 회복 금지를 우회하지 않
     }
 });
 
+test('에휴에요 신규 등록은 실제 변환석 번호만 주머니에 추가하고 기존 선택지와 수량을 보존한다', () => {
+    const base = structuredClone(catalog);
+    const pouch = items => items.find(item => item?.name === '지정 캐릭터 변환석 주머니');
+    const stone = item => item?.use === '변환' && item.charId === 17;
+    const oldId = base.Item.findIndex(stone);
+    base.Item[oldId] = { name: '기존 운영 아이템' };
+    pouch(base.Item).choices = [{ id: 230, count: 3 }];
+    const next = prepare(base);
+    const id = next.Item.findIndex(stone);
+    assert.ok(id >= base.Item.length);
+    assert.deepEqual(pouch(next.Item).choices, [{ id: 230, count: 3 }, { id, count: 1 }]);
+    assert.deepEqual(prepare(next).Item, next.Item);
+    pouch(base.Item).choices = [];
+    assert.throws(() => prepare(base), /주머니/);
+});
+
 test('에휴에요 출시 상품 4종의 구매 한도, 지급, 카드 선택과 중복 요청', async () => {
     assert.deepEqual(prepare(release, true), release);
     const products = release.Shop.패키지.filter(p => p.contentKey === 'ehyu-release');
@@ -1182,4 +1198,34 @@ test('TIME PRISON 18종 신발 제한, AI 보주 4.5% 적용과 보주 3개 합�
     const fused = await post('/api/orb-fusion', body);
     assert.equal(fused.status, 200, fused.data.error);
     assert.equal((await post('/api/orb-fusion', body)).data.result.name, fused.data.result.name);
+});
+
+test('지정 캐릭터 변환석 주머니에서 에휴에요를 한 번만 지급하고 광폭 카드의 등급을 유지한다', async () => {
+    const pouch = itemId('지정 캐릭터 변환석 주머니'), stone = itemId('에휴에요 캐릭터 변환석');
+    let u = await resetWebCards([{ id: 0, star: 8, type: '광폭' }]);
+    rpg.addInventoryItem(u, pouch, 1);
+    await u.save();
+    const endpoint = '/api/inventory/items/' + pouch;
+    const { detail } = await (await fetch(base + endpoint + '/detail', { headers: { Cookie: cookie } })).json();
+    const option = detail.choiceOptions.find(o => o.displayName === '에휴에요');
+    assert.equal(option.itemId, stone);
+    const portrait = await fetch(base + option.imageUrl, { headers: { Cookie: cookie } });
+    assert.equal(portrait.status, 200);
+    assert.match(portrait.headers.get('content-type'), /^image\/png/);
+    await portrait.arrayBuffer();
+    const choose = () => post(endpoint + '/choose', { itemId: stone, version: detail.choiceVersion });
+    const received = await choose();
+    assert.equal(received.status, 200, received.data.error);
+    assert.deepEqual(await choose(), received);
+    u = await rpg.getRPGUserByName(seed.name);
+    assert.equal(rpg.getInventoryItemCount(u, pouch), 0);
+    assert.equal(rpg.getInventoryItemCount(u, stone), 1);
+    const used = await post('/api/inventory/items/' + stone + '/use', { count: 1 });
+    assert.equal(used.status, 200, used.data.error);
+    const converted = await post('/api/inventory/item-use/resolve', { choice: used.data.pending.options[0].value });
+    assert.equal(converted.status, 200, converted.data.error);
+    assert.equal(converted.data.result.target.after.name, '에휴에요');
+    u = await rpg.getRPGUserByName(seed.name);
+    assert.deepEqual(u.inventory.card.map(c => [c.id, c.star, c.type]), [[17, 8, '광폭']]);
+    assert.equal(rpg.getInventoryItemCount(u, stone), 0);
 });

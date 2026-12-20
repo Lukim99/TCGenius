@@ -8,6 +8,7 @@ const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
 const { DynamoDBDocumentClient, GetCommand, TransactWriteCommand } = require('@aws-sdk/lib-dynamodb');
 const { newShopItemId } = require('../shop_catalog');
 const transcend = require('../transcend_equipment');
+const { linkCharacterStone } = require('./init_character_stone_pouch');
 
 const itemDefinitions = [
     { name: '워뇨띠 캐릭터 변환석', type: '사용', use: '변환', charId: 15, no_trade: true, desc: '지정한 캐릭터 카드의 캐릭터를 워뇨띠로 변환한다.' },
@@ -39,12 +40,7 @@ function prepare(before) {
         || !Array.isArray(before.Fashion) || !Array.isArray(before.Shop?.['아바타']) || !Array.isArray(before.Shop?.['가넷']) || !Array.isArray(before.Bait)) throw new Error('기존 운영 데이터가 필요합니다. 초기화하지 않습니다.');
     const after = structuredClone(before);
     for (const item of itemDefinitions) if (!after.Item.some(e => e?.name === item.name)) after.Item.push(structuredClone(item));
-    const pouch = after.Item.find(e => e?.name === '지정 캐릭터 변환석 주머니');
-    if (!Array.isArray(pouch?.choices)) throw new Error('기존 지정 변환석 주머니 선택지를 확인해주세요.');
-    for (const name of ['워뇨띠 캐릭터 변환석', '키노 캐릭터 변환석']) {
-        const id = after.Item.findIndex(e => e?.name === name);
-        if (!pouch.choices.some(e => Number(e.id) === id)) pouch.choices.push({ id, count: 1 });
-    }
+    for (const item of itemDefinitions) if (item.use === '변환') linkCharacterStone(after.Item, item.charId);
     for (const [part, entries] of Object.entries(equipmentDefinitions)) for (const item of entries) {
         if (!after.Equipment[part].some(e => e?.name === item.name)) after.Equipment[part].push(structuredClone(item));
     }

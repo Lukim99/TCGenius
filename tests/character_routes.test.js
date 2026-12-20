@@ -40,7 +40,7 @@ test('첫 로그인에서 기존 계정을 보존해 1번 캐릭터로 옮기고
     assert.equal(result.body.wallet.point, 5000);
     assert.equal(result.body.goldCap.level, 200);
     assert.equal(result.body.goldCap.limit, 80000000);
-    assert.equal(result.body.starters.length, 17);
+    assert.deepEqual(result.body.starters.map(c => c.name), require('../DB/RPGenius/CharacterCards.json').map(c => c.name));
 });
 
 test('생성 안내는 5성 능력, 프레임 없는 아이콘, 세 종류 표지와 일반 표지 소개를 제공한다', async () => {
@@ -127,6 +127,8 @@ test('생성 타입 미리보기는 궁극기, 각성 패시브와 해당 타입
     const kino = starters.find(card => card.name === '키노').previews['전직'].skills.find(skill => skill.kind === '궁극기');
     assert.equal(kino.resource, '정신력');
     assert.equal(kino.cost, 80);
+    const ehyu = starters.find(card => card.name === '에휴에요');
+    assert.deepEqual(ehyu.previews['전직'].skills.map(s => [s.resource, s.cost]), [['최대 HP', 10], ['최대 HP', 25]]);
 });
 
 test('부캐 생성은 1레벨과 시작 키트를 지급하고 재전송으로 캐릭터를 중복 생성하지 않는다', async () => {

@@ -77,7 +77,8 @@ function registerCharacterRoutes(server, deps) {
                 const skill = skillData[skillId];
                 return skill ? { name: skill.name, kind: group.label,
                     description: rpg.cardAwakening.formatSkillDescription(card, skill, rpg.formatCurrentSkillDesc(skill, card.star)),
-                    cost: Number(skill.mental_cost ?? skill.mp_cost ?? 0), resource: skill.mental_cost != null ? '정신력' : 'MP',
+                    cost: skill.hp_rate ? skill.hp_rate * 100 : Number(skill.mental_cost ?? skill.mp_cost ?? 0),
+                    resource: skill.hp_rate ? '최대 HP' : skill.mental_cost != null ? '정신력' : 'MP',
                     cooldown: rpg.formatCooltime(skill.cooltime) } : null;
             }).filter(Boolean)).concat(type === '광폭' && rpg.berserk?.skills[data.name] ? [{
                 name: rpg.berserk.skills[data.name].name, kind: '광폭 스킬', description: rpg.berserk.skills[data.name].desc, cooldown: rpg.formatCooltime(rpg.berserk.skills[data.name].cooltime)

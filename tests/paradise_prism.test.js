@@ -624,16 +624,17 @@ test('두 가지 정체성: 빌린 스킬은 카드 이름과 실제 비용으�
         return user;
     };
     try {
-        // 키노가 빌린 글버지(MP 82): 정신력 41
+        // 글버지의 MP 82를 정신력 41로 환산하고 키노 메인 슬롯으로 10을 줄인다.
         let user = await borrow(kino, glenn);
         const stats = rpg.calculateUserStats(user);
-        assert.equal(rpg.getParadiseBorrowedSkillView(user, stats, '글버지').mpCost, 41);
+        assert.equal(stats.mentalCostReduction, 10);
+        assert.equal(rpg.getParadiseBorrowedSkillView(user, stats, '글버지').mpCost, 31);
         assert.equal(rpg.getParadiseBorrowedSkillView(user, stats, '글버지').resourceLabel, '정신력');
         assert.equal(rpg.getParadiseBorrowedSkillView(user, stats, '글버지').sourceCard, '글렌첵');
         user.field.kino.value = stats.mental; user.field.nextActionAt = 0;
         const message = await rpg.useSkillInField(user, '글버지');
         assert.ok(!String(message).startsWith('❌'), message);
-        assert.match(String(message), /정신력 41 소모/);
+        assert.match(String(message), /정신력 31 소모/);
         // 다른 카드가 빌린 키노의 아이돌 할래?(정신력 40): MP 80
         user = await borrow(glenn, kino);
         const mp = corridor.getResources(user).mp = rpg.calculateUserStats(user).mp;
