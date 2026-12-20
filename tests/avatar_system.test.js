@@ -183,6 +183,20 @@ const rpg = require('../rpgenius');
     assert.strictEqual(rpg.applyAvatarStatsOnCard(statUser, statCard, ''), null, '능력치 적용 해제');
     assert.strictEqual(typeof statCard.statSkin, 'undefined', '해제 후 statSkin 없음');
 
+    const ehyu = require('../DB/RPGenius/CharacterCards.json').findIndex(c => c.name === '에휴에요');
+    const swimmer = new rpg.RPGUser('수영장테스트', 'swim-test');
+    for (const skin of ['수영장 파티', '고급 수영장 파티']) {
+        rpg.unlockAvatar(swimmer, skin, 0);
+        assert.match(rpg.equipAvatarOnCard(swimmer, { id: ehyu, star: 5, type: '일반' }, skin), /7성 이상/);
+        for (const type of ['일반', '전직', '각성', '광폭']) {
+            const target = { id: ehyu, star: 6, type };
+            assert.strictEqual(rpg.applyAvatarStatsOnCard(swimmer, target, skin), null);
+            assert.strictEqual(rpg.getCardStatFashion(target).name, skin);
+            assert.strictEqual(rpg.equipAvatarOnCard(swimmer, target, skin), null);
+            assert.strictEqual(rpg.getCardFashion(target).name, skin);
+        }
+    }
+
     console.log('avatar_system.test.js: 모든 검증 통과');
     process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

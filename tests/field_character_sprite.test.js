@@ -22,10 +22,10 @@ test('유니크 아바타는 모든 카드 등급에서 카드 레이어 대신 
     }
 });
 
-test('일반 전용 아바타를 전직 카드에 장착해도 해당 스킨을 표시한다', () => {
-    for (const name of ['딜러장', '흠시원']) {
+test('수영장 파티 두 종류는 모든 카드 유형에서 해당 스킨을 표시한다', () => {
+    for (const name of ['딜러장', '흠시원', '에휴에요']) {
         for (const skin of ['수영장 파티', '고급 수영장 파티']) {
-            for (const type of ['일반', '전직']) {
+            for (const type of ['일반', '전직', '각성', '광폭']) {
                 assert.equal(spriteFile({ name, skin, type }), '필드/캐릭터/' + name + '__일반__' + skin + '.png');
             }
         }
