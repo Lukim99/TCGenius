@@ -17,7 +17,7 @@ const training = require('../training');
 const art = require('../card_composite');
 const cards = require('../DB/RPGenius/CharacterCards.json');
 
-test('17종 광폭 카드는 전용 표지·아이콘·필드 이미지·컷씬을 가지며 훈련장에서 고유 스킬을 사용한다', async () => {
+test('18종 광폭 카드는 전용 표지·아이콘·필드 이미지·컷씬을 가지며 훈련장에서 고유 스킬을 사용한다', async () => {
     await rpg.initRpgeniusData();
     for (const [id, data] of cards.entries()) {
         const card = { id, name: data.name, type: '광폭', star: 4 };
@@ -96,7 +96,7 @@ test('실제 레이드 구국의 결단과 PvP 클라이맥스의 충전 제한 
     } finally { pvp.__setNow(null); }
 });
 
-test('17종 광폭 스킬을 레이드와 PvP의 스킬 입력으로 시전한다', async () => {
+test('18종 광폭 스킬을 레이드와 PvP의 스킬 입력으로 시전한다', async () => {
     const party = require('../partyquest'), pvp = require('../pvp');
     const makeUser = async (name, id) => {
         const u = new rpg.RPGUser(name, name);
@@ -117,10 +117,17 @@ test('17종 광폭 스킬을 레이드와 PvP의 스킬 입력으로 시전한�
             const room = party.getRoomOf(u.name), runtime = room.members[0].runtime;
             room.introUntil = 0;
             assert.match(party.useSkill(u.name, skill).error, /충전/);
+            if (id === 17) {
+                assert.equal(runtime.mpMax, 0);
+                assert.equal(party.useSkill(u.name, '후하요').ok, true);
+                assert.equal(runtime.hp, runtime.hpMax - Math.round(runtime.hpMax * .10));
+                runtime.actionUntil = 0;
+            }
             runtime.rage.at -= 101000;
             if (data.name === '이익태') runtime.sunata = { expired_at: Date.now() + 30000, nextAttackAt: Date.now() + 5000 };
             assert.equal(party.useSkill(u.name, skill).ok, true, data.name);
             assert.equal(runtime.cooldownsUntil[skill], undefined);
+            if (id === 17) assert.equal(runtime.shield, Math.round(runtime.hpMax * .10));
         } finally { party.leaveRoom(u.name); }
 
         let time = Date.now(); pvp.__setNow(() => time);
@@ -132,10 +139,19 @@ test('17종 광폭 스킬을 레이드와 PvP의 스킬 입력으로 시전한�
             battle.opp.nextActionAt = time + 200000; battle.opp.hp = 1e9;
             battle.me.skillCooldowns = {};
             assert.match(pvp.playerSkill(u, skill).message, /충전/);
+            if (id === 17) {
+                assert.equal(pvp.playerSkill(u, '후하요').ok, true);
+                assert.equal(battle.me.hp, battle.me.maxHp - Math.round(battle.me.maxHp * .10));
+                time = battle.me.nextActionAt;
+            }
             battle.me.runtime.rage.at -= 101000;
             if (data.name === '이익태') battle.me.runtime.summon = { name: '수나타', until: time + 30000, nextAttackAt: time + 5000 };
             assert.equal(pvp.playerSkill(u, skill).ok, true, data.name);
             assert.ok(battle.events.some(event => event.berserkCutscene?.skill === skill));
+            if (id === 17) {
+                assert.equal(battle.me.shield.amount, Math.round(battle.me.maxHp * .10));
+                assert.equal(battle.me.shield.until, time + 5000);
+            }
         } finally { pvp.__setNow(null); }
     }
 });

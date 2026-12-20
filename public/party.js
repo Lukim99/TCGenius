@@ -253,8 +253,9 @@
             const remain = Number((r.cooldowns && r.cooldowns[skillName]) || 0);
             // 시벌론: 일반 공격 5회 충전 후 활성화 — 충전 부족 시 게이지 표시
             const needCharge = skillName === '시벌론' && Number(r.sivalonCharge || 0) < 5;
+            const hpCost = myMember.skillDefs?.[skillName]?.hpCost;
             const cost = Number(myMember.skillDefs?.[skillName]?.mental ?? myMember.skillDefs?.[skillName]?.mp ?? 0);
-            const blocked = pendingCD.action || isPassive || r.incapacitated || dead || transitioning || seal > 0 || remain > 0 || acd > 0 || needCharge || Number(r.resource ?? r.mp) < cost;
+            const blocked = pendingCD.action || isPassive || r.incapacitated || dead || transitioning || seal > 0 || remain > 0 || acd > 0 || needCharge || (hpCost != null ? r.hp <= hpCost : Number(r.resource ?? r.mp) < cost);
             const rage = r.rage?.name === skillName ? r.rage : null;
             btn.disabled = blocked || (rage && rage.charge < 100);
             btn.classList.toggle('rage-active', !!rage && (rage.charge >= 100 || rage.activeUntil > Date.now()));
@@ -1897,7 +1898,7 @@
             card.append(el('div', { class: 'nm' }, titleImg(m.title), el('span', { class: 't', 'data-nickname': m.name }, m.name)));
             if (r) {
                 card.append(makeHpBar(r));
-                card.append(makeMpBar(r));
+                if (!r.ehyu) card.append(makeMpBar(r));
             }
             root.append(card);
         }
@@ -1941,11 +1942,11 @@
                 el('button', { class: 'vt-fold', type: 'button', title: '접기', onClick: toggleVitals }, '▾')
             ),
             makeHpBar(r),
-            el('div', { class: 'vrow' },
+            ...(r.ehyu ? [] : [el('div', { class: 'vrow' },
                 el('span', { class: 'lbl' }, r.resourceLabel || 'MP'),
                 el('b', null, Number(r.resource ?? r.mp).toLocaleString() + ' / ' + Number(r.maxResource ?? r.mpMax).toLocaleString())
             ),
-            makeMpBar(r)
+            makeMpBar(r)])
         );
     }
 
@@ -1977,8 +1978,8 @@
             el('div', { class: 'line' }, el('span', null, 'HP'), el('b', { class: 'hpv' }, Number(r.hp).toLocaleString() + ' / ' + Number(r.hpMax).toLocaleString() + ' (' + hpPct(r).toFixed(1) + '%)')),
             makeHpBar(r),
             shield > 0 ? el('div', { class: 'line' }, el('span', null, '보호막'), el('b', { class: 'shv' }, shield.toLocaleString())) : null,
-            el('div', { class: 'line' }, el('span', null, r.resourceLabel || 'MP'), el('b', null, Number(r.resource ?? r.mp).toLocaleString() + ' / ' + Number(r.maxResource ?? r.mpMax).toLocaleString())),
-            makeMpBar(r),
+            r.ehyu ? null : el('div', { class: 'line' }, el('span', null, r.resourceLabel || 'MP'), el('b', null, Number(r.resource ?? r.mp).toLocaleString() + ' / ' + Number(r.maxResource ?? r.mpMax).toLocaleString())),
+            r.ehyu ? null : makeMpBar(r),
             r.dead ? el('div', { class: 'line dead' }, '전투불능') : null
         ].filter(Boolean));
     }
@@ -2166,7 +2167,7 @@
             const needCharge = skillName === '시벌론' && charge < 5;
             const cost = Number(sd.mental ?? sd.mp ?? 0);
             const rage = myMember.runtime?.rage?.name === skillName ? myMember.runtime.rage : null;
-            const blocked = (rage && rage.charge < 100) || pendingCD.action || isPassive || myMember.runtime?.incapacitated || (myMember.runtime && myMember.runtime.dead) || remain > 0 || acd > 0 || needCharge || Number(myMember.runtime?.resource ?? myMember.runtime?.mp) < cost;
+            const blocked = (rage && rage.charge < 100) || pendingCD.action || isPassive || myMember.runtime?.incapacitated || (myMember.runtime && myMember.runtime.dead) || remain > 0 || acd > 0 || needCharge || (sd.hpCost != null ? myMember.runtime?.hp <= sd.hpCost : Number(myMember.runtime?.resource ?? myMember.runtime?.mp) < cost);
             const dial = rage && rageDial(rage, remain);
             const overlay = rage ? null : remain > 0 ? remain.toFixed(1) : (needCharge ? '충전 ' + charge + '/5' : (acd > 0 && !isPassive ? acd.toFixed(1) : null));
             const keyCode = isPassive ? null : keybinds.skills[i];
@@ -2181,7 +2182,7 @@
                 keyCode ? el('span', { class: 'key' }, keyLabel(keyCode)) : null,
                 dial ? el('div', { class: 'rage-dial' + (dial.ready ? ' ready' : '') + (dial.active ? ' active' : ''), style: '--p:' + dial.fill.toFixed(3) }, el('b', null, dial.text)) : null,
                 el('div', null, skillName),
-                isPassive ? el('div', { class: 'mp' }, '패시브') : (sd.mp || sd.mental ? el('div', { class: 'mp' }, (sd.mental != null ? '정신력 ' + sd.mental : 'MP ' + sd.mp)) : null),
+                isPassive ? el('div', { class: 'mp' }, '패시브') : (sd.hpCost ? el('div', { class: 'mp', style: 'color:#ffb6b6' }, 'HP ' + sd.hpCost.toLocaleString()) : sd.mp || sd.mental ? el('div', { class: 'mp' }, (sd.mental != null ? '정신력 ' + sd.mental : 'MP ' + sd.mp)) : null),
                 el('div', { class: 'cd', style: overlay ? '' : 'display:none' }, overlay || '')
             );
             bar.append(btn);
@@ -2367,7 +2368,7 @@
             const desc = sd.desc || (sd.type === 'passive' ? '패시브 효과' : '활성 스킬');
             const meta = el('div', { class: 'pq-choice-meta' });
             if (sd.type === 'passive') meta.append(el('span', null, '패시브'));
-            else meta.append(el('span', null, (sd.mental != null ? '정신력 ' : 'MP ') + Number(sd.mental ?? sd.mp ?? 0)), el('span', null, '재사용 ' + Number(sd.cd || 0) + '초'));
+            else meta.append(el('span', null, sd.hpCost != null ? 'HP ' + sd.hpCost.toLocaleString() : (sd.mental != null ? '정신력 ' : 'MP ') + Number(sd.mental ?? sd.mp ?? 0)), el('span', null, '재사용 ' + Number(sd.cd || 0) + '초'));
             const description = el('div', { class: 'desc' });
             String(desc).split(/\n+|(?<=\.)\s+/).filter(Boolean).forEach(line => {
                 const paragraph = el('p');

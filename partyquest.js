@@ -14,6 +14,7 @@ const specterEcho = require('./specter_echo');
 const cardAwakening = require('./card_awakening');
 const ilionCards = require('./ilion_cards');
 const randoCharacters = require('./rando_characters');
+const ehyu = require('./ehyu');
 const combatShields = require('./combat_shields');
 const birthdayEvent = require('./birthday_raid');
 const raidRewardProgress = require('./raid_reward_progress');
@@ -203,6 +204,7 @@ function getPartyLiveStats(member, room = getRoomOf(member?.name)) {
         gear181.shieldCycle(stats, r.equipmentState, r, r.equipmentState.combatStartedAt, Date.now(), r.hpMax);
         gear181.liveStats(stats, r.equipmentState, refreshMemberShield(member), Date.now());
     }
+    ehyu.applySword(stats, member?.runtime, nowMs());
     require('./slot_runtime').applyMissingHp(stats, member?.baseSnapshot?.slotEffects, member?.runtime?.hp, member?.runtime?.hpMax || stats.hp);
     return transcendEquipment.capPrisonKeyCritical(armorExpansion.applyConditionalStats(stats));
 }
@@ -1205,6 +1207,7 @@ function publicSkillDefs(defs, member) {
             type: d.type || 'active',
             source: d.source || 'party',
             mp: Number(d.mp || 0),
+            hpCost: member?.baseSnapshot?.stats && ehyu.cost(member.baseSnapshot.stats, d.raw || d, member.runtime?.hpMax),
             mental,
             cd: Number(d.cd || 0),
             target: d.target || 'enemy',
@@ -2077,7 +2080,7 @@ async function start(hostName) {
         const finalHpMul = posDef && posDef.stats && posDef.stats.finalHp != null ? Number(posDef.stats.finalHp) : 1;
         const finalMpMul = posDef && posDef.stats && posDef.stats.finalMp != null ? Number(posDef.stats.finalMp) : 1;
         const baseHp = Math.max(100, Math.round(Number(m.baseSnapshot.stats.hp || 1000) * finalHpMul));
-        const baseMp = Math.max(50, Math.round(Number(m.baseSnapshot.stats.mp || 500) * finalMpMul));
+        const baseMp = m.baseSnapshot.stats.ehyu ? 0 : Math.max(50, Math.round(Number(m.baseSnapshot.stats.mp || 500) * finalMpMul));
         let petHpRegenRate = 0, petMpRegenRate = 0, autoPotion = null, autoPotionExpireAt = 0;
         try {
             const petUser = userMap.get(m.name) || await rpgenius.getRPGUserByName(m.name);
@@ -2562,7 +2565,7 @@ function stepRoom(room) {
             if (r.petMpRegenRate > 0 && r.mp < r.mpMax) r.mp = Math.min(r.mpMax, r.mp + r.mpMax * r.petMpRegenRate * dt);
             if (r.autoPotion && nowMs() < r.autoPotionExpireAt && nowMs() >= Number(r.potionUntil || 0) && !r.sealRemain) {
                 const selected = require('./pet_auto_potion').select(r.autoPotion, r, rpgenius.getDataCache('Item', []),
-                    (id, item) => (m.potions || []).some(p => p.name === item.name && p.count > 0), { hp: canPartyReceiveHealing(m), mp: !m.baseSnapshot?.stats?.kino });
+                    (id, item) => (m.potions || []).some(p => p.name === item.name && p.count > 0), { hp: canPartyReceiveHealing(m), mp: !m.baseSnapshot?.stats?.kino && !m.baseSnapshot?.stats?.ehyu });
                 if (selected) usePotion(m.name, selected.item.name).catch(error => console.error('[auto-potion]', error.message));
             }
             if (r.dragonRegen) {
@@ -5205,12 +5208,15 @@ function useSkill(name, skillName, targetName) {
     if (hasPassive(me, '과부하')) mpCostMul *= 1.20;
     mpCostMul *= Number(equipmentSkill.mpCostMul || 1);
     mpCostMul *= ilionCards.mpMultiplier(stats, me.runtime, skillName, nowMs());
-    const mp = stats.kino ? randoCharacters.mentalCost(stats, { mental_cost: def.mental, mp: def.mp }) : equipmentSkill.noMp ? 0 : Math.round(Number(def.mp || 0) * mpCostMul);
-    if (stats.kino) {
+    const hpCost = ehyu.cost(stats, def.raw || def, me.runtime.hpMax);
+    const mp = hpCost != null ? 0 : stats.kino ? randoCharacters.mentalCost(stats, { mental_cost: def.mental, mp: def.mp }) : equipmentSkill.noMp ? 0 : Math.round(Number(def.mp || 0) * mpCostMul);
+    if (hpCost != null) {
+        if (!ehyu.spend(stats, me.runtime, me.runtime, hpCost, nowMs(), equipmentSkill.hpAfter, me.runtime.hpMax)) return { error: ehyu.insufficient };
+    } else if (stats.kino) {
         if (!randoCharacters.spendMental(stats, me.runtime, mp, nowMs())) return { error: me.runtime.kino.exhausted ? '정신력이 30까지 회복될 때까지 전투불능 상태입니다.' : '정신력이 부족합니다.' };
     } else if (me.runtime.mp < mp) return { error: 'MP가 부족합니다.' };
     me.runtime.equipmentState = equipmentSkill.state;
-    if (typeof equipmentSkill.hpAfter !== 'undefined') me.runtime.hp = Math.max(1, Number(equipmentSkill.hpAfter));
+    if (hpCost == null && typeof equipmentSkill.hpAfter !== 'undefined') me.runtime.hp = Math.max(1, Number(equipmentSkill.hpAfter));
     commitPartySkillEquipmentSideEffects(room, equipmentSkill);
     me.runtime.mp = stats.kino ? 0 : me.runtime.mp - mp;
     berserk.gauge(stats, me.runtime, room.startedAt, nowMs(), me.baseSnapshot.ultimateNames?.includes(skillName) ? 8 : 3);
@@ -5287,9 +5293,9 @@ function castPartyBerserk(room, member, skillName) {
     const target = partyBerserkTarget(room);
     const allies = room.members.filter(m => m.runtime && !m.runtime.dead).map(m => ({
         runtime: m.runtime, resources: m.runtime, maxHp: m.runtime.hpMax, maxMp: m.runtime.mpMax, kino: m.baseSnapshot.stats.kino, canRecover: canPartyReceiveHealing(m),
-        shield(amount) {
+        shield(amount, until) {
             if (!canPartyApplyShield(member, m)) return false;
-            grantMemberShield(room, member, m, amount, { source: 'skill:구국의 결단', durationMs: 8000, hits: 99 });
+            grantMemberShield(room, member, m, amount, { source: 'skill:' + skillName, durationMs: until - now, hits: 99 });
         }
     }));
     const hits = berserk.cast({ stats, runtime: r, resources: r, cooldowns: r.cooldownsUntil, slots: member.baseSnapshot.slotEffects, now, target, allies, summons,

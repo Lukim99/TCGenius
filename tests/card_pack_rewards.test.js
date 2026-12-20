@@ -12,6 +12,12 @@ const read = key => {
     const file = path.join(__dirname, '../DB/RPGenius', key + '.json');
     return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
 };
+const { prepare } = require('../scripts/register_ehyu');
+const catalog = Object.fromEntries(['Item', 'Equipment', 'Fashion', 'Pack', 'Bundle', 'Shop'].map(key => [key, read(key)]));
+for (const name of ['카드 전송기', '장비 전송기']) {
+    if (!catalog.Item.some(item => item?.name === name)) catalog.Item.push({ name, type: '티켓', no_trade: true, accountScope: 'account' });
+}
+const release = prepare(catalog, true);
 const seed = { id: 'card-reward-http', name: '즉시카드HTTP', code: 'CARD-TEST-ONLY', _get: 1,
     avatarMigrated: true, logged_in: [], logged_in_agent: [], need_character_card_select: false };
 const mail = new Map();
@@ -29,7 +35,7 @@ AWS.S3.prototype.makeRequest = operation => {
 DynamoDBDocumentClient.prototype.send = async command => {
     const input = command.input;
     if (command.constructor.name === 'GetCommand') {
-        if (input.TableName === 'rpgenius_data') return { Item: { key: input.Key.key, data: read(input.Key.key) } };
+        if (input.TableName === 'rpgenius_data') return { Item: { key: input.Key.key, data: structuredClone(release[input.Key.key] ?? read(input.Key.key)) } };
         if (input.TableName === 'rpgenius_mail') return { Item: mail.get(input.Key.id) };
         return {};
     }
@@ -1099,4 +1105,81 @@ test('TCG 추가 발동은 보호막 금지와 회복 금지를 우회하지 않
         else assert.equal(target.hp, hp);
         rpg.clearFieldRuntimeTimers(target.name);
     }
+});
+
+test('에휴에요 출시 상품 4종의 구매 한도, 지급, 카드 선택과 중복 요청', async () => {
+    assert.deepEqual(prepare(release, true), release);
+    const products = release.Shop.패키지.filter(p => p.contentKey === 'ehyu-release');
+    assert.deepEqual(products.map(p => [p.price.amount, p.limits.max, p.purchaseScope]),
+        [[330, 1, 'account'], [3300, 1, 'account'], [15900, 1, 'account'], [990, 3, 'account']]);
+    const buy = (i, count = 1) => post('/api/shop/buy', { shopType: '패키지', shopId: products[i].shopId, count });
+    const load = () => rpg.getRPGUserByName(seed.name);
+    let u = await load();
+    u.point = 30000;
+    u.maxCardLimit = 2;
+    u.inventory = { card: [], item: [], pet: [], equipment: [] };
+    await u.save();
+    for (const [i, p] of products.entries()) {
+        const result = await buy(i, p.limits.max);
+        assert.equal(result.status, 200, result.data.error);
+        assert.match((await buy(i)).data.error, /구매 제한/);
+    }
+    u = await load();
+    assert.equal(u.point, 7500);
+    assert.deepEqual(u.inventory.card.map(c => [c.star, c.type]), [[7, '전직'], [8, '광폭']]);
+    assert.equal(u.inventory.card[1].id, 17);
+    const count = name => rpg.getInventoryItemCount(u, itemId(name));
+    assert.equal(count('헬 초대장'), 650);
+    for (const name of ['에휴에요 캐릭터 변환석', '카드 전송기', '장비 전송기']) assert.equal(count(name), 1, name);
+    assert.deepEqual(u.inventory.equipment.map(e => release.Equipment[e.type][e.id].name).sort(),
+        ['탈부착 꼬리', '탈부착 꼬리', '마룡의 애완마검', '용가리 기상알람'].sort());
+    assert.ok(u.avatars.some(a => a.name === '캔디팝'));
+    assert.equal(require('../DB/RPGenius/Orb.json').orbs.filter(o => o.series === 'TIME PRISON').reduce((n, o) => n + count(o.name), 0), 3);
+    const id = itemId('에휴에요 스타터 카드 선택팩');
+    const endpoint = '/api/inventory/items/' + id;
+    const { detail } = await (await fetch(base + endpoint + '/detail', { headers: { Cookie: cookie } })).json();
+    assert.equal(detail.count, 2);
+    assert.equal(detail.noTrade, true);
+    assert.deepEqual(detail.choiceOptions.map(o => o.displayName), ['9성 광폭', '9성 각성', '제타 전직', '제타 일반']);
+    for (const option of detail.choiceOptions) {
+        assert.ok(option.imageUrl && option.iconUrl, option.name);
+        const image = await fetch(base + option.imageUrl, { headers: { Cookie: cookie } });
+        assert.equal(image.status, 200, option.name);
+        assert.match(image.headers.get('content-type'), /^image\/png/);
+        await image.arrayBuffer();
+    }
+    const choose = (itemId, version) => post(endpoint + '/choose', { itemId, version });
+    assert.match((await choose(0, 0)).data.error, /공간/);
+    u.maxCardLimit = 6;
+    await u.save();
+    assert.equal((await choose(4, 0)).status, 400);
+    assert.equal((await choose(0, 0)).data.remainingCount, 1);
+    assert.equal((await choose(0, 0)).data.remainingCount, 1);
+    assert.equal((await choose(1, 0)).status, 409);
+    assert.equal((await choose(3, 1)).data.remainingCount, 0);
+    u = await load();
+    assert.deepEqual(u.inventory.card.slice(2).map(c => [c.id, c.star, c.type]), [[17, 8, '광폭'], [17, 9, '일반']]);
+});
+
+test('TIME PRISON 18종 신발 제한, AI 보주 4.5% 적용과 보주 3개 합성', async () => {
+    const orbs = require('../DB/RPGenius/Orb.json').orbs.filter(o => o.series === 'TIME PRISON');
+    assert.deepEqual(orbs.map(o => o.plusStat.cooldown), [.05, .045, .04, .035, .03, .03, ...Array(12).fill(.02)]);
+    assert.ok(orbs.every(o => o.parts.length === 1 && o.parts[0] === 'shoes'));
+    const u = user();
+    u.equipments = { weapon: { id: 0 }, shoes: { id: 0 } };
+    const before = rpg.calculateUserStats(u).cooldown;
+    const ai = itemId('AI 보주');
+    rpg.addInventoryItem(u, ai, 1);
+    await rpg.useItem(u, 'AI 보주', 1);
+    assert.match(await rpg.resolveWebItemUsePending(u, 1), /부여할 수 없는 부위/);
+    assert.match(await rpg.resolveWebItemUsePending(u, 2), /부여했습니다/);
+    assert.ok(Math.abs(rpg.calculateUserStats(u).cooldown - before - .045) < 1e-8);
+    const value = await rpg.getRPGUserByName(seed.name);
+    value.field = null;
+    rpg.addInventoryItem(value, ai, 3);
+    await value.save();
+    const body = { revision: 0, materialIds: [ai, ai, ai], requestId: require('crypto').randomUUID() };
+    const fused = await post('/api/orb-fusion', body);
+    assert.equal(fused.status, 200, fused.data.error);
+    assert.equal((await post('/api/orb-fusion', body)).data.result.name, fused.data.result.name);
 });

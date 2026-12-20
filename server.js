@@ -13,6 +13,7 @@ const { createBlackMarket, lotTitle } = require('./black_market');
 const combatEffects = require('./public/combat-effects.js');
 const ilionCards = require('./ilion_cards');
 const randoCharacters = require('./rando_characters');
+const ehyu = require('./ehyu');
 const partyquest = require('./partyquest.js');
 const training = require('./training');
 const pvp = require('./pvp.js');
@@ -1560,17 +1561,20 @@ server.post('/api/inventory/items/:id/choose', requireUser, serializeItemUse(asy
         if (!Number.isSafeInteger(version) || version < 0 || !Number.isInteger(choiceId)) return res.status(400).json({ error: '선택 정보를 확인해주세요.' });
         const user = await rpgenius.getRPGUserByName(req.session.name);
         if (!user) return res.status(404).json({ error: '유저를 찾을 수 없습니다.' });
-        const avatar = item.use === '아바타선택';
-        const stateKey = avatar ? 'avatarChoiceState' : 'itemChoiceState';
+        const avatar = item.use === '아바타선택', cardChoice = item.use === '카드선택';
+        const stateKey = cardChoice ? 'cardChoiceState' : avatar ? 'avatarChoiceState' : 'itemChoiceState';
         const previous = user[stateKey]?.[itemId] || { version: 0 };
         const replay = version === previous.version - 1 && choiceId === previous.reward?.itemId;
         if (version !== previous.version && !replay) return res.status(409).json({ error: '이미 다른 선택이 처리되었습니다. 남은 주머니를 다시 확인해주세요.' });
         let reward = previous.reward;
         if (!replay) {
             reward = buildItemChoiceOptions(item).find(option => option.itemId === choiceId);
-            if (!reward || (!avatar && choiceId === itemId) || !Number.isSafeInteger(reward.count) || reward.count < 1) return res.status(400).json({ error: '선택할 수 없는 아이템입니다.' });
+            if (!reward || (!avatar && !cardChoice && choiceId === itemId) || !Number.isSafeInteger(reward.count) || reward.count < 1) return res.status(400).json({ error: '선택할 수 없는 아이템입니다.' });
             if (rpgenius.getInventoryItemCount(user, itemId) < 1) return res.status(400).json({ error: '남은 아이템이 없습니다.' });
-            if (avatar) {
+            if (cardChoice) {
+                if (rpgenius.getRemainingCardInventorySpace(user) < 1) return res.status(400).json({ error: '캐릭터 카드 인벤토리 공간이 부족합니다.' });
+                rpgenius.grantPackReward(user, item.choices[choiceId], {});
+            } else if (avatar) {
                 if (!rpgenius.unlockAvatar(user, reward.fashion, 0)) return res.status(409).json({ error: '아바타를 확인해주세요.' });
             } else {
                 const granted = rpgenius.grantItemReward(user, choiceId, reward.count, undefined, { requireCardSpace: true });
@@ -1581,8 +1585,8 @@ server.post('/api/inventory/items/:id/choose', requireUser, serializeItemUse(asy
             (user[stateKey] ||= {})[itemId] = { version: previous.version + 1, reward };
         }
         // 소모·보상·개봉 번호를 함께 저장한다. 응답 유실 후 같은 번호로 재시도해도 중복 소모하지 않는다.
-        if (avatar) {
-            if (!replay) await rpgenius.commitProtectedUserChange(user, ['inventory', 'avatars', stateKey]);
+        if (avatar || cardChoice) {
+            if (!replay) await rpgenius.commitProtectedUserChange(user, cardChoice ? ['inventory', stateKey] : ['inventory', 'avatars', stateKey]);
             return res.json({ ok: true, reward, version: user[stateKey][itemId].version, remainingCount: rpgenius.getInventoryItemCount(user, itemId) });
         }
         const saved = await user.save();
@@ -2384,7 +2388,9 @@ function getHFieldSkills(user, mainCard, fieldName) {
     const specterSkills = mainCard && mainCard.specter && mainCard.specter.skill ? [mainCard.specter.skill] : [];
     const entries = [].concat(mainCard && mainCard.skills || [], classSkills || [], specterSkills);
     for (const { skill } of rpgenius.getField181Skills(user)) entries.push({ name: skill.name, element: skill.element,
-        mpCost: skill.mp_cost, cooltimeText: rpgenius.formatCooltime(skill.cooltime), descLines: [rpgenius.formatCurrentSkillDesc(skill, user.main_card?.star)] });
+        mpCost: skill.mp_cost, resourceLabel: Number(user.main_card?.id) === ehyu.CARD_ID ? 'HP' : 'MP',
+        cooltimeText: rpgenius.formatCooltime(skill.cooltime), descLines: [rpgenius.formatCurrentSkillDesc(skill, user.main_card?.star)],
+        ...rpgenius.getParadiseBorrowedSkillView(user, rpgenius.calculateUserStats(user), skill.name) });
     const rage = rpgenius.berserk.definition(user.main_card);
     if (rage) {
         const bar = user.field && rpgenius.berserk.gauge(rpgenius.calculateUserStats(user), user.field, user.field.enteredAt, Date.now());
@@ -2400,7 +2406,8 @@ function getHFieldSkills(user, mainCard, fieldName) {
     }).map(skill => ({
         name: skill.name,
         element: skill.element || null,
-        mpCost: Number(skill.mpCost || 0),
+        mpCost: skill.resourceLabel === 'HP' ? 0 : Number(skill.mpCost || 0),
+        hpCost: skill.hpCost ?? (skill.resourceLabel === 'HP' ? skill.mpCost : undefined),
         resourceLabel: skill.resourceLabel || 'MP',
         cooltimeText: skill.cooltimeText || '',
         descLines: Array.isArray(skill.descLines) ? skill.descLines : [],
@@ -3359,8 +3366,9 @@ function serializeWorldBossExtraSkill(id, cooldowns, user) {
         id: Number(id),
         name: skill.name,
         element: skill.element || null,
-        mpCost: stats.kino ? randoCharacters.mentalCost(stats, skill) : Math.round(Number(skill.mp_cost || 0) * ilionCards.mpMultiplier({ ilion: Number(user?.main_card?.id) === ilionCards.CARD_ID }, user?.field, skill.name, Date.now())),
-        resourceLabel: stats.kino ? '정신력' : 'MP',
+        hpCost: ehyu.cost(stats, skill),
+        mpCost: stats.ehyu ? Number(skill.mp_cost || 0) : stats.kino ? randoCharacters.mentalCost(stats, skill) : Math.round(Number(skill.mp_cost || 0) * ilionCards.mpMultiplier({ ilion: Number(user?.main_card?.id) === ilionCards.CARD_ID }, user?.field, skill.name, Date.now())),
+        resourceLabel: stats.ehyu ? 'HP' : stats.kino ? '정신력' : 'MP',
         cooldownMs: Number(skill.cooltime || 0),
         cooldownEnd: Number(cooldowns && cooldowns[skill.name] || 0),
         desc: rpgenius.formatCurrentSkillDesc(skill, 0),
@@ -6694,12 +6702,12 @@ function buildSkillInfo(card, user, context) {
     return data.skills.map(skillIndex => {
         const skill = skills[skillIndex];
         if (!skill) return null;
-        const mpCost = Number(card.id) === randoCharacters.KINO_ID ? randoCharacters.mentalCost(stats, skill) : Math.max(0, Math.round(Number(skill.mp_cost || 0) * (1 - Math.min(1, Number(slotEffects.mpCostReduction || 0))) * (1 + Number(stats.mpReduce || 0)) * ilionCards.mpMultiplier({ ilion: Number(card.id) === ilionCards.CARD_ID, ilionStar: star }, Number(card.id) === Number(user?.main_card?.id) ? user?.field : null, skill.name, Date.now())));
+        const mpCost = skill.hp_rate ? (stats.ehyu ? ehyu.cost(stats, skill) : skill.hp_rate * 100) : Number(card.id) === randoCharacters.KINO_ID ? randoCharacters.mentalCost(stats, skill) : Math.max(0, Math.round(Number(skill.mp_cost || 0) * (1 - Math.min(1, Number(slotEffects.mpCostReduction || 0))) * (1 + Number(stats.mpReduce || 0)) * ilionCards.mpMultiplier({ ilion: Number(card.id) === ilionCards.CARD_ID, ilionStar: star }, Number(card.id) === Number(user?.main_card?.id) ? user?.field : null, skill.name, Date.now())));
         const cooltime = Math.max(0, Number(skill.cooltime || 0) + Number(stats.skillCooldown || 0));
         return {
             name: skill.name,
             mpCost,
-            resourceLabel: Number(card.id) === randoCharacters.KINO_ID ? '정신력' : 'MP',
+            resourceLabel: skill.hp_rate ? (stats.ehyu ? 'HP' : '최대 HP') : Number(card.id) === randoCharacters.KINO_ID ? '정신력' : 'MP',
             baseMpCost: Number(skill.mental_cost ?? skill.mp_cost ?? 0),
             cooltimeText: rpgenius.formatCooltime(cooltime),
             descLines: rpgenius.cardAwakening.formatSkillDescription(card, skill, rpgenius.formatCurrentSkillDesc(skill, star)).split('\n').filter(Boolean)
@@ -6723,12 +6731,12 @@ function serializeCard(card, user, context) {
             skills: Array.isArray(data.class.skills) ? data.class.skills.map(skillId => {
                 const skill = skills[Number(skillId)];
                 if (!skill) return null;
-                const mpCost = Number(card.id) === randoCharacters.KINO_ID ? randoCharacters.mentalCost(stats, skill) : Math.max(0, Math.round(Number(skill.mp_cost || 0) * (1 - Math.min(1, Number(slotEffects.mpCostReduction || 0))) * (1 + Number(stats.mpReduce || 0)) * ilionCards.mpMultiplier({ ilion: Number(card.id) === ilionCards.CARD_ID, ilionStar: star }, Number(card.id) === Number(user?.main_card?.id) ? user?.field : null, skill.name, Date.now())));
+                const mpCost = skill.hp_rate ? (stats.ehyu ? ehyu.cost(stats, skill) : skill.hp_rate * 100) : Number(card.id) === randoCharacters.KINO_ID ? randoCharacters.mentalCost(stats, skill) : Math.max(0, Math.round(Number(skill.mp_cost || 0) * (1 - Math.min(1, Number(slotEffects.mpCostReduction || 0))) * (1 + Number(stats.mpReduce || 0)) * ilionCards.mpMultiplier({ ilion: Number(card.id) === ilionCards.CARD_ID, ilionStar: star }, Number(card.id) === Number(user?.main_card?.id) ? user?.field : null, skill.name, Date.now())));
                 const cooltime = Math.max(0, Number(skill.cooltime || 0) + Number(stats.skillCooldown || 0));
                 return {
                     name: skill.name,
                     mpCost,
-                    resourceLabel: Number(card.id) === randoCharacters.KINO_ID ? '정신력' : 'MP',
+                    resourceLabel: skill.hp_rate ? (stats.ehyu ? 'HP' : '최대 HP') : Number(card.id) === randoCharacters.KINO_ID ? '정신력' : 'MP',
                     cooltimeText: rpgenius.formatCooltime(cooltime),
                     descLines: rpgenius.cardAwakening.formatSkillDescription(card, skill, rpgenius.formatCurrentSkillDesc(skill, star)).split('\n').filter(Boolean)
                 };
@@ -6743,14 +6751,14 @@ function serializeCard(card, user, context) {
             const stats = context?.stats || (user ? rpgenius.calculateUserStats(user) : {});
             const slotEffects = context?.slotEffects || (user ? rpgenius.calculateCardSlotEffects(user) : {});
             const star = Number(card.star || 0);
-            const mpCost = Number(card.id) === randoCharacters.KINO_ID ? randoCharacters.mentalCost(stats, specterSkill) : Math.max(0, Math.round(Number(specterSkill.mp_cost || 0) * (1 - Math.min(1, Number(slotEffects.mpCostReduction || 0))) * (1 + Number(stats.mpReduce || 0)) * ilionCards.mpMultiplier({ ilion: Number(card.id) === ilionCards.CARD_ID, ilionStar: star }, Number(card.id) === Number(user?.main_card?.id) ? user?.field : null, specterSkill.name, Date.now())));
+            const mpCost = Number(card.id) === ehyu.CARD_ID ? Number(specterSkill.mp_cost || 0) : Number(card.id) === randoCharacters.KINO_ID ? randoCharacters.mentalCost(stats, specterSkill) : Math.max(0, Math.round(Number(specterSkill.mp_cost || 0) * (1 - Math.min(1, Number(slotEffects.mpCostReduction || 0))) * (1 + Number(stats.mpReduce || 0)) * ilionCards.mpMultiplier({ ilion: Number(card.id) === ilionCards.CARD_ID, ilionStar: star }, Number(card.id) === Number(user?.main_card?.id) ? user?.field : null, specterSkill.name, Date.now())));
             const cooltime = Math.max(0, Number(specterSkill.cooltime || 0) + Number(stats.skillCooldown || 0));
             specterInfo = {
                 name: specterData.name,
                 skill: {
                     name: specterSkill.name,
                     mpCost,
-                    resourceLabel: Number(card.id) === randoCharacters.KINO_ID ? '정신력' : 'MP',
+                    resourceLabel: Number(card.id) === ehyu.CARD_ID ? 'HP' : Number(card.id) === randoCharacters.KINO_ID ? '정신력' : 'MP',
                     cooltimeText: rpgenius.formatCooltime(cooltime),
                     descLines: rpgenius.formatCurrentSkillDesc(specterSkill, star).split('\n').filter(Boolean)
                 }
@@ -6794,7 +6802,7 @@ const WEB_ITEM_USE_KEYS = new Set([
     '변환', '캐릭터변환', '만능캐릭터변환', '전직캐릭터변환', '각성캐릭터변환', '광폭캐릭터변환', '전직프레스티지',
     '스탯초기화', '장신구선택권',
     '보조장비리롤', '잠재능력부여', '장비강화권', '영혼석', '보주', '보주선택',
-    '가위', '생명수', '초월업그레이드', '초월선택', '아이템선택', '아바타선택', '스펙터'
+    '가위', '생명수', '초월업그레이드', '초월선택', '아이템선택', '아바타선택', '카드선택', '스펙터'
 ]);
 
 function isUsableInventoryItem(item) {
@@ -7271,8 +7279,8 @@ function buildCharacterDex() {
         return {
             id: Number(skillId),
             name: skill.name,
-            mpCost: Number(skill.mental_cost ?? skill.mp_cost ?? 0),
-            resourceLabel: skill.mental_cost != null ? '정신력' : 'MP',
+            mpCost: skill.hp_rate ? skill.hp_rate * 100 : Number(skill.mental_cost ?? skill.mp_cost ?? 0),
+            resourceLabel: skill.hp_rate ? '최대 HP' : skill.mental_cost != null ? '정신력' : 'MP',
             cooltimeText: rpgenius.formatCooltime(Number(skill.cooltime || 0)),
             descLines: rpgenius.formatSkillDescWithIncrease(skill).split('\n').filter(Boolean)
         };
@@ -8177,7 +8185,7 @@ function buildInventoryItemDetail(itemId, item, user) {
         usable: isUsableInventoryItem(item),
         bulkUsable: isBulkUsableInventoryItem(item),
         choiceOptions: buildItemChoiceOptions(item),
-        choiceVersion: (item.use === '아바타선택' ? user?.avatarChoiceState : user?.itemChoiceState)?.[itemId]?.version || 0,
+        choiceVersion: (item.use === '카드선택' ? user?.cardChoiceState : item.use === '아바타선택' ? user?.avatarChoiceState : user?.itemChoiceState)?.[itemId]?.version || 0,
         count: user ? rpgenius.getInventoryItemCount(user, itemId) : 0,
         iconUrl: assets.iconUrl,
         frameUrl: assets.frameUrl,
@@ -8232,6 +8240,16 @@ function buildRewardSummaryDisplay(summary) {
 }
 
 function buildItemChoiceOptions(item) {
+    if (item?.use === '카드선택' && !item.no_consume && !item.require?.length && Array.isArray(item.choices)) {
+        return item.choices.flatMap((choice, itemId) => {
+            if (choice.type !== '캐릭터카드' || choice.count !== 1 || !Number.isInteger(choice.card_id) || choice.card_id < 0) return [];
+            const card = rpgenius.buildCharacterCardReward(choice);
+            if (!card) return [];
+            const grade = card.star === 9 ? '제타' : (card.star + 1) + '성';
+            return [{ itemId, card, name: rpgenius.formatUserCard(card), displayName: grade + ' ' + card.type,
+                count: 1, imageUrl: getCardImageUrl(card, {}), iconUrl: getCardIconUrl(card) }];
+        });
+    }
     if (item?.use === '아바타선택' && !item.no_consume && !item.require?.length) {
         const cards = readJson(CHARACTER_CARDS_PATH, []);
         return rpgenius.getFashionData().filter(f => item.choices?.includes(rpgenius.avatarKey(f))).map(f => {

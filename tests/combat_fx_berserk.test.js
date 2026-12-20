@@ -1,4 +1,4 @@
-// 광폭 연출: 17종 스킬과 후속 타격마다 장면이 있고, 컷인 뒤에 시작해 타격 시각을 호스트에 알려 주며, 오류 없이 돌아가는지 본다.
+// 광폭 연출: 18종 스킬과 후속 타격마다 장면이 있고, 컷인 뒤에 시작해 타격 시각을 호스트에 알려 주며, 오류 없이 돌아가는지 본다.
 // 브라우저 없이 엔진을 돌리려고 캔버스, WebGL, 시계를 흉내 낸다(combat_fx_augments.test.js와 같은 방식). 화면은 보지 않는다.
 const assert = require('assert');
 const fs = require('fs');
@@ -41,9 +41,9 @@ require('../public/combat-fx-berserk');
 const B = CombatFX.berserk, ROOT = path.join(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
 
-// ---- 장면 목록: 스킬 표의 17종과 후속 타격 ----
+// ---- 장면 목록: 스킬 표의 18종과 후속 타격 ----
 const table = Object.values(require('../DB/RPGenius/Berserk.json')).map(skill => skill.name);
-assert.strictEqual(table.length, 17, '광폭 스킬 17종');
+assert.strictEqual(table.length, 18, '광폭 스킬 18종');
 assert.deepStrictEqual([...B.skills].sort(), [...table].sort(), '장면집의 스킬 목록은 스킬 표와 같다.');
 table.forEach(name => {
     const definition = CombatFX.resolve('skill:' + name), hits = definition.hits || [definition.impact];

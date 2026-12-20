@@ -76,6 +76,7 @@ const specterEcho = require('./specter_echo');
 const cardAwakening = require('./card_awakening');
 const ilionCards = require('./ilion_cards');
 const randoCharacters = require('./rando_characters');
+const ehyu = require('./ehyu');
 const combatShields = require('./combat_shields');
 const WORLD_BOSS_DAILY_LIMIT = 2;
 const WORLD_BOSS_VALOR_TOKEN_NAME = '용맹의 증표';
@@ -1009,7 +1010,7 @@ function formatCharacterCardList() {
         (card.skills || []).forEach(skillIndex => {
             const skill = skills[skillIndex];
             if (skill) {
-                lines.push('- 스킬: [ ' + skill.name + ' ]  ' + (skill.mental_cost != null ? '정신력' : 'MP') + ' ' + Number(skill.mental_cost ?? skill.mp_cost ?? 0));
+                lines.push('- 스킬: [ ' + skill.name + ' ]  ' + (skill.hp_rate ? '최대 HP ' + skill.hp_rate * 100 + '%' : (skill.mental_cost != null ? '정신력' : 'MP') + ' ' + Number(skill.mental_cost ?? skill.mp_cost ?? 0)));
                 formatSkillDesc(skill).split('\n').forEach(desc => lines.push(' ㄴ ' + desc));
                 lines.push(' ㄴ 쿨타임: ' + formatCooltime(skill.cooltime));
             }
@@ -1277,7 +1278,7 @@ function formatCharacterCardDetail(card) {
     (card.skills || []).forEach(skillIndex => {
         const skill = skills[skillIndex];
         if (skill) {
-            lines.push('- ' + skill.name + ' [ ' + Number(skill.mental_cost ?? skill.mp_cost ?? 0) + ' ' + (skill.mental_cost != null ? '정신력' : 'MP') + ' ]');
+            lines.push('- ' + skill.name + ' [ ' + (skill.hp_rate ? '최대 HP ' + skill.hp_rate * 100 + '%' : Number(skill.mental_cost ?? skill.mp_cost ?? 0) + ' ' + (skill.mental_cost != null ? '정신력' : 'MP')) + ' ]');
             formatSkillDescWithIncrease(skill).split('\n').forEach(desc => lines.push(' ㄴ ' + desc));
         }
     });
@@ -1295,7 +1296,7 @@ function formatCharacterCardDetail(card) {
             card.class.skills.forEach(skillIndex => {
                 const skill = skills[skillIndex];
                 if (skill) {
-                    lines.push('- ' + skill.name + ' [ ' + Number(skill.mental_cost ?? skill.mp_cost ?? 0) + ' ' + (skill.mental_cost != null ? '정신력' : 'MP') + ' ]');
+                    lines.push('- ' + skill.name + ' [ ' + (skill.hp_rate ? '최대 HP ' + skill.hp_rate * 100 + '%' : Number(skill.mental_cost ?? skill.mp_cost ?? 0) + ' ' + (skill.mental_cost != null ? '정신력' : 'MP')) + ' ]');
                     formatSkillDescWithIncrease(skill).split('\n').forEach(desc => lines.push(' ㄴ ' + desc));
                 }
             });
@@ -3195,6 +3196,7 @@ function calculateCardSlotEffects(user, preview) {
         ilionDeckAttack: 0, firstStrikeDamage: 0,
         wonyoddiBasicCooldown: 0, actionCooldownFlat: 0, shieldAttack: 0, mentalRegen: 0, nonCriticalFinalDamage: 0,
         alternateDamage: 0, maxCmb: 0, maxMpBonus: 0, summonAttack: 0, mentalCostReduction: 0, mentalMax: 0,
+        ehyuCostReduction: 0, ehyuCostIncrease: 0, highHpAttack: 0, lowHpReduction: 0,
         ilionCardDuration: 0, ilionDeckSize: 0, missingHpDef: 0, missingHpFinal: 0, missingHpExtra: 0, missingHpAttack: 0
     };
     // 감소형 페널티 키는 대응 보너스 키에서 차감 (표시 수치는 양수로 저장)
@@ -3204,6 +3206,7 @@ function calculateCardSlotEffects(user, preview) {
         if (key === 'wonyoddiBasicCooldown' && Number(user.main_card?.id) !== randoCharacters.WONYODDI_ID) return;
         if (['ilionCardDuration', 'ilionDeckSize'].includes(key) && Number(user.main_card?.id) !== ilionCards.CARD_ID) return;
         if (['mentalCostReduction', 'mentalMax', 'mentalRegen'].includes(key) && Number(user.main_card?.id) !== randoCharacters.KINO_ID) return;
+        if (['ehyuCostReduction', 'ehyuCostIncrease'].includes(key) && Number(user.main_card?.id) !== ehyu.CARD_ID) return;
         if (key === 'skillDamageReduction') { effects.skillDamageBonus -= value; return; }
         if (key === 'basicDamageReduction') { effects.basicDamageBonus -= value; return; }
         if (typeof effects[key] === 'undefined') return;
@@ -3276,6 +3279,8 @@ function formatCardSlotEffectLines(user) {
         ['summonAttack', '소환수 공격력'], ['mentalCostReduction', '정신력 소모량 감소'], ['mentalMax', '최대 정신력'],
         ['ilionCardDuration', '카드 지속 시간'], ['ilionDeckSize', '카드덱 최대 카드 수'], ['linkedHp', '캐릭터 레벨 보너스 HP'],
         ['missingHpDef', '잃은 HP 1%당 방어력'], ['missingHpFinal', '잃은 HP 1%당 최종 피해'],
+        ['ehyuCostReduction', '에휴에요 스킬 HP 소모율 감소'], ['ehyuCostIncrease', '에휴에요 스킬 HP 소모율 증가'],
+        ['highHpAttack', 'HP 50% 이상일 때 공격력 증가'], ['lowHpReduction', 'HP 50% 미만일 때 받는 피해 감소'],
         ['missingHpExtra', '잃은 HP 1%당 추가 피해'], ['missingHpAttack', '잃은 HP 1%당 공격력']
     ];
     return effectMap
@@ -4579,7 +4584,9 @@ function calculateUserStats(user, _out, preview) {
     stats.ilion = Number(user.main_card?.id) === ilionCards.CARD_ID || hackedCard?.id === ilionCards.CARD_ID;
     stats.ilionStar = Number(user.main_card?.star || 0);
     ilionCards.applyStats(stats, user.field, slotEffects, Date.now());
-    randoCharacters.configureStats(stats, user.main_card, getTranscendEquipmentSnapshot(user));
+    const combatEquipment = getTranscendEquipmentSnapshot(user);
+    randoCharacters.configureStats(stats, user.main_card, combatEquipment);
+    if (Number(user.main_card?.id) === ehyu.CARD_ID) ehyu.configure(stats, Object.fromEntries(combatEquipment.entries.map(e => [e.name, e.stage])), slotEffects);
     if (hackedCard?.id === randoCharacters.WONYODDI_ID) {
         stats.wonyoddi = true;
         stats.randoEquipment ||= Object.fromEntries(getTranscendEquipmentSnapshot(user).entries.map(entry => [entry.name, entry.stage]));
@@ -4608,6 +4615,10 @@ function calculateUserStats(user, _out, preview) {
         cocktail.applyStats(stats, stats.cocktailUntil);
     }
     if (_out && typeof _out == 'object') _out.plusStats = stats.plusStats;
+    if (stats.ehyu) {
+        stats.mp = 0;
+        if (!_out?.skipRandoRuntime) ehyu.applySword(stats, user.field, Date.now());
+    }
     require('./slot_runtime').applyMissingHp(stats, slotEffects, resources.hp, stats.hp);
     return transcendEquipment.capPrisonKeyCritical(armorExpansion.applyConditionalStats(stats));
 }
@@ -5485,7 +5496,7 @@ function getParadiseBorrowedCard(user, skillName) {
 // 빌린 스킬의 비용 기준. 정신력을 쓰는 키노와 MP를 쓰는 카드가 서로의 스킬을 빌리면 단위를 바꾼다:
 // 키노가 빌린 MP 스킬은 MP 비용의 절반을 정신력으로(최대 정신력의 80%까지), 다른 카드가 빌린 키노 스킬은 정신력 비용의 두 배를 MP로 낸다.
 function getParadiseBorrowedCostSkill(user, stats, skill) {
-    if (!skill || !getParadiseBorrowedCard(user, skill.name)) return skill;
+    if (!skill || skill.hp_rate || !getParadiseBorrowedCard(user, skill.name)) return skill;
     if (stats.kino && skill.mental_cost == null) return { ...skill, mental_cost: Math.min(Math.floor(Number(stats.mental || 100) * .8), Math.ceil(Number(skill.mp_cost || 0) / 2)) };
     if (!stats.kino && skill.mental_cost != null && !Number(skill.mp_cost || 0)) return { ...skill, mp_cost: Number(skill.mental_cost) * 2 };
     return skill;
@@ -5495,6 +5506,8 @@ function getParadiseBorrowedSkillView(user, stats, skillName) {
     const card = getParadiseBorrowedCard(user, skillName);
     if (!card) return null;
     const skill = getParadiseBorrowedCostSkill(user, stats, readJson(SKILLS_PATH, []).find(entry => entry && entry.name === skillName)), slots = calculateCardSlotEffects(user);
+    const hpCost = ehyu.cost(stats, skill);
+    if (hpCost != null) return { sourceCard: card.name, mpCost: 0, hpCost, resourceLabel: 'HP' };
     const mpCost = stats.kino ? randoCharacters.mentalCost(stats, skill) : Math.max(0, Math.round(Number(skill.mp_cost || 0) * (1 - Math.min(1, Number(slots.mpCostReduction || 0))) * (1 + Number(stats.mpReduce || 0))));
     return { sourceCard: card.name, mpCost, resourceLabel: stats.kino ? '정신력' : 'MP' };
 }
@@ -6186,7 +6199,7 @@ async function enterWorldBossField(user, boss, options, channel) {
         lines.push('');
         const kino = Number(user.main_card?.id) === randoCharacters.KINO_ID;
         const cost = kino ? randoCharacters.mentalCost(calculateUserStats(user), skill) : Number(skill.mp_cost || 0);
-        lines.push((i + 1) + '. ' + skill.name + ' [ ' + (kino ? '정신력' : 'MP') + ' ' + comma(cost) + ' ] 쿨타임 ' + (Number(skill.cooltime || 0) / 1000) + '초');
+        lines.push((i + 1) + '. ' + skill.name + ' [ ' + (Number(user.main_card?.id) === ehyu.CARD_ID ? 'HP' : kino ? '정신력' : 'MP') + ' ' + comma(cost) + ' ] 쿨타임 ' + (Number(skill.cooltime || 0) / 1000) + '초');
         lines.push(' ㄴ ' + formatSkillDesc(skill, star));
     });
     lines.push('', '/RPGenius 월드보스선택 [1/2/3]');
@@ -8569,7 +8582,10 @@ function executeParadiseSkillInField(user, skill) {
     const synthetic = { name: skill.name, mp_cost: 0, cooltime: skill.cooldown, element: skill.element };
     const equipmentSkill = stone ? prepareTranscendSkillEffects(user, synthetic, stats) : null;
     const payment = paradiseMechanics.payment(user, stats, skill.prism ? paradisePrism.skillCost(user, skill, stats) : stone ? 0 : Math.ceil(maxResource * skill.ratio), skill.name);
-    if (stats.kino) {
+    if (stats.ehyu && payment.cost) {
+        if (!ehyu.spend(stats, field, resources, payment.cost, now)) return '❌ ' + ehyu.insufficient;
+        Object.assign(stats, calculateUserStats(user));
+    } else if (stats.kino) {
         if (!randoCharacters.spendMental(stats, field, payment.cost, now)) return '❌ 정신력이 부족합니다.';
     } else {
         if (resources.mp < payment.cost) return '❌ MP가 부족합니다.';
@@ -8583,9 +8599,9 @@ function executeParadiseSkillInField(user, skill) {
     }
     field.paradiseMpCeiling = resources.mp;
     berserk.gauge(stats, field, field.enteredAt, now, 3);
-    berserk.spendMp(field, stats.kino ? 0 : payment.cost, now);
-    paradise.onSkillUsed(user, stats.kino ? 0 : payment.cost, skill.name);
-    const extra = { ...equipmentSkill?.extra, isSkill: true, skillName: skill.name, mpCost: payment.cost, resourceLabel: stats.kino ? '정신력' : 'MP' };
+    berserk.spendMp(field, stats.kino || stats.ehyu ? 0 : payment.cost, now);
+    paradise.onSkillUsed(user, stats.kino || stats.ehyu ? 0 : payment.cost, skill.name);
+    const extra = { ...equipmentSkill?.extra, isSkill: true, skillName: skill.name, mpCost: payment.cost, resourceLabel: stats.ehyu ? 'HP' : stats.kino ? '정신력' : 'MP' };
     if (equipmentSkill?.shadowDamageRate) extra.shadowDamageRate = equipmentSkill.shadowDamageRate;
     if (stone) paradiseCharacters.onSkill(user, synthetic, stats, extra);
     paradiseMechanics.onSkill(user, skill.name, stats, extra);
@@ -8932,7 +8948,7 @@ function castFieldBerserk(user, skill, context, stats, slots, now) {
     const ally = { runtime: field, resources, maxHp: stats.hp, maxMp: stats.mp, kino: stats.kino,
         shield(amount, until) {
             if (stats.disableShield) return false;
-            grantFieldShield(user, 'skill:구국의 결단', { amount, expired_at: until });
+            grantFieldShield(user, 'skill:' + skill.name, { amount, expired_at: until });
         } };
     const hits = berserk.cast({ stats, runtime: field, resources, cooldowns: field.skillCooldowns, slots, now, target: getFieldBerserkTarget(field, target), allies: [ally], summons,
         deckStage: getIlionWeaponStage(user, '무한홀덤덱'), motherStage: getIlionWeaponStage(user, '어머니의 마음'),
@@ -8993,17 +9009,20 @@ function executeMainCardSkillInField(user, skillName) {
         : prepareTranscendSkillEffects(user, skillData.skill, stats);
     if (paradiseCharacters.freeSkill(user, skillData.skill.name)) equipmentSkill.noMp = true;
     const costSkill = getParadiseBorrowedCostSkill(user, stats, skillData.skill);
-    const originalMpCost = stats.kino ? randoCharacters.mentalCost(stats, costSkill) : equipmentSkill.noMp ? 0 : Math.max(0, Math.round(Number(costSkill.mp_cost || 0) * (1 - Math.min(1, slotEffects.mpCostReduction)) * (1 + Number(stats.mpReduce || 0)) * Number(equipmentSkill.mpCostMul || 1) * ilionCards.mpMultiplier(stats, user.field, skillData.skill.name, now)));
+    const hpCost = ehyu.cost(stats, costSkill);
+    const originalMpCost = hpCost != null ? 0 : stats.kino ? randoCharacters.mentalCost(stats, costSkill) : equipmentSkill.noMp ? 0 : Math.max(0, Math.round(Number(costSkill.mp_cost || 0) * (1 - Math.min(1, slotEffects.mpCostReduction)) * (1 + Number(stats.mpReduce || 0)) * Number(equipmentSkill.mpCostMul || 1) * ilionCards.mpMultiplier(stats, user.field, skillData.skill.name, now)));
     const mechanicPayment = paradiseMechanics.payment(user, stats, originalMpCost, skillData.skill.name), mpCost = mechanicPayment.cost;
-    if (stats.kino) {
+    if (hpCost != null) {
+        if (!ehyu.spend(stats, user.field, resources, hpCost, now, equipmentSkill.hpAfter)) return '❌ ' + ehyu.insufficient;
+    } else if (stats.kino) {
         if (user.field.kino.exhausted) return '❌ 정신력이 30까지 회복될 때까지 전투불능 상태입니다.';
         if (!randoCharacters.spendMental(stats, user.field, mpCost, now)) return '❌ 정신력이 부족합니다.';
     } else if (mp < mpCost) return '❌ MP가 부족합니다.';
     user.field.equipmentState = equipmentSkill.state;
-    if (typeof equipmentSkill.hpAfter != 'undefined') resources.hp = Math.max(1, Number(equipmentSkill.hpAfter));
+    if (hpCost == null && typeof equipmentSkill.hpAfter != 'undefined') resources.hp = Math.max(1, Number(equipmentSkill.hpAfter));
     if (mechanicPayment.hpCost) resources.hp = Math.max(1, resources.hp - mechanicPayment.hpCost);
     if (equipmentSkill.selfShield) grantFieldShield(user, 'equipment:심해의 갑옷', equipmentSkill.selfShield);
-    resources.mp = stats.kino ? 0 : mp - mpCost;
+    resources.mp = stats.kino || stats.ehyu ? 0 : mp - mpCost;
     berserk.gauge(stats, user.field, user.field.enteredAt, now, isUltimateSkillForUser(user, skillData.skill) ? 8 : 3);
     berserk.spendMp(user.field, stats.kino ? 0 : mpCost, now);
     berserk.onSkill(user.field, skillName, now);
@@ -9011,18 +9030,18 @@ function executeMainCardSkillInField(user, skillName) {
         user.field.paradiseMpCeiling = resources.mp;
         paradise.onSkillUsed(user, stats.kino ? 0 : mpCost, skillData.skill.name);
     }
-    if (stats.kino) Object.assign(stats, calculateUserStats(user));
+    if (stats.kino || hpCost != null) Object.assign(stats, calculateUserStats(user));
 
     const star = Number(user.main_card && user.main_card.star || 0);
     let multiplier = getSkillValue(skillData.skill, 0, star);
     const extra = Object.assign({}, equipmentSkill.extra || {});
     equipmentSkill.extra = extra;
     if (Number(equipmentSkill.shadowDamageRate || 0) > 0) extra.shadowDamageRate = Number(equipmentSkill.shadowDamageRate);
-    extra.mpCost = mpCost;
-    extra.resourceLabel = stats.kino ? '정신력' : 'MP';
+    extra.mpCost = hpCost ?? mpCost;
+    extra.resourceLabel = hpCost != null ? 'HP' : stats.kino ? '정신력' : 'MP';
     extra.skillName = skillData.skill.name;
-    extra.mpAfter = stats.kino ? Math.floor(user.field.kino.value) : resources.mp;
-    extra.maxMp = stats.kino ? stats.mental : maxMp;
+    extra.mpAfter = hpCost != null ? resources.hp : stats.kino ? Math.floor(user.field.kino.value) : resources.mp;
+    extra.maxMp = hpCost != null ? stats.hp : stats.kino ? stats.mental : maxMp;
     extra.receivedDamageReduction = getActiveFieldDamageReduction(user);
     extra.receivedDamageMul = getActiveFieldDamageMultiplier(user);
     paradiseCharacters.onSkill(user, skillData.skill, stats, extra);
@@ -9441,13 +9460,16 @@ async function useWorldBossChosenSkill(user, skillName) {
     const slotEffects = calculateCardSlotEffects(user);
     const maxMp = Number(stats.mp || 0);
     const mp = typeof user.mp == 'undefined' ? maxMp : Number(user.mp || 0);
-    const mpCost = stats.kino ? randoCharacters.mentalCost(stats, skill) : Math.max(0, Math.round(Number(skill.mp_cost || 0) * (1 - Math.min(1, slotEffects.mpCostReduction)) * (1 + Number(stats.mpReduce || 0)) * ilionCards.mpMultiplier(stats, user.field, skill.name, now)));
-    if (stats.kino) {
+    const mpCost = stats.ehyu ? 0 : stats.kino ? randoCharacters.mentalCost(stats, skill) : Math.max(0, Math.round(Number(skill.mp_cost || 0) * (1 - Math.min(1, slotEffects.mpCostReduction)) * (1 + Number(stats.mpReduce || 0)) * ilionCards.mpMultiplier(stats, user.field, skill.name, now)));
+    if (stats.ehyu) {
+        if (!ehyu.spend(stats, user.field, user, ehyu.cost(stats, skill), now)) return '❌ ' + ehyu.insufficient;
+        Object.assign(stats, calculateUserStats(user));
+    } else if (stats.kino) {
         if (user.field.kino.exhausted) return '❌ 정신력이 30까지 회복될 때까지 전투불능 상태입니다.';
         if (!randoCharacters.spendMental(stats, user.field, mpCost, now)) return '❌ 정신력이 부족합니다.';
         Object.assign(stats, calculateUserStats(user));
     } else if (mp < mpCost) return '❌ MP가 부족합니다.';
-    user.mp = stats.kino ? 0 : mp - mpCost;
+    user.mp = stats.kino || stats.ehyu ? 0 : mp - mpCost;
     const cooltime = Math.max(0, (Number(skill.cooltime || 0) + Number(stats.skillCooldown || 0)) * getSkillCooldownRate(stats, true));
     user.field.skillCooldowns[skill.name] = now + cooltime;
     berserk.gauge(stats, user.field, user.field.enteredAt, now, 3);
@@ -9529,7 +9551,8 @@ async function useWorldBossChosenSkill(user, skillName) {
     } else {
         lines.unshift('✨ ' + skill.name + '을(를) 사용했습니다.');
     }
-    lines.push('- ' + (stats.kino ? '정신력' : 'MP') + ' ' + comma(mpCost) + ' 소모 (' + comma(stats.kino ? Math.floor(user.field.kino.value) : user.mp) + '/' + comma(stats.kino ? stats.mental : maxMp) + ')');
+    if (stats.ehyu) lines.push('- HP ' + comma(ehyu.cost(stats, skill)) + ' 소모 (' + comma(user.hp) + '/' + comma(stats.hp) + ')');
+    else lines.push('- ' + (stats.kino ? '정신력' : 'MP') + ' ' + comma(mpCost) + ' 소모 (' + comma(stats.kino ? Math.floor(user.field.kino.value) : user.mp) + '/' + comma(stats.kino ? stats.mental : maxMp) + ')');
     if (result) recordQuestEvent(user, 'worldboss', { boss: boss.name });
     if (result) resolveBlackCurtainDamageRetaliation(user, boss, result, lines);
     if (result) grantWorldBossThresholdRewards(user, boss, getWorldBossState(boss.name), lines, '[ 월드보스 딜량 달성 보상 ]');
@@ -10222,8 +10245,8 @@ function formatEquipmentInfo(user) {
             if (!skill) return;
             const cooltime = Math.max(0, (Number(skill.cooltime || 0) + Number(stats.skillCooldown || 0)) * getSkillCooldownRate(stats));
             const kino = Number(mainCard.id) === randoCharacters.KINO_ID;
-            const cost = kino ? randoCharacters.mentalCost(stats, skill) : Number(skill.mp_cost || 0);
-            lines.push('- ' + skill.name + ' [ ' + cost + ' ' + (kino ? '정신력' : 'MP') + ' ] 쿨타임 ' + formatCooltime(cooltime));
+            const cost = stats.ehyu ? ehyu.cost(stats, skill) : kino ? randoCharacters.mentalCost(stats, skill) : Number(skill.mp_cost || 0);
+            lines.push('- ' + skill.name + ' [ ' + cost + ' ' + (stats.ehyu ? 'HP' : kino ? '정신력' : 'MP') + ' ] 쿨타임 ' + formatCooltime(cooltime));
             formatCurrentSkillDesc(skill, star).split('\n').forEach(desc => lines.push(' ㄴ ' + desc));
         });
     } else {
@@ -10952,7 +10975,7 @@ function applyAutoPotion(user, stats, lines) {
     if (!user.field || user.field.training || Number(resources.hp ?? stats.hp) <= 0 || Date.now() < Number(user.autoPotionAt || 0) || !getActivePetSpecials(user).autoPotion) return false;
     if (paradise.active(user) && user.paradise.effects.noHealing || isBlackCurtainHealingBlocked(user)) return false;
     const selected = petAutoPotion.select(user.autoPotion, { hp: Number(resources.hp ?? stats.hp), mp: Number(resources.mp ?? stats.mp), hpMax: stats.hp, mpMax: stats.mp },
-        getDataCache('Item', []), id => getInventoryItemCount(user, id) > 0, { mp: !stats.kino });
+        getDataCache('Item', []), id => getInventoryItemCount(user, id) > 0, { mp: !stats.kino && !stats.ehyu });
     if (!selected || !removeInventoryItem(user, selected.id, 1)) return false;
     const result = [];
     for (const func of selected.item.use_func) applyUseFunc(user, func, 1, result);
@@ -13808,6 +13831,7 @@ async function useItem(user, itemName, countArg, options = {}) {
     const resources = paradise.getResources(user);
     if (item.name === '송편' && item.use === '송편') return '❌ 윷놀이 이벤트가 종료되어 송편을 사용할 수 없습니다.';
     if (item.name === '곡괭이 상자 열쇠') return '❌ 포인트 광산 이벤트가 종료되었습니다.';
+    if (item.use === '카드선택') return '❌ 웹 인벤토리에서 원하는 카드를 선택해주세요.\nhttps://rpgenius.kro.kr/?tab=inventory';
     if (item.use === '아바타선택') return '❌ 웹 인벤토리에서 원하는 아바타를 선택해주세요.\nhttps://rpgenius.kro.kr/?tab=inventory';
     if (item.name == '봉인된 자물쇠') return '❌ 봉인된 자물쇠는 웹버전에서 이용 가능합니다.\n\nhttps://rpgenius.kro.kr/sealed-lock';
     if (item.use === '바인드큐브') return '❌ 바인드 큐브는 웹 인벤토리의 합성창에서 아바타 2개와 함께 사용해주세요.\n\nhttps://rpgenius.kro.kr/';
@@ -14526,7 +14550,12 @@ async function purchaseShopItem(user, shopType, indexArg, countArg, _out) {
                 (reward.type === '칭호' && !getTitleById(reward.title_id)) ||
                 (reward.type === '펫' && !getPetData(reward.pet_id)) ||
                 (reward.type === '아이템' && !shopItems[reward.item_id])))) return '❌ 패키지 구성품을 확인해주세요.';
-            if (['winter-2026', 'xmas-2026'].includes(shopItem.contentKey)) {
+            if (shopItem.contentKey === 'ehyu-release' && (!bundleData.length || bundleData.some(reward =>
+                (reward.type === '아이템' && !shopItems[reward.item_id]) ||
+                (reward.type === '무기' && !getEquipmentData('weapon', reward.weapon_id)) ||
+                (reward.type === '보조' && !getEquipmentData('support', reward.support_id)) ||
+                (reward.type === '아바타' && !getAvatarGradeByName(reward.fashion))))) return '❌ 패키지 구성품을 확인해주세요.';
+            if (['winter-2026', 'xmas-2026', 'ehyu-release'].includes(shopItem.contentKey)) {
                 const needed = cardRewards.reduce((sum, reward) => sum + Number(reward.count?.max ?? reward.count ?? 1), 0) * count * Number(shopItem.count || 1);
                 if (getRemainingCardInventorySpace(user) < needed) return '❌ 캐릭터 카드 인벤토리 공간이 부족합니다. (필요 ' + comma(needed) + '칸)';
             }
@@ -14602,8 +14631,8 @@ async function purchaseShopItem(user, shopType, indexArg, countArg, _out) {
     if (typeof limits.weekly == 'number') rec.weekly = Number(rec.weekly || 0) + count;
     if (typeof limits.monthly == 'number') rec.monthly = Number(rec.monthly || 0) + count;
 
-    if (shopType === '레이드' || ['artifact-package', 'rando-release-package', '2026-autumn-release-package', 'xmas-2026', 'winter-2026'].includes(shopItem.contentKey)) {
-        try { await commitProtectedUserChange(user, ['inventory', 'boundItems', 'gold', 'garnet', 'point', 'mileage', 'shopPurchases', 'characterShopPurchases', 'titles']); }
+    if (shopType === '레이드' || ['artifact-package', 'rando-release-package', '2026-autumn-release-package', 'xmas-2026', 'winter-2026', 'ehyu-release'].includes(shopItem.contentKey)) {
+        try { await commitProtectedUserChange(user, ['inventory', 'boundItems', 'gold', 'garnet', 'point', 'mileage', 'shopPurchases', 'characterShopPurchases', 'titles', ...(shopItem.contentKey === 'ehyu-release' ? ['avatars'] : [])]); }
         catch (error) { console.error('[raid shop] purchase:', error.name); return '❌ 보유 정보가 변경되었거나 저장하지 못했습니다. 상점을 다시 불러와주세요.'; }
     } else {
         const saved = await user.save();

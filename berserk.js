@@ -4,6 +4,7 @@ const cards = require('./DB/RPGenius/CharacterCards.json');
 const skills = require('./DB/RPGenius/Berserk.json');
 const ilion = require('./ilion_cards');
 const rando = require('./rando_characters');
+const ehyu = require('./ehyu');
 const attackStats = require('./attack_stats');
 const modeSpecters = require('./DB/RPGenius/Specter.json').specters.filter(specter => specter.type === '광폭');
 
@@ -122,6 +123,13 @@ function cast({ stats, runtime, resources, cooldowns, slots, now, target, allies
         duration(val(9, .2)); ilion.freeze(runtime, cooldowns, deckStage, motherStage, slots, now, s.until); break;
     case '나이트피버':
         duration(12); s.mode = runtime.wonyoddi?.previous || '기본'; break;
+    case '잠깐!!': {
+        const self = allies.find(ally => ally.runtime === runtime);
+        const amount = ehyu.shield(runtime, self.maxHp, now);
+        if (amount && self.shield(amount, now + 5000) !== false) shown.shield = amount;
+        hit(val(1.80, .12));
+        break;
+    }
     case '정신붕괴': {
         const mental = rando.mentalState(stats, runtime, now);
         s.spent = mental.value * .60;

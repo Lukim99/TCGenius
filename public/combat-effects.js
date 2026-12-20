@@ -67,6 +67,7 @@
         '그림자 연무': 'both', '시간 접기': 'actor', '판돈 뒤집기': 'both',
         '헤즈업': 'both', '느억맘': 'target',
         '모드 전환': 'actor', '원영적사고 모드 전환': 'actor', '아이돌 할래?': 'target', '카스 살포': 'target',
+        '후하요': 'target', '어허에요어허': 'target', '잠깐!!': 'target',
         '자인': 'both', '시벌론': 'actor', '글버지': 'both', '불사조': 'both', '피아스트': 'both',
         '수업끝': 'both', 'SUPER EASY': 'target', '백억이요': 'target', '건력': 'actor', '청정수 투척': 'target',
         '비리': 'target', '익테봇 소환': 'actor', '유드 알레프': 'both', '안면강타': 'both',
@@ -269,7 +270,11 @@
         return DIRS[kind] && name ? { kind, name, dir: DIRS[kind] } : null;
     }
 
-    const fileName = name => name === '아이돌 할래?' ? '아이돌 할래' : name;
+    const fileName = name => {
+        if (name === '후하요') return '피의 맛';
+        if (name === '어허에요어허' || name === '잠깐!!') return '처형박수';
+        return name === '아이돌 할래?' ? '아이돌 할래' : name;
+    };
 
     function assetPath(effectId) {
         const parsed = parseEffectId(effectId);

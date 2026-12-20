@@ -646,6 +646,35 @@ test('두 가지 정체성: 빌린 스킬은 카드 이름과 실제 비용으�
     } finally { account.main_card = { id: 0, star: 6, type: '일반' }; }
 });
 
+test('에휴에요는 빌린 스킬과 검무의 표시 MP만큼 HP를 쓰고 생존할 수 없으면 거부한다', async () => {
+    account.main_card = { id: 17, star: 6, type: '일반' };
+    try {
+        const user = await reset();
+        corridor.enter(user, () => .5);
+        tank(user);
+        const glenn = require('../DB/RPGenius/CharacterCards.json').findIndex(card => card.name === '글렌첵');
+        user.paradise.battle.hackCard = { id: glenn, star: 6, type: '일반' };
+        const resources = corridor.getResources(user);
+        const view = rpg.getParadiseBorrowedSkillView(user, rpg.calculateUserStats(user), '글버지');
+        assert.equal(view.resourceLabel, 'HP');
+        assert.equal(view.hpCost, 82);
+        resources.hp = 82;
+        user.field.nextActionAt = 0;
+        assert.match(await rpg.useSkillInField(user, '글버지'), /HP가 부족/);
+        assert.equal(resources.hp, 82);
+        resources.hp = 1000;
+        assert.match(await rpg.useSkillInField(user, '글버지'), /HP 82 소모/);
+        assert.equal(user.field.skillHpSpent.at(-1).amount, 82);
+        grant(user, 'swordDance');
+        user.field.nextActionAt = 0;
+        resources.hp = 390;
+        assert.match(await rpg.useSkillInField(user, '검무'), /HP가 부족/);
+        resources.hp = 1000;
+        assert.match(await rpg.useSkillInField(user, '검무'), /HP 390 소모/);
+        assert.equal(user.field.skillHpSpent.at(-1).amount, 390);
+    } finally { account.main_card = { id: 0, star: 6, type: '일반' }; }
+});
+
 test('선택의 시간: 일반 스킬은 표식을 남기고, 표식이 있을 때 스킬은 표식 폭발(방어력을 거치는 일반 피해), 일반 공격은 HP와 MP 10% 회복', async () => {
     const user = await reset(); corridor.enter(user, () => .5); const enemy = tank(user);
     grant(user, 'timeOfChoice');

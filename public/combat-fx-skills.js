@@ -1041,6 +1041,20 @@
         K.beam(S, px, py - u * .9, px, py + u * .1, u * .2, .9, .4, { color: lite(vio), color2: vio, thick: .6, shoot: .08, fall: .25 });
         S.burst({ x: px, y: py, n: 18, t: .96, cell: 'note', color: C.white, color2: vio, speed: [u * .2, u * .8], life: [.6, 1], size: [u * .03, u * .055], grow: .6, drag: 2, grav: -u * .2, spin: 3 });
     });
+    for (const [name, impact, ultimate] of [['후하요', .42, false], ['어허에요어허', 1.06, true]]) {
+        def(skill(name), { impact, cast: impact + .48, sounds: ['cast_b', 'slash_d', 'soul_hit'] }, S => {
+            const { U: u, A, T } = S, tone = ultimate ? [1, .26, .56] : [.72, .38, 1];
+            S.sfx('cast_b', 0, { vol: .55 });
+            K.ring(S, A.x, A.y, u * .23, tone, 0, { dur: .36 });
+            if (ultimate) K.circle(S, T.x, T.y, u * .42, .08, .98, { color: tone, flat: 1, sides: 6, spin: 2, draw: .45 });
+            S.sfx('slash_d', impact - .12);
+            K.beam(S, A.x, A.y, T.x, T.y, u * (ultimate ? .16 : .07), impact - .22, .38, { color: lite(tone), color2: tone, shoot: .18 });
+            for (const tilt of ultimate ? [-.65, .65] : [-.45]) K.slash(S, T.x, T.y, u * .44, -2.4, .5, impact - .06, .3, { color: tone, color2: C.night, w: .14, flat: .52, tilt });
+            S.sfx('soul_hit', impact);
+            K.impact(S, T.x, T.y, impact, { color: tone, power: ultimate ? 1 : .6 });
+            knock(S, impact, ultimate ? .95 : .5);
+        });
+    }
     // 광폭 장면집(combat-fx-berserk.js)이 같은 몸짓을 쓴다.
     F.moves = { knock, quake, lunge, chant, homing };
 })(typeof globalThis != 'undefined' ? globalThis : this);

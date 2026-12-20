@@ -552,5 +552,31 @@
         ],
         "mp_cost": 300,
         "cooltime": 75000
+    },
+    {
+        "name": "후하요",
+        "desc": "최대 HP의 10%를 소모해 공격력의 ${1} 피해를 줍니다.",
+        "format": [
+            {
+                "base": 1.2,
+                "per_star": 0.12
+            }
+        ],
+        "mp_cost": 0,
+        "hp_rate": 0.1,
+        "cooltime": 11000
+    },
+    {
+        "name": "어허에요어허",
+        "desc": "최대 HP의 25%를 소모해 공격력의 ${1} 피해를 줍니다.",
+        "format": [
+            {
+                "base": 4.7,
+                "per_star": 0.3
+            }
+        ],
+        "mp_cost": 0,
+        "hp_rate": 0.25,
+        "cooltime": 135000
     }
 ]

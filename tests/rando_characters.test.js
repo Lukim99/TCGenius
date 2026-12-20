@@ -10,6 +10,7 @@ const read = key => JSON.parse(fs.readFileSync(path.join(__dirname, '../DB/RPGen
 const before = { Item: read('Item').map(item => item.name === '지정 캐릭터 변환석 주머니' ? { ...item, choices: [{ id: 2, count: 3 }] } : item),
     Equipment: read('Equipment'), Fashion: read('Fashion'), Shop: { ...read('Shop'), 아바타: [] }, Bait: read('Bait') };
 const fixture = content.prepare(before);
+fixture.Equipment.weapon.push(...require('../transcend_equipment').definitions.weapon.filter(w => w.requireMainCard?.includes(17)));
 fixture.Equipment.armor.push(require('../transcend_equipment').definitions.armor.find(e => e.name === '심해의 갑옷'));
 const writes = [];
 AWS.S3.prototype.makeRequest = operation => {
@@ -54,6 +55,61 @@ async function at(time, run) {
     try { return await run(); } finally { Date.now = saved; }
 }
 test.before(() => rpg.initRpgeniusData());
+
+test('에휴에요의 HP 비용, 1 HP 생존 경계, 무기와 광폭 보호막', async () => at(100000, async () => {
+    const u = trainingUser(17);
+    equip(u, '용가리 기상알람', 1);
+    assert.equal(rpg.calculateUserStats(u).mp, 0);
+    u.hp = 490;
+    assert.match(await rpg.useSkillInField(u, '후하요'), /HP가 부족/);
+    assert.equal(u.hp, 490); assert.equal(u.field.skillCooldowns['후하요'], undefined);
+    assert.equal(u.field.skillHpSpent, undefined);
+    u.hp++;
+    assert.doesNotMatch(await rpg.useSkillInField(u, '후하요'), /^❌/);
+    assert.equal(u.hp, 1); assert.equal(u.field.skillCooldowns['후하요'], 111000);
+    const v = trainingUser(17, '전직'); equip(v, '용가리 기상알람', 3);
+    await rpg.useSkillInField(v, '어허에요어허');
+    assert.equal(v.hp, 8650); assert.equal(v.field.skillCooldowns['어허에요어허'], 235000);
+    const w = trainingUser(17, '광폭');
+    await rpg.useSkillInField(w, '어허에요어허');
+    w.field.nextActionAt = 0;
+    w.field.rage.value = 100;
+    assert.doesNotMatch(await rpg.useSkillInField(w, '잠깐!!'), /^❌/);
+    const layer = w.field.shieldLayers.find(s => s.source === 'skill:잠깐!!');
+    assert.equal(layer.amount, 2000); assert.equal(layer.expiresAt, 105000);
+    for (const actor of [u, v, w]) rpg.clearFieldRuntimeTimers(actor.name);
+}));
+
+test('에휴에요의 HP 소모 직후 각성, 50% 경계, 최근 2회 마검 중첩과 8초 기록 만료', async () => at(120000, async () => {
+    const hp = require('../ehyu'), u = trainingUser(17, '각성');
+    u.hp = 5000;
+    assert.equal(rpg.calculateUserStats(u).atk, 1125);
+    await rpg.useSkillInField(u, '후하요');
+    assert.equal(u.hp, 4000);
+    const stats = rpg.calculateUserStats(u);
+    assert.equal(stats.atk, 1000); near(stats.extraDamage, .075);
+    const sword = { ehyu: true, swordStage: 2, hp: 10000 }, runtime = {}, resources = { hp: 9000 };
+    for (const [cost, now] of [[300, 0], [1000, 1000], [2000, 2000]]) hp.spend(sword, runtime, resources, cost, now);
+    assert.equal(hp.cost(sword, { mp_cost: 123 }), 123);
+    for (const [now, atk] of [[3000, 1450], [6000, 1300], [7000, 1000]]) {
+        const live = { ...sword, atk: 1000 }; hp.applySword(live, runtime, now); assert.equal(live.atk, atk);
+    }
+    assert.equal(hp.shield(runtime, 20000, 8000), 3000);
+    assert.equal(hp.shield(runtime, 20000, 10000), 0);
+    const real = user(17, '광폭'), before = rpg.calculateUserStats(real);
+    equip(real, '용가리 기상알람');
+    const alarm = rpg.calculateUserStats(real);
+    near(alarm.crit - before.crit, .10);
+    near(alarm.afterSkill - before.afterSkill, .10);
+    near(alarm.pnt - before.pnt, 70);
+    near(alarm.atk - before.atk, 400);
+    equip(real, '마룡의 애완마검', 3);
+    const after = rpg.calculateUserStats(real);
+    near(after.cooldown - before.cooldown, .16);
+    assert.ok(Math.abs(after.hp - before.hp * .8) <= 1);
+    real.hp = Math.floor(after.hp * .49);
+    near(rpg.calculateUserStats(real).takenDamage, -.075);
+}));
 
 test('워뇨띠 순환과 럭키비키 대체, 원영적사고 유지 및 다음 순환', () => {
     const stats = { wonyoddi: true, randoStar: 4, randoEquipment: {} }, runtime = {};
@@ -340,7 +396,7 @@ test('왕꿈틀이 19종 정확한 확률과 신규 캐릭터 카드팩 포함',
         if (entry.card.id != null) assert.equal(result.id, entry.card.id);
         offset += entry.rate;
     }
-    for (const type of ['일반', '전직', '각성']) for (const [value, id] of [[15.5 / 17, 15], [16.5 / 17, 16]]) {
+    for (const type of ['일반', '전직', '각성']) for (const [value, id] of [[15.5 / 18, 15], [16.5 / 18, 16], [17.5 / 18, 17]]) {
         const card = await fixed(value, () => rpg.buildCharacterCardReward({ star: 4, card_type: type }));
         assert.equal(card.id, id); assert.equal(card.type, type);
     }
@@ -364,7 +420,7 @@ test('각성 변환석은 각성 대상만 변환하고 등급·스펙터·잠�
     assert.equal(u.inventory.item[0].count, 1);
     assert.match(rpg.resolveWebItemUsePending(u, 1), /각성 카드만/); assert.equal(u.pendingAction.type, '각성캐릭터변환');
     const result = await fixed(.99999, () => rpg.resolveWebItemUsePending(u, 2));
-    assert.match(result, /변환되었습니다/); assert.deepEqual(u.inventory.card[1], { id: 16, star: 8, type: '각성', isSpecter: true, locked: true });
+    assert.match(result, /변환되었습니다/); assert.deepEqual(u.inventory.card[1], { id: 17, star: 8, type: '각성', isSpecter: true, locked: true });
     const choices = fixture.Item.find(e => e.name === '지정 캐릭터 변환석 주머니').choices;
     for (const name of ['워뇨띠 캐릭터 변환석', '키노 캐릭터 변환석']) assert.ok(choices.some(c => fixture.Item[c.id].name === name));
 });

@@ -16,7 +16,7 @@
         '유드 베트': [.78, .95, 1], '수성못박기': [1, .62, .12], '구국의 결단': [1, .82, .35], '불사조 : 임계점': [1, .45, .12],
         '남아있는 온기': [1, .78, .45], '햄이다': [.32, .56, 1], '클라이맥스': [.5, .86, 1], '11수': [1, .9, .4],
         '윌리더키드 암살': [.92, .12, .14], '청정해역': [.25, .9, .95], '이중인격': [.7, .35, 1], '상트페테르부르크 역설': [.6, 1, .85],
-        '악몽': [.9, .08, .1], '의미있는 도전': [1, .25, .35], '샷 업': [.6, .88, 1], '나이트피버': [1, .35, .8], '정신붕괴': [.45, 1, .4]
+        '악몽': [.9, .08, .1], '의미있는 도전': [1, .25, .35], '샷 업': [.6, .88, 1], '나이트피버': [1, .35, .8], '정신붕괴': [.45, 1, .4], '잠깐!!': [1, .36, .72]
     };
 
     // ================= 무늬: 면 셰이더 =================
@@ -1035,6 +1035,22 @@ vec4 fx(vec2 uv){
         K.ring(S, A.x, g, u * .7, C.white, pose, { flat: .3, th: .1, dur: .45 });
         S.burst({ x: A.x, y: A.y, n: 40, t: pose, cell: 'star5', color: C.white, color2: gold, speed: [u * .5, u * 1.5], life: [.5, .9], size: [u * .016, u * .036], grow: .4, drag: 2.4, spin: 6, grav: u * .4 });
         if (!S.minor) { S.shake(12, .3, pose); S.stop(70, pose); }
+    });
+
+    def(skill('잠깐!!'), { impact: 1.12, cast: 1.82, images: [], sounds: ['cast_b', 'slash_d', 'glass_big'] }, S => {
+        const { U: u, A, T } = S, tone = TONE['잠깐!!'];
+        S.sfx('cast_b', 0);
+        veil(S, tone, 0, 1.45);
+        K.circle(S, A.x, A.y, u * .36, .05, 1.24, { color: tone, sides: 6, spin: 2, flat: 1 });
+        K.beam(S, A.x, A.y, T.x, T.y, u * .16, .79, .56, { color: C.white, color2: tone, shoot: .29 });
+        S.sfx('slash_d', 1);
+        K.slash(S, T.x, T.y, u * .58, -2.5, .7, 1, .42, { color: tone, color2: C.wine, w: .18, flat: .6, tilt: -.55 });
+        K.impact(S, T.x, T.y, 1.12, { color: tone, power: 1 });
+        knock(S, 1.12, .9);
+        if (detailOf(S).shield) {
+            S.sfx('glass_big', 1.14, { vol: .45 });
+            K.ring(S, A.x, A.y, u * .38, tone, 1.12, { dur: .66 });
+        }
     });
 
     def(skill('정신붕괴'), { impact: 1.4, cast: 2.3, images: [], sounds: ['static_burst', 'bolt_a', 'tape_rewind', 'whoosh_heavy', 'zap_big', 'soul_hit', 'boom_low', 'glass_big'] }, S => {

@@ -155,7 +155,7 @@ function payment(user, stats, cost, name) {
     if (!active(user)) return { cost, hpCost: 0 };
     if (freeSkill(user, name) || require('./paradise_prism').freeSkill(user, name)) return { cost: 0, hpCost: 0 };
     const mp = Number(corridor().getResources(user).mp || 0), shortfall = Math.max(0, cost - mp);
-    if (!stats.kino && has(user, 'bloodMana') && shortfall > 0 && corridor().getResources(user).hp > shortfall * 2)
+    if (!stats.ehyu && !stats.kino && has(user, 'bloodMana') && shortfall > 0 && corridor().getResources(user).hp > shortfall * 2)
         return { cost: mp, hpCost: shortfall * 2 };
     return { cost, hpCost: 0 };
 }
@@ -181,7 +181,7 @@ function onSkill(user, name, stats, extra) {
         else user.field.nextEnemyAttackAt = Number(user.field.nextEnemyAttackAt || Date.now() + corridor().enemyAttackInterval(user.paradise.enemy.kind)) + 2000;
         corridor().heal(user, 0, .10); notice(extra, '찰나의 소매치기 · 적의 다음 행동 +2초');
     }
-    if (has(user, 'ultimateReservoir') && !isUltimate) s.reservoir = Number(s.reservoir || 0) + Number(extra.mpCost || 0);
+    if (has(user, 'ultimateReservoir') && !isUltimate && extra.resourceLabel !== 'HP') s.reservoir = Number(s.reservoir || 0) + Number(extra.mpCost || 0);
     if (s.freeAny) s.freeAny = false;
     if (s.freeNormal && !isUltimate) s.freeNormal = false;
     if (s.freeNamed === name) delete s.freeNamed;

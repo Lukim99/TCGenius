@@ -13,6 +13,7 @@ const specterEcho = require('./specter_echo');
 const cardAwakening = require('./card_awakening');
 const ilionCards = require('./ilion_cards');
 const randoCharacters = require('./rando_characters');
+const ehyu = require('./ehyu');
 const combatShields = require('./combat_shields');
 const combatEffects = require('./public/combat-effects.js');
 
@@ -389,7 +390,10 @@ function minimumSkillMpCost(side, skill, t) {
 function skillUsable(side, skill, t) {
     if (skill === berserk.definition(side.snapshot.stats.berserkCard) && berserk.castError(side.snapshot.stats, side.runtime, side.enteredAt, t, side.runtime.summon?.until > t)) return false;
     if (skill !== berserk.definition(side.snapshot.stats.berserkCard) && Number(side.skillCooldowns[skill.name] || 0) > t) return false;
-    if (side.snapshot.stats.kino) {
+    const hpCost = ehyu.cost(side.snapshot.stats, skill, side.maxHp);
+    if (hpCost != null) {
+        if (side.hp <= hpCost) return false;
+    } else if (side.snapshot.stats.kino) {
         getLiveEquipmentStats(side, t);
         if (side.runtime.kino.exhausted || side.runtime.kino.value < minimumSkillMpCost(side, skill, t)) return false;
     } else if (side.mp < minimumSkillMpCost(side, skill, t)) return false;
@@ -585,6 +589,7 @@ function getLiveEquipmentStats(side, t) {
     gear181.liveStats(stats, state, shield?.amount, t);
     berserk.liveStats(stats, side.runtime, t);
     randoCharacters.applyStats(stats, side.runtime, side.snapshot.slotEffects, shield && shield.amount || 0, t, side.enteredAt);
+    ehyu.applySword(stats, side.runtime, t);
     require('./slot_runtime').applyMissingHp(stats, side.snapshot.slotEffects, side.hp, side.maxHp);
     return transcendEquipment.capPrisonKeyCritical(armorExpansion.applyConditionalStats(stats));
 }
@@ -1365,7 +1370,7 @@ function doSkill(battle, actorKey, skill, t) {
         const error = berserk.castError(stats, r, actor.enteredAt, t, summons);
         if (error) return { ok: false, message: error };
         const ally = { runtime: r, resources: actor, maxHp: actor.maxHp, maxMp: actor.maxMp, kino: stats.kino,
-            shield(amount) { if (stats.disableShield) return false; setShield(actor, amount, 8000, t, 'skill:구국의 결단'); } };
+            shield(amount, until) { if (stats.disableShield) return false; setShield(actor, amount, until - t, t, 'skill:' + name); } };
         const hits = berserk.cast({ stats, runtime: r, resources: actor, cooldowns: actor.skillCooldowns, slots: slotEffects, now: t, target: target.name, allies: [ally], summons,
             deckStage: equipmentStage(actor, '무한홀덤덱'), motherStage: equipmentStage(actor, '어머니의 마음'),
             mark() {
@@ -1385,14 +1390,17 @@ function doSkill(battle, actorKey, skill, t) {
         return { ok: true };
     }
     const equipmentSkill = prepareEquipmentSkill(actor, skill, t, stats);
-    const mpCost = stats.kino ? skillMpCost(actor, skill, t) : equipmentSkill.noMp ? 0 : Math.max(0, Math.round(skillMpCost(actor, skill, t) * Number(equipmentSkill.mpCostMul || 1)));
-    if (stats.kino) {
+    const hpCost = ehyu.cost(stats, skill, actor.maxHp);
+    const mpCost = hpCost != null ? 0 : stats.kino ? skillMpCost(actor, skill, t) : equipmentSkill.noMp ? 0 : Math.max(0, Math.round(skillMpCost(actor, skill, t) * Number(equipmentSkill.mpCostMul || 1)));
+    if (hpCost != null) {
+        if (!ehyu.spend(stats, actor.runtime, actor, hpCost, t, equipmentSkill.hpAfter, actor.maxHp)) return { ok: false, message: ehyu.insufficient };
+    } else if (stats.kino) {
         if (!randoCharacters.spendMental(stats, actor.runtime, mpCost, t)) return { ok: false, message: actor.runtime.kino.exhausted ? '정신력이 30까지 회복될 때까지 전투불능 상태입니다.' : '정신력이 부족합니다.' };
     } else if (actor.mp < mpCost) return { ok: false, message: 'MP가 부족합니다.' };
     actor.runtime.equipment = equipmentSkill.state;
-    if (typeof equipmentSkill.hpAfter != 'undefined') actor.hp = Math.max(1, Number(equipmentSkill.hpAfter));
+    if (hpCost == null && typeof equipmentSkill.hpAfter != 'undefined') actor.hp = Math.max(1, Number(equipmentSkill.hpAfter));
     actor.mp = stats.kino ? 0 : Math.max(0, actor.mp - mpCost);
-    if (stats.kino) Object.assign(stats, getLiveEquipmentStats(actor, t));
+    if (stats.kino || hpCost != null) Object.assign(stats, getLiveEquipmentStats(actor, t));
     if (name === '느억맘' && equipmentStage(actor, '어머니의 마음')) equipmentSkill.cooldownFlatReduction = Number(equipmentSkill.cooldownFlatReduction || 0) + equipmentStep(actor, '어머니의 마음', 10000, 5000);
     commitEquipmentSkillCooldown(actor, skill, equipmentSkill, t);
     berserk.gauge(stats, actor.runtime, actor.enteredAt, t, actor.snapshot.ultimateNames?.includes(name) ? 8 : 3);
@@ -2402,8 +2410,8 @@ function buildSideView(side) {
         skills: sideSkills(side).map(skill => ({
             name: skill.name,
             element: skill.element || null,
-            mpCost: skillMpCost(side, skill),
-            resourceLabel: side.snapshot.stats.kino ? '정신력' : 'MP',
+            mpCost: ehyu.cost(side.snapshot.stats, skill, side.maxHp) ?? skillMpCost(side, skill),
+            resourceLabel: side.snapshot.stats.ehyu || skill.hp_rate ? 'HP' : side.snapshot.stats.kino ? '정신력' : 'MP',
             ...(skill === berserk.definition(side.snapshot.stats.berserkCard) ? { rage: berserk.gauge(side.snapshot.stats, side.runtime, side.enteredAt, now()) } : {}),
             cooldownEnd: Number(side.skillCooldowns[skill.name] || 0),
             cooltimeText: meta[skill.name] && meta[skill.name].cooltimeText || '',

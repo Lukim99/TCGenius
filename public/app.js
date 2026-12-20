@@ -1093,7 +1093,7 @@ function skillPanelNode(skill, kind, tone) {
         el('div', { class: 'mc-head' },
             el('span', { class: 'mc-name' }, skill.name),
             el('div', { class: 'mc-chips' },
-                skill.mpCost == null ? null : el('span', { class: 'mc-chip mp' }, (skill.resourceLabel || 'MP') + ' ' + comma(skill.mpCost)),
+                skill.mpCost == null ? null : el('span', { class: 'mc-chip mp' }, (skill.resourceLabel || 'MP') + ' ' + comma(skill.mpCost) + (skill.resourceLabel === '최대 HP' ? '%' : '')),
                 el('span', { class: 'mc-chip cd' }, '⏱ ' + skill.cooltimeText)
             )
         ),
@@ -2152,7 +2152,7 @@ function itemUseControls(item) {
         el('button', { type: 'button', onclick: () => syncAmount(amount + 1), 'aria-label': '수량 늘리기' }, '+'),
         el('button', { class: 'item-use-max', type: 'button', onclick: () => syncAmount(max) }, 'MAX')
     ) : null;
-    const useButton = el('button', { class: 'item-use-button', type: 'button', onclick: () => useInventoryItem(item, amount, useButton) }, ['바인드 큐브', '황금 바인드 큐브', '마스터 바인드 큐브'].includes(item.name) ? '합성창 열기' : item.choiceOptions?.[0]?.fashion ? '아바타 선택' : item.choiceOptions?.length ? '주머니 열기' : item.name === '봉인된 자물쇠' ? '1회 개봉' : '1개 사용');
+    const useButton = el('button', { class: 'item-use-button', type: 'button', onclick: () => useInventoryItem(item, amount, useButton) }, ['바인드 큐브', '황금 바인드 큐브', '마스터 바인드 큐브'].includes(item.name) ? '합성창 열기' : item.choiceOptions?.[0]?.card ? '카드 선택' : item.choiceOptions?.[0]?.fashion ? '아바타 선택' : item.choiceOptions?.length ? '주머니 열기' : item.name === '봉인된 자물쇠' ? '1회 개봉' : '1개 사용');
     return el('section', { class: 'item-use-bar' },
         el('div', { class: 'item-use-bar-copy' }, el('span', null, '아이템 사용'), el('small', null, item.bulkUsable ? '사용할 수량을 선택해주세요.' : '이 아이템은 한 번에 1개씩 사용할 수 있습니다.')),
         quantity,
@@ -4393,10 +4393,11 @@ async function openChoicePouch(itemId, purchasedCount) {
     if (!detail.choiceOptions?.length || detail.count < 1) throw new Error('개봉할 주머니가 없습니다.');
     if ($('.pouch-dialog')) return;
     const avatar = !!detail.choiceOptions[0].fashion;
-    const kind = avatar ? '선택권' : '주머니';
+    const card = !!detail.choiceOptions[0].card;
+    const kind = card ? '선택팩' : avatar ? '선택권' : '주머니';
     const total = Math.min(purchasedCount || detail.count, detail.count);
     let completed = 0, busy = false, selected = null;
-    const dialog = el('dialog', { class: 'pouch-dialog', 'aria-labelledby': 'pouchTitle' });
+    const dialog = el('dialog', { class: card ? 'pouch-dialog card-choice' : 'pouch-dialog', 'aria-labelledby': 'pouchTitle' });
     const close = () => { if (!busy) dialog.close(); };
     const progress = el('span', { class: 'pouch-progress', 'aria-live': 'polite' });
     const closeButton = el('button', { type: 'button', class: 'shop-choice-close', 'aria-label': '나중에 열기', onclick: close }, '×');
@@ -4414,7 +4415,7 @@ async function openChoicePouch(itemId, purchasedCount) {
     function renderPreview(option) {
         return el('div', { class: 'pouch-preview' }, shopChoicePortrait(option),
             el('div', { class: 'pouch-preview-caption' },
-                el('span', null, avatar ? '2026X-MAS 아바타' : '캐릭터 변환석'),
+                el('span', null, card ? '에휴에요 카드' : avatar ? '2026X-MAS 아바타' : '캐릭터 변환석'),
                 el('strong', null, option.displayName || option.name),
                 el('span', { class: 'pouch-preview-count' }, '×' + option.count)));
     }
@@ -4422,8 +4423,8 @@ async function openChoicePouch(itemId, purchasedCount) {
         updateProgress(); selected = null; errorText.textContent = '';
         stage.className = 'pouch-stage pouch-select';
         let preview = renderPreview(detail.choiceOptions[0]);
-        const grid = el('div', { class: 'shop-choice-grid', 'aria-label': '캐릭터 선택' });
-        const confirm = el('button', { type: 'button', class: 'primary pouch-claim', disabled: true, onclick: claim }, '캐릭터를 선택해주세요');
+        const grid = el('div', { class: 'shop-choice-grid', 'aria-label': card ? '카드 선택' : '캐릭터 선택' });
+        const confirm = el('button', { type: 'button', class: 'primary pouch-claim', disabled: true, onclick: claim }, card ? '카드를 선택해주세요' : '캐릭터를 선택해주세요');
         detail.choiceOptions.forEach(option => grid.appendChild(el('button', {
             type: 'button', class: 'shop-choice-card', 'data-item-id': option.itemId,
             'aria-label': (avatar ? option.displayName + '용 ' : '') + option.name + ' ' + option.count + '개', 'aria-pressed': false,
@@ -4432,12 +4433,12 @@ async function openChoicePouch(itemId, purchasedCount) {
                 grid.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', button === event.currentTarget));
                 const nextPreview = renderPreview(option);
                 preview.replaceWith(nextPreview); preview = nextPreview;
-                confirm.textContent = (option.displayName || option.name) + (avatar ? ' 아바타 받기' : ' 변환석 받기');
+                confirm.textContent = (option.displayName || option.name) + (card ? ' 카드 받기' : avatar ? ' 아바타 받기' : ' 변환석 받기');
                 confirm.disabled = false;
             }
         }, shopChoicePortrait(option), el('span', { class: 'shop-choice-card-name' }, option.displayName || option.name))));
         stage.replaceChildren(preview, el('div', { class: 'pouch-roster' },
-            el('div', { class: 'pouch-roster-heading' }, el('h4', null, '캐릭터 선택'), el('span', null, '1개 선택')), grid));
+            el('div', { class: 'pouch-roster-heading' }, el('h4', null, card ? '카드 선택' : '캐릭터 선택'), el('span', null, card ? '현재 캐릭터로 1장 수령' : '1개 선택')), grid));
         footer.replaceChildren(el('button', { type: 'button', class: 'pouch-later', onclick: close }, '나중에 열기'), confirm);
         grid.querySelector('button')?.focus({ preventScroll: true });
     }
@@ -5597,7 +5598,7 @@ function renderCharacterDex(grid) {
                 const ultimate = job && (entry.jobClass?.skills || []).some(value => value.id === skill.id);
                 return el('section', { class: 'dca-ability' },
                     el('div', { class: 'dca-kicker' }, ultimate ? '궁극기' : '기본 스킬'), el('h4', null, skill.name),
-                    el('div', { class: 'dca-facts' }, el('span', null, (skill.resourceLabel || 'MP') + ' ' + comma(skill.mpCost)),
+                    el('div', { class: 'dca-facts' }, el('span', null, (skill.resourceLabel || 'MP') + ' ' + comma(skill.mpCost) + (skill.resourceLabel === '최대 HP' ? '%' : '')),
                         el('span', null, '재사용 ' + skill.cooltimeText)),
                     ...(skill.descLines || []).map(line => el('p', null, dexRichText(line))));
             }),

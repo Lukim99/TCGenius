@@ -15,7 +15,7 @@
         ['딜러장', '54버스트', 1799], ['이익태', '수나타 소환', 2399],
         ['안성재', '포커 못 하시네', 1999], ['흠시원', '범인은 이 안에', 2199],
         ['일리온', '느억맘', 1799], ['워뇨띠', '원영적사고 모드 전환', 1799],
-        ['키노', '카스 살포', 1799]
+        ['키노', '카스 살포', 1799], ['에휴에요', '어허에요어허', 1800]
     ].map(([character, skill, duration]) => Object.freeze({ character, skill, duration })));
     const assetUrl = (clip, still = false) => (still ? clip.posterUrl : clip.url) || '/rpg-ui?file=' + encodeURIComponent('궁극기/' + clip.character + (still ? '-still' : '') + '-v1.webp');
 

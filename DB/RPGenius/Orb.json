@@ -668,6 +668,204 @@
                 "atk": 65
             },
             "effect": "공격력 +65"
+        },
+        {
+            "name": "아난다 보주",
+            "series": "TIME PRISON",
+            "parts": [
+                "shoes"
+            ],
+            "plusStat": {
+                "cooldown": 0.05
+            },
+            "effect": "쿨타임 감소 5%"
+        },
+        {
+            "name": "AI 보주",
+            "series": "TIME PRISON",
+            "parts": [
+                "shoes"
+            ],
+            "plusStat": {
+                "cooldown": 0.045
+            },
+            "effect": "쿨타임 감소 4.5%"
+        },
+        {
+            "name": "플래툰크로노스 보주",
+            "series": "TIME PRISON",
+            "parts": [
+                "shoes"
+            ],
+            "plusStat": {
+                "cooldown": 0.04
+            },
+            "effect": "쿨타임 감소 4%"
+        },
+        {
+            "name": "앨리스 보주",
+            "series": "TIME PRISON",
+            "parts": [
+                "shoes"
+            ],
+            "plusStat": {
+                "cooldown": 0.035
+            },
+            "effect": "쿨타임 감소 3.5%"
+        },
+        {
+            "name": "쿠루미 보주",
+            "series": "TIME PRISON",
+            "parts": [
+                "shoes"
+            ],
+            "plusStat": {
+                "cooldown": 0.03
+            },
+            "effect": "쿨타임 감소 3%"
+        },
+        {
+            "name": "[작가]싸이지니 보주",
+            "series": "TIME PRISON",
+            "parts": [
+                "shoes"
+            ],
+            "plusStat": {
+                "cooldown": 0.03
+            },
+            "effect": "쿨타임 감소 3%"
+        },
+        {
+            "name": "곽범 보주",
+            "series": "TIME PRISON",
+            "parts": [
+                "shoes"
+            ],
+            "plusStat": {
+                "cooldown": 0.02
+            },
+            "effect": "쿨타임 감소 2%"
+        },
+        {
+            "name": "광대버기 보주",
+            "series": "TIME PRISON",
+            "parts": [
+                "shoes"
+            ],
+            "plusStat": {
+                "cooldown": 0.02
+            },
+            "effect": "쿨타임 감소 2%"
+        },
+        {
+            "name": "시간여행자 보주",
+            "series": "TIME PRISON",
+            "parts": [
+                "shoes"
+            ],
+            "plusStat": {
+                "cooldown": 0.02
+            },
+            "effect": "쿨타임 감소 2%"
+        },
+        {
+            "name": "시간의 마술사 보주",
+            "series": "TIME PRISON",
+            "parts": [
+                "shoes"
+            ],
+            "plusStat": {
+                "cooldown": 0.02
+            },
+            "effect": "쿨타임 감소 2%"
+        },
+        {
+            "name": "시간의 소원석 보주",
+            "series": "TIME PRISON",
+            "parts": [
+                "shoes"
+            ],
+            "plusStat": {
+                "cooldown": 0.02
+            },
+            "effect": "쿨타임 감소 2%"
+        },
+        {
+            "name": "아이온 보주",
+            "series": "TIME PRISON",
+            "parts": [
+                "shoes"
+            ],
+            "plusStat": {
+                "cooldown": 0.02
+            },
+            "effect": "쿨타임 감소 2%"
+        },
+        {
+            "name": "알짜고앵이 보주",
+            "series": "TIME PRISON",
+            "parts": [
+                "shoes"
+            ],
+            "plusStat": {
+                "cooldown": 0.02
+            },
+            "effect": "쿨타임 감소 2%"
+        },
+        {
+            "name": "얼음새꽃 보주",
+            "series": "TIME PRISON",
+            "parts": [
+                "shoes"
+            ],
+            "plusStat": {
+                "cooldown": 0.02
+            },
+            "effect": "쿨타임 감소 2%"
+        },
+        {
+            "name": "착한사람 보주",
+            "series": "TIME PRISON",
+            "parts": [
+                "shoes"
+            ],
+            "plusStat": {
+                "cooldown": 0.02
+            },
+            "effect": "쿨타임 감소 2%"
+        },
+        {
+            "name": "크로노스 보주",
+            "series": "TIME PRISON",
+            "parts": [
+                "shoes"
+            ],
+            "plusStat": {
+                "cooldown": 0.02
+            },
+            "effect": "쿨타임 감소 2%"
+        },
+        {
+            "name": "태엽냥이 보주",
+            "series": "TIME PRISON",
+            "parts": [
+                "shoes"
+            ],
+            "plusStat": {
+                "cooldown": 0.02
+            },
+            "effect": "쿨타임 감소 2%"
+        },
+        {
+            "name": "프리드리히 니체 보주",
+            "series": "TIME PRISON",
+            "parts": [
+                "shoes"
+            ],
+            "plusStat": {
+                "cooldown": 0.02
+            },
+            "effect": "쿨타임 감소 2%"
         }
     ]
 }

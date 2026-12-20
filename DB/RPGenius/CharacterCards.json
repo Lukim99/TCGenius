@@ -612,5 +612,36 @@
                 "base": 0.1
             }
         ]
+    },
+    {
+        "name": "에휴에요",
+        "slot_effect": {
+            "effect": "ehyuCostReduction",
+            "name": "에휴에요 스킬 HP 소모율 감소",
+            "base": 0.03
+        },
+        "skills": [
+            37
+        ],
+        "class": {
+            "name": "전직",
+            "slot_effects": [
+                {
+                    "effect": "ehyuCostIncrease",
+                    "name": "에휴에요 스킬 HP 소모율 증가",
+                    "base": 0.02
+                }
+            ],
+            "skills": [
+                38
+            ]
+        },
+        "berserkSlotEffects": [
+            {
+                "effect": "lowHpReduction",
+                "name": "HP 50% 미만일 때 받는 피해 감소",
+                "base": 0.075
+            }
+        ]
     }
 ]

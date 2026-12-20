@@ -495,8 +495,12 @@
             const hpY=y+(narrow?46:52),mpY=y+(narrow?66:72);
             this.bar(infoX,hpY,infoW,6,shownHp(side),side.maxHp,'#b92d2d',side.shield);
             this.text(number(shownHp(side))+' / '+number(side.maxHp),infoRight,hpY-8,8,800,'right','#e9e5dc');
-            this.bar(infoX,mpY,infoW,6,side.resource??side.mp,side.maxResource??side.maxMp,'#147fc4');
-            this.text((side.resourceLabel||'MP')+' '+number(side.resource??side.mp),infoRight,mpY-8,8,800,'right','#a9b6c4');
+            if(side.ehyu){
+                this.text('HP로 스킬 사용',infoRight,mpY-5,9,800,'right','#ffa9b4');
+            }else{
+                this.bar(infoX,mpY,infoW,6,side.resource??side.mp,side.maxResource??side.maxMp,'#147fc4');
+                this.text((side.resourceLabel||'MP')+' '+number(side.resource??side.mp),infoRight,mpY-8,8,800,'right','#a9b6c4');
+            }
             if(effectCatalog&&side.attackOrder)effectCatalog.drawAttackOrder(this,side.attackOrder,x+8,y+ph-25,pw-16);
         }
         myPlate(w,h){
@@ -514,9 +518,13 @@
             this.text('HP',infoX,hpTextY,8,800,'left','#bbb1a0');
             this.text(number(shownHp(side))+(Number(side.shield||0)>0?' +'+number(side.shield):''),infoRight,hpTextY,8,800,'right','#e9e5dc');
             this.bar(infoX,hpBarY,infoW,6,shownHp(side),side.maxHp,'#b92d2d',side.shield);
-            this.text('MP',infoX,mpTextY,8,800,'left','#bbb1a0');
-            this.text(number(side.mp),infoRight,mpTextY,8,800,'right','#e9e5dc');
-            this.bar(infoX,mpBarY,infoW,6,side.resource??side.mp,side.maxResource??side.maxMp,'#147fc4');
+            if(side.ehyu){
+                this.text('HP로 스킬 사용',infoX,mpTextY+3,9,800,'left','#ffa9b4');
+            }else{
+                this.text('MP',infoX,mpTextY,8,800,'left','#bbb1a0');
+                this.text(number(side.mp),infoRight,mpTextY,8,800,'right','#e9e5dc');
+                this.bar(infoX,mpBarY,infoW,6,side.resource??side.mp,side.maxResource??side.maxMp,'#147fc4');
+            }
             if(effectCatalog&&side.attackOrder)effectCatalog.drawAttackOrder(this,side.attackOrder,x+8,y+ph-25,pw-16);
         }
         // 소환수·표식·버프 배지를 각 캐릭터 머리 위에 표시
@@ -554,8 +562,8 @@
             const usedW=skills.length*(sw+gap)+defendW+gap+attackW,x=(w-usedW)/2;
             if(pages>1)this.actionButton(w/2-65,y-33,130,27,{label:'스킬 '+(this.skillPage+1)+' / '+pages+'  ›',sub:'',key:'',disabled:busy,action:()=>{this.skillPage=(this.skillPage+1)%pages;}});
             skills.forEach((skill,index)=>{
-                const left=Math.max(actionLeft,(Number(skill.cooldownEnd||0)-current)/1000),mpLow=Number((view.me.resource??view.me.mp))<Number(skill.mpCost||0);
-                this.actionButton(x+index*(sw+gap),y,sw,ah,{label:skill.rage?String(skill.name||''):String(skill.name||'').slice(0,6),kind:skill.rage&&(skill.rage.activeUntil>current||skill.rage.readyAt<=current&&!(Number(skill.cooldownEnd||0)>current))?'rage':'skill',rage:skill.rage,now:current,wait:(Number(skill.cooldownEnd||0)-current)/1000,sub:skill.rage?'':number(skill.mpCost)+' '+(skill.resourceLabel||'MP'),key:String(index+1),disabled:busy||locked||left>0||mpLow||view.me.incapacitated||skill.rage?.readyAt>current,cooldown:skill.rage?0:Math.max(0,left),action:()=>useSkill(skill.name)});
+                const left=Math.max(actionLeft,(Number(skill.cooldownEnd||0)-current)/1000),mpLow=skill.resourceLabel==='HP'?view.me.hp<=skill.mpCost:Number((view.me.resource??view.me.mp))<Number(skill.mpCost||0);
+                this.actionButton(x+index*(sw+gap),y,sw,ah,{label:skill.rage?String(skill.name||''):String(skill.name||'').slice(0,6),kind:skill.rage&&(skill.rage.activeUntil>current||skill.rage.readyAt<=current&&!(Number(skill.cooldownEnd||0)>current))?'rage':'skill',rage:skill.rage,now:current,wait:(Number(skill.cooldownEnd||0)-current)/1000,sub:skill.rage?'':mpLow&&skill.resourceLabel==='HP'?'HP 부족':number(skill.mpCost)+' '+(skill.resourceLabel||'MP'),key:String(index+1),disabled:busy||locked||left>0||mpLow||view.me.incapacitated||skill.rage?.readyAt>current,cooldown:skill.rage?0:Math.max(0,left),action:()=>useSkill(skill.name)});
             });
             const dx=x+skills.length*(sw+gap);
             const defendLeft=Math.max(actionLeft,(Number(view.me.defendCooldownEnd||0)-current)/1000);

@@ -85,7 +85,11 @@ function registerParadiseRoutes(server, { rpgenius, requireUser, getSession, ser
                 if (blocked) skill.disabledReason = blocked;
                 if (characters.freeSkill(user, skill.name)) skill.mpCost = 0;
                 const payment = mechanics.payment(user, stats, skill.mpCost, skill.name);
-                skill.mpCost = payment.cost;
+                if (stats.ehyu && payment.cost) {
+                    skill.resourceLabel = 'HP';
+                    skill.hpCost = Number(skill.hpCost || 0) + payment.cost;
+                    skill.mpCost = 0;
+                } else skill.mpCost = payment.cost;
                 if (payment.hpCost) skill.hpCost = Number(skill.hpCost || 0) + payment.hpCost;
             }
         }

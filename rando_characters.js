@@ -175,6 +175,7 @@ function onHit(stats, runtime, hits, extra, kills, now) {
 }
 
 function view(stats, runtime) {
+    if (stats.ehyu) return { ehyu: true };
     if (stats.kino) { const s = runtime?.kino; return { resourceLabel: '정신력', resource: Math.floor(s?.value ?? stats.mental), maxResource: stats.mental, incapacitated: !!s?.exhausted, berserk: !!s?.berserk }; }
     if (stats.wonyoddi) return { mode: runtime?.wonyoddi?.mode || '기본', basicUntil: Number(runtime?.basicUntil || 0) };
     return {};

@@ -1,0 +1,267 @@
+[
+  {
+    "category": "cardImage",
+    "file": "카드분리/캐릭터/에휴에요/캐릭터표지(일반).png",
+    "sha256": "30308f3e5ee800bf8001a384ecfc414cfe1b48eb4c3914bc2b07fab3c69bda0d"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/캐릭터/에휴에요/일반 고급 수영장 파티 에휴에요.png",
+    "sha256": "dc040cffe75585cf4a7c11f43ba72b10605b94a58b88f5c239b9a255a4d3be64"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/캐릭터/에휴에요/일반 수영장 파티 에휴에요.png",
+    "sha256": "32ce4a2a098c6b8f84ca5e71928c80975941dbc01dec4af8bcfcd29d903b38ff"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/캐릭터/에휴에요/일반 에휴에요.png",
+    "sha256": "185ec08b4b28510f027fbcb25d12821636d5cbd6d55c99534dcdd48f0ed780b9"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/캐릭터/에휴에요/일반 캔디팝 에휴에요.png",
+    "sha256": "ab29d6472c5aa94531177ab9697b00704bb971b030855f53ab5005028b45022e"
+  },
+  {
+    "category": "cardImage",
+    "file": "아이콘/이미지/일반 에휴에요.png",
+    "sha256": "410bf1fbdc9250a3f3789ef77b0ba7af19e835d19bb182c73e9919e0b4d00350"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/캐릭터/에휴에요/캐릭터표지(전직).png",
+    "sha256": "041e85f1ada05f702d7978143251ca2b890044f31c4989c4a519858424fb7209"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/캐릭터/에휴에요/전직 고급 수영장 파티 에휴에요.png",
+    "sha256": "c8a39ca66c90b2e1f0fb9786736c69c7edc2d295889b4cd0cda8f03e345d2f18"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/캐릭터/에휴에요/전직 수영장 파티 에휴에요.png",
+    "sha256": "2d1da19feb9825432d8804413bbd03096f975ad56abfc09f4fc81ee9f96d4f9f"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/캐릭터/에휴에요/전직 에휴에요.png",
+    "sha256": "4ca317dcda6b49c6376a54cf8231f09a6c89bd3d73198b6c3cb173bd36e814b0"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/캐릭터/에휴에요/전직 캔디팝 에휴에요.png",
+    "sha256": "11b645e222b7320987183391a18333d615ed119d237401c56566abf3a6fea40c"
+  },
+  {
+    "category": "cardImage",
+    "file": "아이콘/이미지/전직 에휴에요.png",
+    "sha256": "e4ac2ef9c0b35c5ed4210062d8f40fe4090eeb47cc9ec3bdaf5b318cceb390a5"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/캐릭터/에휴에요/캐릭터표지(각성).png",
+    "sha256": "e3c768ba9052e91ecc455cb70a045afcb36210590941bbb10d496064dce46893"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/캐릭터/에휴에요/각성 고급 수영장 파티 에휴에요.png",
+    "sha256": "a56624af8a491d8a5b59b985f38f20d6578395512ad5b6911d92e89b1d533190"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/캐릭터/에휴에요/각성 수영장 파티 에휴에요.png",
+    "sha256": "1e553b1ecf611d2aa57ecb4a5b465fdfce9b6a5576861bfc8c1c97f3cf541f10"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/캐릭터/에휴에요/각성 에휴에요.png",
+    "sha256": "7d19ac08f9ee08def470a116441d1a30d22ffe046d34e105855b781f80ba1f3a"
+  },
+  {
+    "category": "cardImage",
+    "file": "카드분리/캐릭터/에휴에요/각성 캔디팝 에휴에요.png",
+    "sha256": "e4bc9e64af8332ef57e2ad54eb1cd8a49e2c87a7f43ca03ee407b58fd65d9e6c"
+  },
+  {
+    "category": "cardImage",
+    "file": "아이콘/이미지/각성 에휴에요.png",
+    "sha256": "d32cbadf65389254ae1ae6361cac405207219a1e7c3e3ae31675445d64210c6e"
+  },
+  {
+    "category": "ui",
+    "file": "필드/캐릭터/에휴에요__각성.png",
+    "sha256": "bf018672070c99af81cfb4d797a8fc2908be96f825d39d5c2ce39f489e4b2546"
+  },
+  {
+    "category": "ui",
+    "file": "필드/캐릭터/에휴에요__일반__고급 수영장 파티.png",
+    "sha256": "48241c0fbf4e37ff5a33e8f789ffd4fbadecb215c46abb7b691776d3d0a50816"
+  },
+  {
+    "category": "ui",
+    "file": "필드/캐릭터/에휴에요__일반__수영장 파티.png",
+    "sha256": "52e1155f2a414b53de2507078ce120ebb062f79ecef5893842dd562eecbb1259"
+  },
+  {
+    "category": "ui",
+    "file": "필드/캐릭터/에휴에요.png",
+    "sha256": "60aa7fd0aed18a7fc94d14b24840c4445c5685b4dd9488325cb5883c1be6e6b8"
+  },
+  {
+    "category": "ui",
+    "file": "필드/캐릭터/에휴에요__전직.png",
+    "sha256": "75d9d380de3ecb213f421f7c14661e52e17385836e9dd61fed701415b2ddd1cc"
+  },
+  {
+    "category": "ui",
+    "file": "필드/캐릭터/에휴에요__일반__캔디팝.png",
+    "sha256": "cbf01f81e63ef2f1e264aac18fd5bfc55152218922df959918fe931cf7083901"
+  },
+  {
+    "category": "itemImage",
+    "file": "보주/AI 보주.png",
+    "sha256": "cf323e671e359b57eb7492d6a342436b3d29975e1d81184d89c9b6ba7664397c"
+  },
+  {
+    "category": "itemImage",
+    "file": "보주/[작가]싸이지니 보주.png",
+    "sha256": "cc660cd00e7689380c1aa228948ba5ed0a2b58d1998512c688ac0d6e5cbebe10"
+  },
+  {
+    "category": "itemImage",
+    "file": "장비/고유 탈부착 꼬리.png",
+    "sha256": "da7bd1d8816d1c559f0593af6e362248ea3931767c61f1de53bd52603f7b5fc4"
+  },
+  {
+    "category": "itemImage",
+    "file": "보주/곽범 보주.png",
+    "sha256": "f2f30c2dc9fbb2da9db55faa21f3b4b1b2792423ed6084128936b1c38082e16f"
+  },
+  {
+    "category": "itemImage",
+    "file": "보주/광대버기 보주.png",
+    "sha256": "d8204800e259c15b8d0ab34370bf48ca93a360d1916ffabe80edb3f59c0f6706"
+  },
+  {
+    "category": "itemImage",
+    "file": "보주/시간여행자 보주.png",
+    "sha256": "7ab5ee59c6c7ad03e48b238a961509f24fd1ddaaad5d8c7809787502fe9647af"
+  },
+  {
+    "category": "itemImage",
+    "file": "보주/시간의 마술사 보주.png",
+    "sha256": "ae82d40be2d915ad2c63b776aa8f7a21c1d611be7a812c70a6677232a04e94c7"
+  },
+  {
+    "category": "itemImage",
+    "file": "보주/시간의 소원석 보주.png",
+    "sha256": "2e89be40128bca30d6b0aced39de2b573759d27fe11daaf1b96769288b9dd659"
+  },
+  {
+    "category": "itemImage",
+    "file": "보주/아난다 보주.png",
+    "sha256": "6c945821948be98e92a0c5e7b535f31d9db0c09803fa5264fef1d4a73f335754"
+  },
+  {
+    "category": "itemImage",
+    "file": "번들/타임프리즌보주출시패키지.png",
+    "sha256": "179576bfab96e938680096a08970f3e6e9457717b745bc9a95f1ceebe798bbd6"
+  },
+  {
+    "category": "itemImage",
+    "file": "가챠/TIME PRISON 랜덤 보주.png",
+    "sha256": "179576bfab96e938680096a08970f3e6e9457717b745bc9a95f1ceebe798bbd6"
+  },
+  {
+    "category": "itemImage",
+    "file": "보주/아이온 보주.png",
+    "sha256": "c4571c9586d3e9283165d3c94600a68f6540e298cbd2601a596a723b662ea66d"
+  },
+  {
+    "category": "itemImage",
+    "file": "보주/알짜고앵이 보주.png",
+    "sha256": "db38b9f0eab3ea5038a41d4c08bbf4a57c455670cd9efff3dc5b80c8874c13aa"
+  },
+  {
+    "category": "itemImage",
+    "file": "보주/앨리스 보주.png",
+    "sha256": "d69421731df46a44a58c3e7ae41f7f43254446406762e9314c5f8bb3d9def2f7"
+  },
+  {
+    "category": "itemImage",
+    "file": "보주/얼음새꽃 보주.png",
+    "sha256": "834091b087cb456a753ad0d31f8baa673df53c2e1c4392fae2d3b10161c32fed"
+  },
+  {
+    "category": "itemImage",
+    "file": "사용/에휴에요 스타터 카드 선택팩.png",
+    "sha256": "0b5c2f37278e6c3c3ef0136c3da9135f230cf8a89e153744122a95fcc4a41730"
+  },
+  {
+    "category": "itemImage",
+    "file": "사용/에휴에요 캐릭터 변환석.png",
+    "sha256": "d82b7f8a2ba43a76d6f7d9d619afd5416d037e46aab28b25cb246dd5a36c8559"
+  },
+  {
+    "category": "itemImage",
+    "file": "번들/에휴에요베이직스타터팩.png",
+    "sha256": "27b9bb0a85dee449d96d2c5e8ab5f9ee45e1958794f7fc268baebecaaf60d760"
+  },
+  {
+    "category": "itemImage",
+    "file": "번들/에휴에요스탠다드스타터팩.png",
+    "sha256": "21a3a679bc6a0cf0478a43e5b9fc5c7cc5dd8e1feec852488bc69aaf4c0d6692"
+  },
+  {
+    "category": "itemImage",
+    "file": "번들/에휴에요퍼스트스타터팩.png",
+    "sha256": "17f8610f80afbeacd809accd4a766be9e436d5c41d9b7204a068aa489855ca38"
+  },
+  {
+    "category": "itemImage",
+    "file": "보주/착한사람 보주.png",
+    "sha256": "47c0a7ea27d462d979db96ef63720a625703220101a574ffea21874c8e01a620"
+  },
+  {
+    "category": "itemImage",
+    "file": "장비/초월 마룡의 애완마검.png",
+    "sha256": "e2cf3386632f8da66a4be2c5c098bf3a218d0c67b77621ad18c82694e3c7a842"
+  },
+  {
+    "category": "itemImage",
+    "file": "장비/초월 용가리 기상알람.png",
+    "sha256": "c9728ec66b78b4f461ce2300c617ba4e9a32603774f3a9f95418c3af715a9d23"
+  },
+  {
+    "category": "itemImage",
+    "file": "아바타/캔디팝 아바타.png",
+    "sha256": "ec7505c68d0ad01bda319a565c1e1822f9a4dd1fbb0f91c354c9151da215e6de"
+  },
+  {
+    "category": "itemImage",
+    "file": "보주/쿠루미 보주.png",
+    "sha256": "7306bbfd542d1881709b8dbe0959cccf8c97449edd1c610a66a903789cae147d"
+  },
+  {
+    "category": "itemImage",
+    "file": "보주/크로노스 보주.png",
+    "sha256": "3a7a91e30508bc337871ed99fdf7c2ea42aaa2561254fefe04b7772e796a6015"
+  },
+  {
+    "category": "itemImage",
+    "file": "보주/태엽냥이 보주.png",
+    "sha256": "369e1d5960faabaebba2d5007b3c52d63e30358c35377ce70413ab72b4f70042"
+  },
+  {
+    "category": "itemImage",
+    "file": "보주/프리드리히 니체 보주.png",
+    "sha256": "e265b578e646afc2e751e8bcf305c161426aab892e79448a4d39f711bbec0c62"
+  },
+  {
+    "category": "itemImage",
+    "file": "보주/플래툰크로노스 보주.png",
+    "sha256": "b52ebc0b3a403b4d63872feceb505540f4de96cc1a4216dd5a525e6559025753"
+  }
+]
