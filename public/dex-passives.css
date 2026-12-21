@@ -3,6 +3,16 @@
   --brass:#b49b64;--ink:#ece6d6;--dim:#98a1b0;--hi:#f1d898;--line:rgba(180,155,100,.2);
   font:inherit;color:var(--ink);line-height:1.55;word-break:keep-all;overflow-wrap:anywhere}
 
+/* 가방과 도감에서 같은 문장 단위로 세트 효과를 읽는다. */
+.equipment-set-copy{font-size:13px;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}
+.equipment-set-copy p{margin:0}
+.equipment-set-copy p+p{margin-top:5px}
+.equipment-set-copy .dex-detail-rich{font:inherit;color:inherit}
+.equipment-set-copy .dex-detail-rich strong{color:#eed598}
+.dex-set-tier-body .equipment-set-copy{padding:10px 12px 10px 0}
+.eqm-set-tier.locked .equipment-set-copy{color:#bdc4d0}
+.eqm-set-tier.locked .equipment-set-copy strong{color:#cabd9f}
+
 /* passive panel */
 .dpx{margin-top:14px;border-top:1px solid var(--brass)}
 .dpx-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}

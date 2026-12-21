@@ -11,8 +11,8 @@
         return String(text || '')
             .replace(/([+-]?\d+(?:\.\d+)?%)\(2단계 ([+-]?\d+(?:\.\d+)?%), 3단계 ([+-]?\d+(?:\.\d+)?%)\)/g,
                 (_, first, second, third) => [first, second, third][level - 1])
-            .replace(/([+-]?\d+(?:\.\d+)?)(%?)\s*\((?:초월\s*)?(?:단계당\s*)?([+-]\d+(?:\.\d+)?)(%?)(\s*,[^()]*)?\)/g,
-                (_, base, unit, delta, deltaUnit, note) => scale(base, delta) + (unit || deltaUnit) + (note ? ' (' + note.replace(/^\s*,\s*/, '') + ')' : ''))
+            .replace(/([+-]?\d+(?:\.\d+)?)(%p?)?\s*\((?:초월\s*)?(?:단계당\s*)?([+-]\d+(?:\.\d+)?)(%p?)?(\s*,[^()]*)?\)/g,
+                (_, base, unit, delta, deltaUnit, note) => scale(base, delta) + (unit || deltaUnit || '') + (note ? ' (' + note.replace(/^\s*,\s*/, '') + ')' : ''))
             .replace(/(^|[.!?]\s+)([^.!?%]*?)([+-]?\d+(?:\.\d+)?)%([^.!?%]*[.!?])\s*초월 단계마다 (?:피해 배율이 )?(\d+(?:\.\d+)?)%p (?:추가로 )?증가(?:합니다|한다)\.?/g,
                 (_, before, lead, base, tail, delta) => before + lead + scale(base, delta) + '%' + tail);
     }
@@ -89,7 +89,7 @@
         return { blocks, shared };
     }
 
-    const api = { stageText, describe };
+    const api = { stageText, describe, sentences };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.DexPassives = api;
 })(typeof window === 'undefined' ? globalThis : window);

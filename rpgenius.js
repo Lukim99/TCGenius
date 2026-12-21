@@ -1010,7 +1010,7 @@ function formatCharacterCardList() {
         (card.skills || []).forEach(skillIndex => {
             const skill = skills[skillIndex];
             if (skill) {
-                lines.push('- 스킬: [ ' + skill.name + ' ]  ' + (skill.hp_rate ? '최대 HP ' + skill.hp_rate * 100 + '%' : (skill.mental_cost != null ? '정신력' : 'MP') + ' ' + Number(skill.mental_cost ?? skill.mp_cost ?? 0)));
+                lines.push('- 스킬: [ ' + skill.name + ' ]  ' + (skill.hp_rate ? '현재 HP ' + skill.hp_rate * 100 + '%' : (skill.mental_cost != null ? '정신력' : 'MP') + ' ' + Number(skill.mental_cost ?? skill.mp_cost ?? 0)));
                 formatSkillDesc(skill).split('\n').forEach(desc => lines.push(' ㄴ ' + desc));
                 lines.push(' ㄴ 쿨타임: ' + formatCooltime(skill.cooltime));
             }
@@ -1278,7 +1278,7 @@ function formatCharacterCardDetail(card) {
     (card.skills || []).forEach(skillIndex => {
         const skill = skills[skillIndex];
         if (skill) {
-            lines.push('- ' + skill.name + ' [ ' + (skill.hp_rate ? '최대 HP ' + skill.hp_rate * 100 + '%' : Number(skill.mental_cost ?? skill.mp_cost ?? 0) + ' ' + (skill.mental_cost != null ? '정신력' : 'MP')) + ' ]');
+            lines.push('- ' + skill.name + ' [ ' + (skill.hp_rate ? '현재 HP ' + skill.hp_rate * 100 + '%' : Number(skill.mental_cost ?? skill.mp_cost ?? 0) + ' ' + (skill.mental_cost != null ? '정신력' : 'MP')) + ' ]');
             formatSkillDescWithIncrease(skill).split('\n').forEach(desc => lines.push(' ㄴ ' + desc));
         }
     });
@@ -1296,7 +1296,7 @@ function formatCharacterCardDetail(card) {
             card.class.skills.forEach(skillIndex => {
                 const skill = skills[skillIndex];
                 if (skill) {
-                    lines.push('- ' + skill.name + ' [ ' + (skill.hp_rate ? '최대 HP ' + skill.hp_rate * 100 + '%' : Number(skill.mental_cost ?? skill.mp_cost ?? 0) + ' ' + (skill.mental_cost != null ? '정신력' : 'MP')) + ' ]');
+                    lines.push('- ' + skill.name + ' [ ' + (skill.hp_rate ? '현재 HP ' + skill.hp_rate * 100 + '%' : Number(skill.mental_cost ?? skill.mp_cost ?? 0) + ' ' + (skill.mental_cost != null ? '정신력' : 'MP')) + ' ]');
                     formatSkillDescWithIncrease(skill).split('\n').forEach(desc => lines.push(' ㄴ ' + desc));
                 }
             });
@@ -5506,7 +5506,7 @@ function getParadiseBorrowedSkillView(user, stats, skillName) {
     const card = getParadiseBorrowedCard(user, skillName);
     if (!card) return null;
     const skill = getParadiseBorrowedCostSkill(user, stats, readJson(SKILLS_PATH, []).find(entry => entry && entry.name === skillName)), slots = calculateCardSlotEffects(user);
-    const hpCost = ehyu.cost(stats, skill);
+    const hpCost = ehyu.cost(stats, skill, paradise.getResources(user).hp);
     if (hpCost != null) return { sourceCard: card.name, mpCost: 0, hpCost, resourceLabel: 'HP' };
     const mpCost = stats.kino ? randoCharacters.mentalCost(stats, skill) : Math.max(0, Math.round(Number(skill.mp_cost || 0) * (1 - Math.min(1, Number(slots.mpCostReduction || 0))) * (1 + Number(stats.mpReduce || 0))));
     return { sourceCard: card.name, mpCost, resourceLabel: stats.kino ? '정신력' : 'MP' };
@@ -9009,7 +9009,7 @@ function executeMainCardSkillInField(user, skillName) {
         : prepareTranscendSkillEffects(user, skillData.skill, stats);
     if (paradiseCharacters.freeSkill(user, skillData.skill.name)) equipmentSkill.noMp = true;
     const costSkill = getParadiseBorrowedCostSkill(user, stats, skillData.skill);
-    const hpCost = ehyu.cost(stats, costSkill);
+    const hpCost = ehyu.cost(stats, costSkill, resources.hp);
     const originalMpCost = hpCost != null ? 0 : stats.kino ? randoCharacters.mentalCost(stats, costSkill) : equipmentSkill.noMp ? 0 : Math.max(0, Math.round(Number(costSkill.mp_cost || 0) * (1 - Math.min(1, slotEffects.mpCostReduction)) * (1 + Number(stats.mpReduce || 0)) * Number(equipmentSkill.mpCostMul || 1) * ilionCards.mpMultiplier(stats, user.field, skillData.skill.name, now)));
     const mechanicPayment = paradiseMechanics.payment(user, stats, originalMpCost, skillData.skill.name), mpCost = mechanicPayment.cost;
     if (hpCost != null) {
@@ -9461,8 +9461,9 @@ async function useWorldBossChosenSkill(user, skillName) {
     const maxMp = Number(stats.mp || 0);
     const mp = typeof user.mp == 'undefined' ? maxMp : Number(user.mp || 0);
     const mpCost = stats.ehyu ? 0 : stats.kino ? randoCharacters.mentalCost(stats, skill) : Math.max(0, Math.round(Number(skill.mp_cost || 0) * (1 - Math.min(1, slotEffects.mpCostReduction)) * (1 + Number(stats.mpReduce || 0)) * ilionCards.mpMultiplier(stats, user.field, skill.name, now)));
+    const hpCost = ehyu.cost(stats, skill, user.hp);
     if (stats.ehyu) {
-        if (!ehyu.spend(stats, user.field, user, ehyu.cost(stats, skill), now)) return '❌ ' + ehyu.insufficient;
+        if (!ehyu.spend(stats, user.field, user, hpCost, now)) return '❌ ' + ehyu.insufficient;
         Object.assign(stats, calculateUserStats(user));
     } else if (stats.kino) {
         if (user.field.kino.exhausted) return '❌ 정신력이 30까지 회복될 때까지 전투불능 상태입니다.';
@@ -9551,7 +9552,7 @@ async function useWorldBossChosenSkill(user, skillName) {
     } else {
         lines.unshift('✨ ' + skill.name + '을(를) 사용했습니다.');
     }
-    if (stats.ehyu) lines.push('- HP ' + comma(ehyu.cost(stats, skill)) + ' 소모 (' + comma(user.hp) + '/' + comma(stats.hp) + ')');
+    if (stats.ehyu) lines.push('- HP ' + comma(hpCost) + ' 소모 (' + comma(user.hp) + '/' + comma(stats.hp) + ')');
     else lines.push('- ' + (stats.kino ? '정신력' : 'MP') + ' ' + comma(mpCost) + ' 소모 (' + comma(stats.kino ? Math.floor(user.field.kino.value) : user.mp) + '/' + comma(stats.kino ? stats.mental : maxMp) + ')');
     if (result) recordQuestEvent(user, 'worldboss', { boss: boss.name });
     if (result) resolveBlackCurtainDamageRetaliation(user, boss, result, lines);
@@ -10245,7 +10246,7 @@ function formatEquipmentInfo(user) {
             if (!skill) return;
             const cooltime = Math.max(0, (Number(skill.cooltime || 0) + Number(stats.skillCooldown || 0)) * getSkillCooldownRate(stats));
             const kino = Number(mainCard.id) === randoCharacters.KINO_ID;
-            const cost = stats.ehyu ? ehyu.cost(stats, skill) : kino ? randoCharacters.mentalCost(stats, skill) : Number(skill.mp_cost || 0);
+            const cost = stats.ehyu ? ehyu.cost(stats, skill, paradise.getResources(user).hp) : kino ? randoCharacters.mentalCost(stats, skill) : Number(skill.mp_cost || 0);
             lines.push('- ' + skill.name + ' [ ' + cost + ' ' + (stats.ehyu ? 'HP' : kino ? '정신력' : 'MP') + ' ] 쿨타임 ' + formatCooltime(cooltime));
             formatCurrentSkillDesc(skill, star).split('\n').forEach(desc => lines.push(' ㄴ ' + desc));
         });

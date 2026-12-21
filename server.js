@@ -3366,7 +3366,7 @@ function serializeWorldBossExtraSkill(id, cooldowns, user) {
         id: Number(id),
         name: skill.name,
         element: skill.element || null,
-        hpCost: ehyu.cost(stats, skill),
+        hpCost: ehyu.cost(stats, skill, user.hp),
         mpCost: stats.ehyu ? Number(skill.mp_cost || 0) : stats.kino ? randoCharacters.mentalCost(stats, skill) : Math.round(Number(skill.mp_cost || 0) * ilionCards.mpMultiplier({ ilion: Number(user?.main_card?.id) === ilionCards.CARD_ID }, user?.field, skill.name, Date.now())),
         resourceLabel: stats.ehyu ? 'HP' : stats.kino ? '정신력' : 'MP',
         cooldownMs: Number(skill.cooltime || 0),
@@ -6702,12 +6702,12 @@ function buildSkillInfo(card, user, context) {
     return data.skills.map(skillIndex => {
         const skill = skills[skillIndex];
         if (!skill) return null;
-        const mpCost = skill.hp_rate ? (stats.ehyu ? ehyu.cost(stats, skill) : skill.hp_rate * 100) : Number(card.id) === randoCharacters.KINO_ID ? randoCharacters.mentalCost(stats, skill) : Math.max(0, Math.round(Number(skill.mp_cost || 0) * (1 - Math.min(1, Number(slotEffects.mpCostReduction || 0))) * (1 + Number(stats.mpReduce || 0)) * ilionCards.mpMultiplier({ ilion: Number(card.id) === ilionCards.CARD_ID, ilionStar: star }, Number(card.id) === Number(user?.main_card?.id) ? user?.field : null, skill.name, Date.now())));
+        const mpCost = skill.hp_rate ? (stats.ehyu ? ehyu.cost(stats, skill, require('./paradise').getResources(user).hp) : skill.hp_rate * 100) : Number(card.id) === randoCharacters.KINO_ID ? randoCharacters.mentalCost(stats, skill) : Math.max(0, Math.round(Number(skill.mp_cost || 0) * (1 - Math.min(1, Number(slotEffects.mpCostReduction || 0))) * (1 + Number(stats.mpReduce || 0)) * ilionCards.mpMultiplier({ ilion: Number(card.id) === ilionCards.CARD_ID, ilionStar: star }, Number(card.id) === Number(user?.main_card?.id) ? user?.field : null, skill.name, Date.now())));
         const cooltime = Math.max(0, Number(skill.cooltime || 0) + Number(stats.skillCooldown || 0));
         return {
             name: skill.name,
             mpCost,
-            resourceLabel: skill.hp_rate ? (stats.ehyu ? 'HP' : '최대 HP') : Number(card.id) === randoCharacters.KINO_ID ? '정신력' : 'MP',
+            resourceLabel: skill.hp_rate ? (stats.ehyu ? 'HP' : '현재 HP') : Number(card.id) === randoCharacters.KINO_ID ? '정신력' : 'MP',
             baseMpCost: Number(skill.mental_cost ?? skill.mp_cost ?? 0),
             cooltimeText: rpgenius.formatCooltime(cooltime),
             descLines: rpgenius.cardAwakening.formatSkillDescription(card, skill, rpgenius.formatCurrentSkillDesc(skill, star)).split('\n').filter(Boolean)
@@ -6731,12 +6731,12 @@ function serializeCard(card, user, context) {
             skills: Array.isArray(data.class.skills) ? data.class.skills.map(skillId => {
                 const skill = skills[Number(skillId)];
                 if (!skill) return null;
-                const mpCost = skill.hp_rate ? (stats.ehyu ? ehyu.cost(stats, skill) : skill.hp_rate * 100) : Number(card.id) === randoCharacters.KINO_ID ? randoCharacters.mentalCost(stats, skill) : Math.max(0, Math.round(Number(skill.mp_cost || 0) * (1 - Math.min(1, Number(slotEffects.mpCostReduction || 0))) * (1 + Number(stats.mpReduce || 0)) * ilionCards.mpMultiplier({ ilion: Number(card.id) === ilionCards.CARD_ID, ilionStar: star }, Number(card.id) === Number(user?.main_card?.id) ? user?.field : null, skill.name, Date.now())));
+                const mpCost = skill.hp_rate ? (stats.ehyu ? ehyu.cost(stats, skill, require('./paradise').getResources(user).hp) : skill.hp_rate * 100) : Number(card.id) === randoCharacters.KINO_ID ? randoCharacters.mentalCost(stats, skill) : Math.max(0, Math.round(Number(skill.mp_cost || 0) * (1 - Math.min(1, Number(slotEffects.mpCostReduction || 0))) * (1 + Number(stats.mpReduce || 0)) * ilionCards.mpMultiplier({ ilion: Number(card.id) === ilionCards.CARD_ID, ilionStar: star }, Number(card.id) === Number(user?.main_card?.id) ? user?.field : null, skill.name, Date.now())));
                 const cooltime = Math.max(0, Number(skill.cooltime || 0) + Number(stats.skillCooldown || 0));
                 return {
                     name: skill.name,
                     mpCost,
-                    resourceLabel: skill.hp_rate ? (stats.ehyu ? 'HP' : '최대 HP') : Number(card.id) === randoCharacters.KINO_ID ? '정신력' : 'MP',
+                    resourceLabel: skill.hp_rate ? (stats.ehyu ? 'HP' : '현재 HP') : Number(card.id) === randoCharacters.KINO_ID ? '정신력' : 'MP',
                     cooltimeText: rpgenius.formatCooltime(cooltime),
                     descLines: rpgenius.cardAwakening.formatSkillDescription(card, skill, rpgenius.formatCurrentSkillDesc(skill, star)).split('\n').filter(Boolean)
                 };
@@ -7182,8 +7182,8 @@ function buildEquipmentDexEntry(type, typeLabel, id, data, recipeIndex) {
             };
         }
     }
-    if (!passive && data.requireLevel === 181 && ['초월', '신화'].includes(data.rarity) && data.desc) {
-        passive = { name: data.name, desc: data.desc };
+    if (['초월', '신화'].includes(data.rarity) && data.desc) {
+        passive = { ...passive, name: passive?.name || data.name, desc: data.desc };
     }
     const set = data.set ? {
         name: String(data.set),
@@ -7280,7 +7280,7 @@ function buildCharacterDex() {
             id: Number(skillId),
             name: skill.name,
             mpCost: skill.hp_rate ? skill.hp_rate * 100 : Number(skill.mental_cost ?? skill.mp_cost ?? 0),
-            resourceLabel: skill.hp_rate ? '최대 HP' : skill.mental_cost != null ? '정신력' : 'MP',
+            resourceLabel: skill.hp_rate ? '현재 HP' : skill.mental_cost != null ? '정신력' : 'MP',
             cooltimeText: rpgenius.formatCooltime(Number(skill.cooltime || 0)),
             descLines: rpgenius.formatSkillDescWithIncrease(skill).split('\n').filter(Boolean)
         };

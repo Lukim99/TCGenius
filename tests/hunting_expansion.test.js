@@ -205,7 +205,9 @@ test('빼빼로 등록은 기존 보상·인덱스를 보존하고 낙원 순위
 test('대왕 빼빼로 보상 5종은 각 20%이고 지정 변환석 그룹 안에서도 균등하다', () => {
     const pack = data.Pack[data.Item.find(item => item.name === pepero.KING_NAME).pack];
     const stones = pack.filter(entry => data.Item[entry.item_id]?.use === '변환');
-    assert.ok(stones.length > 0);
+    const cards = require('../DB/RPGenius/CharacterCards.json');
+    assert.deepEqual(stones.map(entry => data.Item[entry.item_id].charId).sort((a, b) => a - b), cards.map((_, id) => id));
+    assert.ok(stones.every(entry => entry.count === 1));
     assert.ok(Math.abs(stones.reduce((sum, entry) => sum + entry.roll, 0) - .2) < 1e-12);
     assert.equal(new Set(stones.map(entry => entry.roll)).size, 1);
     assert.deepEqual(pack.filter(entry => data.Item[entry.item_id]?.use !== '변환').map(entry => [data.Item[entry.item_id].name, entry.count, entry.roll]),
@@ -264,7 +266,10 @@ test('종료된 빼빼로와 광산은 이전 설정이 남아도 사냥 드롭�
 
 test('대왕 빼빼로 실제 개봉은 5종 중 하나를 1개 지급한다', async t => {
     const name = pepero.KING_NAME, id = data.Item.findIndex(item => item.name === name);
-    for (const [roll, expected] of [[.1, null], [.3, '곡괭이 상자 열쇠'], [.5, '아바타 상자'], [.7, '바인드 큐브'], [.9, '거래권']]) {
+    const pack = data.Pack[data.Item[id].pack];
+    const packIndex = pack.findIndex(entry => data.Item[entry.item_id]?.name === '에휴에요 캐릭터 변환석');
+    const stoneCount = pack.filter(entry => data.Item[entry.item_id]?.use === '변환').length;
+    for (const [roll, expected] of [[.1, null], [.2 * (packIndex + .5) / stoneCount, '에휴에요 캐릭터 변환석'], [.3, '곡괭이 상자 열쇠'], [.5, '아바타 상자'], [.7, '바인드 큐브'], [.9, '거래권']]) {
         const user = await reset(); rpg.addInventoryItem(user, id, 1);
         const random = t.mock.method(Math, 'random', () => roll);
         const result = await rpg.useItem(user, name, 1); random.mock.restore();

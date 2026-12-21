@@ -128,7 +128,7 @@ test('생성 타입 미리보기는 궁극기, 각성 패시브와 해당 타입
     assert.equal(kino.resource, '정신력');
     assert.equal(kino.cost, 80);
     const ehyu = starters.find(card => card.name === '에휴에요');
-    assert.deepEqual(ehyu.previews['전직'].skills.map(s => [s.resource, s.cost]), [['최대 HP', 10], ['최대 HP', 25]]);
+    assert.deepEqual(ehyu.previews['전직'].skills.map(s => [s.resource, s.cost]), [['현재 HP', 10], ['현재 HP', 25]]);
 });
 
 test('부캐 생성은 1레벨과 시작 키트를 지급하고 재전송으로 캐릭터를 중복 생성하지 않는다', async () => {

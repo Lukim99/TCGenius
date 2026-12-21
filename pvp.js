@@ -390,7 +390,7 @@ function minimumSkillMpCost(side, skill, t) {
 function skillUsable(side, skill, t) {
     if (skill === berserk.definition(side.snapshot.stats.berserkCard) && berserk.castError(side.snapshot.stats, side.runtime, side.enteredAt, t, side.runtime.summon?.until > t)) return false;
     if (skill !== berserk.definition(side.snapshot.stats.berserkCard) && Number(side.skillCooldowns[skill.name] || 0) > t) return false;
-    const hpCost = ehyu.cost(side.snapshot.stats, skill, side.maxHp);
+    const hpCost = ehyu.cost(side.snapshot.stats, skill, side.hp);
     if (hpCost != null) {
         if (side.hp <= hpCost) return false;
     } else if (side.snapshot.stats.kino) {
@@ -1390,7 +1390,7 @@ function doSkill(battle, actorKey, skill, t) {
         return { ok: true };
     }
     const equipmentSkill = prepareEquipmentSkill(actor, skill, t, stats);
-    const hpCost = ehyu.cost(stats, skill, actor.maxHp);
+    const hpCost = ehyu.cost(stats, skill, actor.hp);
     const mpCost = hpCost != null ? 0 : stats.kino ? skillMpCost(actor, skill, t) : equipmentSkill.noMp ? 0 : Math.max(0, Math.round(skillMpCost(actor, skill, t) * Number(equipmentSkill.mpCostMul || 1)));
     if (hpCost != null) {
         if (!ehyu.spend(stats, actor.runtime, actor, hpCost, t, equipmentSkill.hpAfter, actor.maxHp)) return { ok: false, message: ehyu.insufficient };
@@ -2410,7 +2410,7 @@ function buildSideView(side) {
         skills: sideSkills(side).map(skill => ({
             name: skill.name,
             element: skill.element || null,
-            mpCost: ehyu.cost(side.snapshot.stats, skill, side.maxHp) ?? skillMpCost(side, skill),
+            mpCost: ehyu.cost(side.snapshot.stats, skill, side.hp) ?? skillMpCost(side, skill),
             resourceLabel: side.snapshot.stats.ehyu || skill.hp_rate ? 'HP' : side.snapshot.stats.kino ? '정신력' : 'MP',
             ...(skill === berserk.definition(side.snapshot.stats.berserkCard) ? { rage: berserk.gauge(side.snapshot.stats, side.runtime, side.enteredAt, now()) } : {}),
             cooldownEnd: Number(side.skillCooldowns[skill.name] || 0),

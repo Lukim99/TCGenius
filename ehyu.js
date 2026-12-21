@@ -13,11 +13,11 @@ function configure(stats, equipment, slots) {
 }
 
 // 빌린 후하요도 HP로 지불한다. 다른 캐릭터의 MP 스킬은 표시 비용만큼 HP를 쓴다.
-function cost(stats, skill, maxHp = stats.hp) {
+function cost(stats, skill, currentHp = stats.hp) {
     if (!skill.hp_rate) return stats.ehyu ? Number(skill.mp_cost ?? skill.mp ?? 0) : null;
     const rate = Math.max(0, skill.hp_rate + (stats.hpRateChange || 0));
     const reduction = stats.alarmStage ? .30 + .10 * (stats.alarmStage - 1) : 0;
-    return Math.round(maxHp * rate * (1 - reduction));
+    return Math.max(1, Math.round(currentHp * rate * (1 - reduction)));
 }
 
 function spend(stats, runtime, resources, amount, now, hpAfter = resources.hp, maxHp = stats.hp) {

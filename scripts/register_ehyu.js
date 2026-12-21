@@ -33,7 +33,7 @@ function prepare(before, publish = false) {
     const tail = { type: '보조', count: 1, support_id: add(Equipment.support, {
         name: '탈부착 꼬리', rarity: '고유', require: [], requireMainCard: [CARD_ID], upgrade: [],
         stat: { atk: 110, hp: 500 }, statRange: { atk: 90, hp: 1000 }, plusStat: { afterSkill: .05 }, plusStatRange: { afterSkill: .05 },
-        desc: '에휴에요 전용 보조장비. 공격력 +110~200, 스킬 공격 피해 +5~10%, 최대 HP +500~1500.'
+        desc: '에휴에요 전용 보조장비입니다. 공격력이 110~200, 스킬 피해가 5~10%, 최대 HP가 500~1,500 증가합니다.'
     }) };
     add(Fashion, { name: '캔디팝', primary_card: [CARD_ID], requireStar: 6, option: { stat: { atk: 80, hp: 1000 }, plusStat: {} } });
     const stoneName = registerCharacterStone(Item, CARD_ID);

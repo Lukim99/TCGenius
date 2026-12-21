@@ -1093,7 +1093,7 @@ function skillPanelNode(skill, kind, tone) {
         el('div', { class: 'mc-head' },
             el('span', { class: 'mc-name' }, skill.name),
             el('div', { class: 'mc-chips' },
-                skill.mpCost == null ? null : el('span', { class: 'mc-chip mp' }, (skill.resourceLabel || 'MP') + ' ' + comma(skill.mpCost) + (skill.resourceLabel === '최대 HP' ? '%' : '')),
+                skill.mpCost == null ? null : el('span', { class: 'mc-chip mp' }, (skill.resourceLabel || 'MP') + ' ' + comma(skill.mpCost) + (skill.resourceLabel === '현재 HP' ? '%' : '')),
                 el('span', { class: 'mc-chip cd' }, '⏱ ' + skill.cooltimeText)
             )
         ),
@@ -1404,7 +1404,7 @@ function equipmentSetNode(setInfo) {
         el('div', { class: 'eqm-set-tier-badge' }, tier.tier + ' SET'),
         el('div', { class: 'eqm-set-tier-copy' },
             el('div', { class: 'eqm-set-tier-state' }, tier.active ? '활성화' : '미활성'),
-            el('div', { class: 'eqm-set-tier-desc' }, tier.description || '효과 없음'))
+            el('div', { class: 'eqm-set-tier-desc' }, equipmentSetCopy(tier.description || '효과 없음')))
     ));
     return el('div', { class: 'eqm-set-view' },
         el('div', { class: 'eqm-set-summary' },
@@ -5261,7 +5261,7 @@ const DEX_EQUIPMENT_TABS = new Set(['weapon', 'hat', 'armor', 'pants', 'shoes', 
 const DEX_INLINE_TABS = new Set(['orb', 'specter', 'title']);
 
 function dexRichText(text) {
-    const valuePattern = /((?:Lv\.\s*)?[+-]?\d+(?:\.\d+)?(?:%|초|분|회|개|성|단계)?|HP|MP)/g;
+    const valuePattern = /((?:Lv\.\s*)?[+-]?\d+(?:,\d{3})*(?:\.\d+)?(?:%p?|초|분|회|개|성|단계)?|HP|MP)/g;
     return el('span', { class: 'dex-detail-rich' }, ...String(text || '').split(valuePattern).filter(Boolean).map(part =>
         /^(?:Lv\.\s*)?[+-]?\d|^(?:HP|MP)$/.test(part)
             ? el('strong', null, part)
@@ -5269,71 +5269,9 @@ function dexRichText(text) {
     ));
 }
 
-function dexDescriptionData(text, cooltime) {
-    let value = String(text || '').replace(/\s+/g, ' ').trim();
-    const cooldowns = [];
-    const addCooldown = cooldown => {
-        if (cooldown && !cooldowns.includes(cooldown)) cooldowns.push(cooldown);
-    };
-    const cooldownMs = Number(cooltime || 0);
-    if (cooldownMs > 0) addCooldown(cooldownMs % 60000 === 0 ? cooldownMs / 60000 + '분' : Math.round(cooldownMs / 1000) + '초');
-    // 괄호 안에 다른 설명과 함께 있는 쿨타임("(쿨타임 5분, 초월 단계에 따라 증가)")은 쿨타임만 떼고 괄호를 남긴다
-    value = value.replace(/\(\s*(?:쿨타임|재사용 대기시간)\s*(\d+(?:\.\d+)?)\s*(초|분)(?!\s*(?:을|를)?\s*(?:감소|증가|연장|단축))\s*,\s*/g, (full, amount, unit) => {
-        addCooldown(amount + unit);
-        return '(';
-    });
-    value = value.replace(/,\s*(?:쿨타임|재사용 대기시간)\s*(\d+(?:\.\d+)?)\s*(초|분)(?!\s*(?:을|를)?\s*(?:감소|증가|연장|단축))\s*\)/g, (full, amount, unit) => {
-        addCooldown(amount + unit);
-        return ')';
-    });
-    value = value.replace(/\(?\s*(?:쿨타임|재사용 대기시간)\s*(\d+(?:\.\d+)?)\s*(초|분)(?!\s*(?:을|를)?\s*(?:감소|증가|연장|단축))\s*\)?/g, (full, amount, unit) => {
-        addCooldown(amount + unit);
-        return '';
-    });
-    value = value.replace(/\(\s*,\s*/g, '(').replace(/,\s*\)/g, ')').replace(/\(\s*\)/g, '').replace(/\s+([,.!?])/g, '$1').replace(/([,.!?]){2,}/g, '$1');
-    // 문장 단위로 먼저 나누고, 조건절("~시", "~동안", "~경우" 등)로 시작하는 문장은 쉼표로 쪼개지 않는다
-    // (예: "불사조 사용 시 8초간 치명타 확률 +10%, 불사조 피해량 +30%"를 조건 없는 조각으로 흩뜨리지 않기 위함)
-    const conditionalLead = /(?:\s시|사용 시|적중 시|발동 시|동안|경우|이하|이상|마다|때|면|후|뒤)\s*[^,]*?[,]/;
-    const fragments = value
-        .replace(/([.!?])\s+/g, '$1\n')
-        .split('\n')
-        .flatMap(sentence => (conditionalLead.test(sentence) ? [sentence] : sentence.replace(/,\s+/g, ',\n').split('\n')))
-        .map(line => line.trim().replace(/^[,.!?]\s*/, '').replace(/\s*[,.!?]$/, ''))
-        .filter(Boolean);
-    const lines = fragments.reduce((result, line) => {
-        const previous = result[result.length - 1];
-        const continuation = /(?:후|뒤|동안|경우|때|고|며|면서|거나|하여|해서|하되)$/.test(previous || '')
-            || /^(?:최대|최소)\s*\d+(?:\.\d+)?(?:%|초|분|회|개|중첩|단계)?(?:까지)?\s*(?:감소|증가|적용|회복|제한)$/.test(line);
-        if (previous && continuation) {
-            result[result.length - 1] = previous + ', ' + line;
-        } else {
-            result.push(line);
-        }
-        return result;
-    }, []);
-    return { lines, cooldowns };
-}
-
-function dexEffectLabel(line) {
-    if (/회복|보호막|회복량/.test(line)) return '회복과 보호';
-    if (/쿨타임|재사용 대기시간/.test(line)) return '쿨타임';
-    if (/저항|방어력|받는 피해|회피|감소/.test(line)) return '방어';
-    if (/공격|피해|치명타|관통|연격|속성 강화|화상/.test(line)) return '공격';
-    if (/조건|이하|이상|장착|사용 시|적중 시|발동 시/.test(line)) return '조건';
-    return '효과';
-}
-
-function dexEffectList(text, cooltime) {
-    const data = dexDescriptionData(text, cooltime);
-    const rows = data.lines.map(line => el('div', { class: 'dex-detail-effect-row' },
-        el('span', { class: 'dex-detail-effect-kind' }, dexEffectLabel(line)),
-        dexRichText(line)
-    ));
-    data.cooldowns.forEach(cooldown => rows.push(el('div', { class: 'dex-detail-effect-row cooldown' },
-        el('span', { class: 'dex-detail-effect-kind' }, '쿨타임'),
-        el('span', { class: 'dex-detail-rich' }, el('strong', null, cooldown))
-    )));
-    return el('div', { class: 'dex-detail-effects' }, ...rows);
+function equipmentSetCopy(text) {
+    return el('div', { class: 'equipment-set-copy' },
+        ...DexPassives.sentences(String(text || '')).map(sentence => el('p', null, dexRichText(sentence))));
 }
 
 function dexStatList(lines) {
@@ -5463,7 +5401,7 @@ function dexSetNode(entry) {
     });
     const tiers = (set.tiers || []).map(tier => el('div', { class: 'dex-set-tier-detail' },
         el('div', { class: 'dex-set-tier-number' }, tier.tier + ' SET'),
-        el('div', { class: 'dex-set-tier-body' }, ...(tier.lines || []).map(line => dexEffectList(line)))
+        el('div', { class: 'dex-set-tier-body' }, ...(tier.lines || []).map(equipmentSetCopy))
     ));
     return el('div', { class: 'dex-detail-stack' },
         el('section', { class: 'dex-detail-section dex-set-section' },
@@ -5598,7 +5536,7 @@ function renderCharacterDex(grid) {
                 const ultimate = job && (entry.jobClass?.skills || []).some(value => value.id === skill.id);
                 return el('section', { class: 'dca-ability' },
                     el('div', { class: 'dca-kicker' }, ultimate ? '궁극기' : '기본 스킬'), el('h4', null, skill.name),
-                    el('div', { class: 'dca-facts' }, el('span', null, (skill.resourceLabel || 'MP') + ' ' + comma(skill.mpCost) + (skill.resourceLabel === '최대 HP' ? '%' : '')),
+                    el('div', { class: 'dca-facts' }, el('span', null, (skill.resourceLabel || 'MP') + ' ' + comma(skill.mpCost) + (skill.resourceLabel === '현재 HP' ? '%' : '')),
                         el('span', null, '재사용 ' + skill.cooltimeText)),
                     ...(skill.descLines || []).map(line => el('p', null, dexRichText(line))));
             }),

@@ -1207,7 +1207,7 @@ function publicSkillDefs(defs, member) {
             type: d.type || 'active',
             source: d.source || 'party',
             mp: Number(d.mp || 0),
-            hpCost: member?.baseSnapshot?.stats && ehyu.cost(member.baseSnapshot.stats, d.raw || d, member.runtime?.hpMax),
+            hpCost: member?.baseSnapshot?.stats && ehyu.cost(member.baseSnapshot.stats, d.raw || d, member.runtime?.hp),
             mental,
             cd: Number(d.cd || 0),
             target: d.target || 'enemy',
@@ -5208,7 +5208,7 @@ function useSkill(name, skillName, targetName) {
     if (hasPassive(me, '과부하')) mpCostMul *= 1.20;
     mpCostMul *= Number(equipmentSkill.mpCostMul || 1);
     mpCostMul *= ilionCards.mpMultiplier(stats, me.runtime, skillName, nowMs());
-    const hpCost = ehyu.cost(stats, def.raw || def, me.runtime.hpMax);
+    const hpCost = ehyu.cost(stats, def.raw || def, me.runtime.hp);
     const mp = hpCost != null ? 0 : stats.kino ? randoCharacters.mentalCost(stats, { mental_cost: def.mental, mp: def.mp }) : equipmentSkill.noMp ? 0 : Math.round(Number(def.mp || 0) * mpCostMul);
     if (hpCost != null) {
         if (!ehyu.spend(stats, me.runtime, me.runtime, hpCost, nowMs(), equipmentSkill.hpAfter, me.runtime.hpMax)) return { error: ehyu.insufficient };
