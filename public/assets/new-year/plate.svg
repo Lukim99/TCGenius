@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="64" viewBox="0 0 160 64" preserveAspectRatio="none" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <!-- 가운데 56~104는 border-image로 늘어나므로 가로선만 둔다. -->
+  <defs>
+    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="0" y1="4" x2="0" y2="60">
+      <stop stop-color="#fff2c9"/><stop offset=".5" stop-color="#c49350"/><stop offset="1" stop-color="#f3d294"/>
+    </linearGradient>
+    <linearGradient id="sea" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="56">
+      <stop stop-color="#1a3c64"/><stop offset=".45" stop-color="#0b1b3a"/><stop offset="1" stop-color="#060d21"/>
+    </linearGradient>
+    <g id="cap">
+      <path d="M21 32C27 29 30 24 33 19 36 14 41 12.500 50 12.500H56M21 32C27 35 30 40 33 45 36 50 41 51.500 50 51.500H56" stroke-width=".8" opacity=".6"/>
+      <path d="M33 45C36 40 43 40 43 45 43 48.500 38.500 48.500 38.500 45.500" stroke-width="1"/>
+      <path d="M6 24 7.500 30.500 14 32 7.500 33.500 6 40 4.500 33.500 0 32 4.500 30.500Z" fill="#fff4cf" stroke="none"/>
+    </g>
+  </defs>
+  <path d="M6 32C18 31 22 26 27 17 30 11 37 8 48 8H112C123 8 130 11 133 17 138 26 142 31 154 32 142 33 138 38 133 47 130 53 123 56 112 56H48C37 56 30 53 27 47 22 38 18 33 6 32Z" fill="url(#sea)" fill-opacity=".9" stroke="url(#gold)" stroke-width="1.700"/>
+  <g stroke="url(#gold)">
+    <path d="M56 12.500H104M56 51.500H104" stroke-width=".8" stroke-linecap="butt" opacity=".6"/>
+    <use href="#cap"/><use href="#cap" transform="matrix(-1 0 0 1 160 0)"/>
+  </g>
+</svg>

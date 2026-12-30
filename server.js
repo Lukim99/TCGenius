@@ -21,6 +21,7 @@ const cardComposite = require('./card_composite.js');
 const assetStore = require('./asset_store.js');
 const { registerYutRoutes } = require('./yut_event.js');
 const { registerMidnightPost, eventTicketName, ticketName } = require('./midnight_post');
+const newYear = require('./new_year');
 const { registerPersonalDrawRoutes } = require('./personal_draw_event.js');
 const { registerChuseokRoutes } = require('./chuseok_event.js');
 partyquest.setCardImageResolver((card, user, square) => getCardImageUrl(card, user, square));
@@ -1699,6 +1700,8 @@ server.get('/api/inventory/:kind/:name', requireUser, async (req, res) => {
 const EVENT_DICE_ITEM_NAME = '유생의 주사위';
 registerYutRoutes(server, { rpgenius, requireUser, getItemDisplayAssets });
 require('./winter_express').registerWinterExpress(server, { rpg: rpgenius, requireUser, getItemIconUrl, getEquipmentIconUrl });
+newYear.register(server, { rpg: rpgenius, requireUser, serializeItemUse, getItemIconUrl, getCardImageUrl,
+    sprite: getHFieldCharacterSprite, cards: () => readJson(CHARACTER_CARDS_PATH, []), assetsReady: assetStore.ready });
 server.use('/api/point-mine', requireUser, (req, res) => res.status(410).json({ error: '포인트 광산 이벤트가 종료되었습니다.' }));
 registerMidnightPost(server, { rpg: rpgenius, requireUser, serializeItemUse, getItemIconUrl, getItemImageUrl, getCardImageUrl });
 registerPersonalDrawRoutes(server, { rpgenius, requireUser, getItemDisplayAssets, getPetIconUrl, serializeItemUse });
@@ -9900,7 +9903,7 @@ function renderUserDashboard(sess, opts) {
 <header><div class="top-left"><h1>RPGenius</h1><nav class="group-tabs" id="groupTabs"></nav></div><div class="bar"><div class="point-pill" id="pointPill" title="보유 포인트"><img src="${getItemImageUrl('화폐', '포인트.png')}" alt="포인트"><b id="pointAmount">0</b><button id="pointAddBtn" type="button" aria-label="포인트 충전">+</button></div><span class="who" id="who">${escapeHtml(sess.name)}</span><button id="adminLink" class="primary" style="display:none;padding:8px 12px;font-size:13px">관리자</button><button id="passwordBtn" type="button">비밀번호 설정</button><button id="otpBtn" style="padding:8px 12px;font-size:13px" title="2단계 인증 설정">OTP</button><button id="logout" style="padding:8px 12px;font-size:13px">로그아웃</button></div></header>
 <div class="subnav-bar" id="subNavBar"></div>
 <main id="app">
-  <div class="page active" data-page="home"><section id="gameHome" class="panel game-home" aria-label="플레이 메뉴"></section><div id="homeBannerList" class="home-banner-list"></div></div>
+  <div class="page active" data-page="home">${newYear.homeLink()}<section id="gameHome" class="panel game-home" aria-label="플레이 메뉴"></section><div id="homeBannerList" class="home-banner-list"></div></div>
   <div class="page" data-page="chat">
     <div class="webchat-shell" id="webChatShell">
       <aside class="webchat-rooms">

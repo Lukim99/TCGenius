@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="64" viewBox="0 0 200 64" fill="none">
+  <defs>
+    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="60"><stop stop-color="#d7a860" stop-opacity=".45"/><stop offset="1" stop-color="#ffedbd"/></linearGradient>
+    <radialGradient id="light"><stop stop-color="#fff0bd" stop-opacity=".75"/><stop offset=".45" stop-color="#6fc3d8" stop-opacity=".32"/><stop offset="1" stop-color="#1b4a80" stop-opacity="0"/></radialGradient>
+  </defs>
+  <ellipse cx="100" cy="33" rx="92" ry="26" fill="url(#light)"/>
+  <g stroke="url(#gold)">
+    <ellipse cx="100" cy="33" rx="91" ry="25" stroke-width="1.600"/>
+    <ellipse cx="100" cy="33" rx="83" ry="21.500" stroke-width="3.400" pathLength="360" stroke-dasharray=".8 6.700" opacity=".75"/>
+    <ellipse cx="100" cy="33" rx="75" ry="18" stroke-width=".9"/>
+  </g>
+  <path d="M100 51C100.700 56.500 102 57.600 109 58 102 58.400 100.700 59.500 100 64 99.300 59.500 98 58.400 91 58 98 57.600 99.300 56.500 100 51Z" fill="#fff8dc"/>
+  <circle cx="9" cy="33" r="2.600" fill="#fff3c6"/><circle cx="191" cy="33" r="2.600" fill="#fff3c6"/>
+</svg>

@@ -1,0 +1,84 @@
+.new-year-link {
+    --h: clamp(88px, 9.4vw, 124px);
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--h) * .14);
+    height: var(--h);
+    color: #fff3cd;
+    text-decoration: none;
+}
+.new-year-link::before, .new-year-link::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    z-index: -1;
+}
+/* 하늘은 좌우 금속 장식 안쪽에서 서서히 드러난다. */
+.new-year-link::before {
+    inset: calc(var(--h) * .087) 0;
+    background: radial-gradient(ellipse 34% 133% at center, #081330eb 20%, #0a183ba6 58%, transparent),
+        linear-gradient(#0a1a4059, #0a15366b),
+        url('/static/assets/new-year/sky.webp') center 85% / cover;
+    mask-image: linear-gradient(90deg, transparent calc(var(--h) * .72), #000 calc(var(--h) * 1.35),
+        #000 calc(100% - var(--h) * 1.35),transparent calc(100% - var(--h) * .72));
+    transition: filter .5s, background-position 1.2s ease;
+}
+.new-year-link::after {
+    inset: 0;
+    border: solid transparent;
+    border-width: 0 calc(var(--h) * 1.25);
+    border-image: url('/static/assets/new-year/banner.svg') 0 150 fill / 0 calc(var(--h) * 1.25) stretch;
+    filter: drop-shadow(0 3px 9px #02061199);
+}
+.new-year-link span {
+    font: 700 calc(var(--h) * .42)/1.15 'NEXON Warhaven', sans-serif;
+    letter-spacing: .16em;
+    margin-right: -.16em;
+    background: linear-gradient(#fffdf0 18%, #ffe7ac 48%, #dfa75c 58%, #fff0c5 88%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 2px 3px #030817);
+}
+.new-year-link img {
+    width: auto;
+    height: calc(var(--h) * .89);
+    margin-top: calc(var(--h) * -.05);
+    filter: drop-shadow(0 3px 7px #020614);
+    transition: transform .6s cubic-bezier(.2,.7,.2,1);
+}
+.new-year-link svg {
+    position: absolute;
+    right: calc(var(--h) * .58);
+    width: calc(var(--h) * .56);
+    height: auto;
+    fill: currentColor;
+    stroke: none;
+    filter: drop-shadow(0 0 5px #ffd58c80);
+    transition: transform .4s cubic-bezier(.2,.7,.2,1);
+}
+.new-year-link:is(:focus-visible,:hover)::before {
+    background-position: center, center, center 80%;
+    filter: brightness(1.2) saturate(1.1);
+}
+.new-year-link:is(:focus-visible,:hover) img { transform: translateY(-4%) scale(1.03); }
+.new-year-link:is(:focus-visible,:hover) svg { transform: translateX(calc(var(--h) * .08)); }
+.new-year-link:active { filter: brightness(.88); }
+.new-year-link:focus-visible { outline: 2px solid #fff4bb; outline-offset: 4px; }
+/* 처음 뜨는 레벨 보상 알림이 진입 버튼을 가리지 않게 한다. */
+body:has(.page.active .new-year-link) .lr-notice {
+    top: auto;
+    bottom: calc(84px + env(safe-area-inset-bottom));
+}
+@media (max-width: 480px) {
+    .new-year-link { --h: 82px; gap: 7px; }
+    .new-year-link span { font-size: 31px; }
+    .new-year-link img { height: 69px; }
+    .new-year-link svg { right: 34px; width: 36px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .new-year-link :is(img,svg), .new-year-link::before { transition: none; }
+}

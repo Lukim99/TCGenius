@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="108" viewBox="0 0 360 108" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="60" y1="0" x2="300" y2="108">
+      <stop stop-color="#fffae0"/><stop offset=".3" stop-color="#e2b46c"/><stop offset=".52" stop-color="#fff3cb"/><stop offset=".78" stop-color="#d09a50"/><stop offset="1" stop-color="#ffe7ae"/>
+    </linearGradient>
+    <radialGradient id="enamel" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(180 30) scale(180 74)">
+      <stop stop-color="#28568c"/><stop offset=".45" stop-color="#12305f"/><stop offset="1" stop-color="#060f28"/>
+    </radialGradient>
+    <radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(180 86) scale(62 20)">
+      <stop stop-color="#ffb357" stop-opacity=".6"/><stop offset="1" stop-color="#e8743a" stop-opacity="0"/>
+    </radialGradient>
+    <path id="plate" d="M180 24C170 15 150 13 128 15 104 17 84 22 68 19 52 15 44 6 28 8 12 10 4 22 7 36 10 47 20 54 29 51 39 47 39 35 31 34 25 33 22 39 26 42 17 41 15 26 28 24 44 22 48 38 55 50 43 49 32 60 36 73 39 83 53 84 56 75 57 69 50 67 48 71 44 65 49 60 58 62 72 66 80 80 104 82 134 84 164 86 180 102 196 86 226 84 256 82 280 80 288 66 302 62 311 60 316 65 312 71 310 67 303 69 304 75 307 84 321 83 324 73 328 60 317 49 305 50 312 38 316 22 332 24 345 26 343 41 334 42 338 39 335 33 329 34 321 35 321 47 331 51 340 54 350 47 353 36 356 22 348 10 332 8 316 6 308 15 292 19 276 22 256 17 232 15 210 13 190 15 180 24Z"/>
+    <path id="s" d="M0-10C1-2 2-1 10 0 2 1 1 2 0 10-1 2-2 1-10 0-2-1-1-2 0-10Z"/>
+    <path id="needle" d="M180 67 181.400 73 180 75.500 178.600 73Z"/>
+    <g id="half">
+      <path d="M176 30C166 22 148 20 128 21.500 106 23 88 28 70 26" stroke="url(#gold)" stroke-width="1"/>
+      <path d="M70 60C84 64 92 75 110 76 126 77 136 77.500 146 79" stroke="url(#gold)" stroke-width="1"/>
+      <path d="M58 23C46 18 40 13 28 14 17 16 12 24 13 34 14 41 20 47 27 45M52 56C44 58 39 66 42 74" stroke="#f0cb8a" stroke-width="1.100" opacity=".8"/>
+      <g fill="#fff8dc">
+        <use href="#s" transform="translate(75 43) scale(.65)"/>
+        <use href="#s" transform="translate(61 33) scale(.3)"/>
+      </g>
+    </g>
+  </defs>
+
+  <use href="#plate" fill="url(#enamel)" stroke="#3a210e" stroke-width="4.400"/>
+  <path d="M118 80C140 83 164 86 180 100 196 86 220 83 242 80 226 70 206 66 180 66 154 66 134 70 118 80Z" fill="url(#glow)"/>
+  <use href="#plate" stroke="url(#gold)" stroke-width="2.600"/>
+  <use href="#half"/><use href="#half" transform="matrix(-1 0 0 1 360 0)"/>
+
+  <g fill="#ffe2a0">
+    <use href="#needle"/>
+    <use href="#needle" transform="rotate(-30 180 84)"/><use href="#needle" transform="rotate(30 180 84)"/>
+    <use href="#needle" transform="rotate(-60 180 84)"/><use href="#needle" transform="rotate(60 180 84)"/>
+  </g>
+  <path d="M173 84A7 7 0 0 1 187 84Z" fill="#fff6d3"/>
+  <path d="M156 84H204" stroke="#ffe9b8" stroke-width="1.200"/>
+  <path d="M171 88.500Q180 86.500 189 88.500 180 90.500 171 88.500ZM175 93Q180 91.500 185 93 180 94.500 175 93Z" fill="#ffc870"/>
+</svg>

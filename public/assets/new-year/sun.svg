@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 64" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="disc" x2="0" y2="1">
+      <stop stop-color="#fffbd3"/><stop offset="1" stop-color="#ff9853"/>
+    </linearGradient>
+    <path id="ray" d="M40 3l1.7 10-1.7 4-1.7-4Z"/>
+    <path id="small" d="M40 10v5"/>
+  </defs>
+  <g fill="#ffe7a5">
+    <use href="#ray"/><use href="#ray" transform="rotate(30 40 39)"/><use href="#ray" transform="rotate(60 40 39)"/>
+    <use href="#ray" transform="rotate(-30 40 39)"/><use href="#ray" transform="rotate(-60 40 39)"/>
+  </g>
+  <g stroke="#ffde99" stroke-width="1.8">
+    <use href="#small" transform="rotate(15 40 39)"/><use href="#small" transform="rotate(-15 40 39)"/>
+    <use href="#small" transform="rotate(45 40 39)"/><use href="#small" transform="rotate(-45 40 39)"/>
+    <use href="#small" transform="rotate(75 40 39)"/><use href="#small" transform="rotate(-75 40 39)"/>
+    <path d="M21 38a19 19 0 0 1 38 0" stroke-width="1"/>
+    <path d="M4 39h72M14 45h31m6 0h14M25 51h32m-23 6h11"/>
+  </g>
+  <path d="M24 38a16 16 0 0 1 32 0Z" fill="url(#disc)"/>
+  <path d="m67 47 1.7 4.3L73 53l-4.3 1.7L67 59l-1.7-4.3L61 53l4.3-1.7Z" fill="#fff9cb"/>
+</svg>

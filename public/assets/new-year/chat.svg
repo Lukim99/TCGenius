@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="64" viewBox="0 0 240 64" preserveAspectRatio="none" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <!-- 가운데 70~180은 border-image로 늘어나므로 가로선만 둔다. -->
+  <defs>
+    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="58">
+      <stop stop-color="#c99a58" stop-opacity=".65"/><stop offset=".5" stop-color="#d9ab68"/><stop offset="1" stop-color="#ffe9b8"/>
+    </linearGradient>
+    <linearGradient id="sea" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="56">
+      <stop stop-color="#12294b"/><stop offset="1" stop-color="#060d21"/>
+    </linearGradient>
+  </defs>
+  <path d="M12 56C1 46 3 24 21 13 28 9 37 8 52 8H186C204 8 208 24 232 32 208 40 204 56 186 56Z" fill="url(#sea)" fill-opacity=".86"/>
+  <g stroke="url(#gold)">
+    <path d="M12 56C1 46 3 24 21 13 28 9 37 8 52 8H186C204 8 208 24 232 32" stroke-width="1.200"/>
+    <path d="M4 56H186C204 56 208 40 232 32" stroke-width="2"/>
+    <path d="M12 52q5-6 10 0t10 0 10 0 10 0" stroke-width="1" opacity=".75"/>
+    <path d="M178 12.500H184C196 12.500 200 25 215 32 200 39 196 51.500 184 51.500H178" stroke-width=".8" opacity=".5"/>
+    <path d="M232 24 233.500 30.500 240 32 233.500 33.500 232 40 230.500 33.500 224 32 230.500 30.500Z" fill="#fff4cf" stroke="none"/>
+  </g>
+</svg>

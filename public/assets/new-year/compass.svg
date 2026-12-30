@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72" fill="none">
+  <defs>
+    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="14" y1="6" x2="58" y2="66">
+      <stop stop-color="#fff5d3"/><stop offset=".4" stop-color="#d3a25d"/><stop offset=".62" stop-color="#ffe7b0"/><stop offset="1" stop-color="#8d5f30"/>
+    </linearGradient>
+    <radialGradient id="sea" cx=".5" cy=".28" r=".8">
+      <stop stop-color="#27577f"/><stop offset=".5" stop-color="#0e2448"/><stop offset="1" stop-color="#060d20"/>
+    </radialGradient>
+    <path id="n" d="M36 0 39.600 11 36 16 32.400 11Z"/>
+    <path id="d" d="M36 6.500 37.700 11 36 13.500 34.300 11Z"/>
+  </defs>
+  <circle cx="36" cy="36" r="26" fill="url(#sea)" fill-opacity=".94"/>
+  <g stroke="url(#gold)">
+    <circle cx="36" cy="36" r="26" stroke-width="1.700"/>
+    <circle cx="36" cy="36" r="23.600" stroke-width="2.200" pathLength="360" stroke-dasharray=".9 6.600" opacity=".8"/>
+    <circle cx="36" cy="36" r="21.500" stroke-width=".6" opacity=".8"/>
+    <path d="M22 51q3.500-3.500 7 0t7 0 7 0 7 0" stroke-width=".9" opacity=".55"/>
+  </g>
+  <g fill="url(#gold)">
+    <use href="#n"/><use href="#n" transform="rotate(90 36 36)"/><use href="#n" transform="rotate(180 36 36)"/><use href="#n" transform="rotate(270 36 36)"/>
+    <use href="#d" transform="rotate(45 36 36)"/><use href="#d" transform="rotate(135 36 36)"/><use href="#d" transform="rotate(225 36 36)"/><use href="#d" transform="rotate(315 36 36)"/>
+  </g>
+</svg>

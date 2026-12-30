@@ -1,0 +1,234 @@
+'use strict';
+
+const { eventTicketName } = require('./midnight_post');
+const midnight = Date.parse('2027-01-01T00:00:00+09:00');
+const open = midnight - 30 * 60000;
+const end = midnight + 86400000;
+const windowMs = 60000;
+const seats = [195, 365, 835, 1005];
+const seatY = 42;
+
+function homeLink() {
+    if (Date.now() >= end) return '';
+    return `<link rel="stylesheet" href="/static/new-year-link.css">
+    <a class="new-year-link" href="/new-year">
+      <img src="/static/assets/new-year/sunrise-seal.svg" alt="" width="120" height="112">
+      <span>신년</span>
+      <svg width="64" height="28" viewBox="0 0 64 28" fill="currentColor" aria-hidden="true">
+        <path d="M0 14 36 12.800 43 11 46 1 49.500 11 64 14 49.500 17 46 27 43 17 36 15.200Z"/><path d="M14 9.500 34 8.800v.8ZM14 18.500l20 .7v-.8Z" opacity=".6"/>
+      </svg>
+    </a>`;
+}
+
+function page(locked, now, claimed = false) {
+    const back = `<a id="exit" href="/" aria-label="메인으로"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 6C12 11.500 9 14.700 3 16c6 1.300 9 4.500 11 10M4 16h20M30 8c-1 4.500-3 6.800-6 8 3 1.200 5 3.500 6 8"/></svg></a>`;
+    return `<!doctype html><html lang="ko"><head><meta charset="utf-8">
+    <title>신년 · RPGenius</title>
+    <link rel="icon" href="/static/assets/new-year/sun.svg">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+    <link rel="stylesheet" href="/static/game-font.css">
+    <link rel="stylesheet" href="/static/new-year.css"></head>
+    <body data-now="${now}" data-open="${open}" data-midnight="${midnight}" data-end="${end}" data-window="${windowMs}" data-claimed="${claimed}">
+    ${back}
+    ${locked ? `<main id="locked"><img src="/static/assets/new-year/gate.svg" alt=""><h1>12.31 23:30 OPEN</h1></main>` : `
+    <main id="world">
+      <canvas id="sky"></canvas><canvas id="water"></canvas>
+      <div id="pier"></div><canvas id="stage" aria-label="신년 바다. 바닥을 누르거나 방향키로 이동"></canvas>
+      <div id="chairs"></div>
+    </main>
+    <div id="status">
+      <svg viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+        <circle cx="11" cy="7" r="4"/><path d="M2 21v-2a9 7 0 0 1 18 0v2M18 3a4 4 0 1 1 0 8m3 2q5 1 5 8"/>
+      </svg><span id="online">–</span><time id="clock"></time>
+    </div>
+    <section id="chat" aria-label="바다 채팅">
+      <div id="messages" role="log"></div>
+      <form autocomplete="off">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c6 0 10 3.500 10 8s-4 8-10 8q-2 0-4-.6L3 21l1.500-4.500Q2 14.300 2 11c0-4.500 4-8 10-8ZM6.500 12q1.900-2.600 3.700 0t3.700 0 3.700 0"/></svg>
+        <input aria-label="채팅" placeholder="채팅" maxlength="100" enterkeyhint="send">
+        <button aria-label="전송"><svg viewBox="0 0 24 24"><path d="m3 11 18-8-7 18-3-7-8-3Zm8 3L21 3"/></svg></button>
+      </form>
+    </section>
+    <button id="sit" disabled><svg viewBox="0 0 26 26"><path d="M5 14V5Q5 3 7 3h12q2 0 2 2v9M4 14h18v4H4zM6 18v5m14-5v5M5 9h16"/></svg><span>앉기</span></button>
+    <button id="pray" hidden><img src="/static/assets/new-year/star.svg" alt="">기도하기<time></time></button>
+    <div id="notice" role="status"></div>
+    <dialog id="reward" aria-labelledby="reward-title">
+      <img class="crest" src="/static/assets/new-year/sunrise-seal.svg" alt="">
+      <h2 id="reward-title">신년의 축복</h2>
+      <div id="gifts"></div>
+      <form method="dialog"><button>확인</button></form>
+    </dialog>`}
+    <script type="module" src="/static/new-year.js"></script></body></html>`;
+}
+
+function position(p, now) {
+    const t = p.until > p.at ? Math.min(1, (now - p.at) / (p.until - p.at)) : 1;
+    return { x: p.x + (p.toX - p.x) * t, y: p.y + (p.toY - p.y) * t };
+}
+
+function register(server, { rpg, requireUser, serializeItemUse, getItemIconUrl, getCardImageUrl, sprite, cards, assetsReady }) {
+    const room = new Map();
+    let serial = 0;
+    const locked = (req, now) => now < open && !req.characterSession?.admin;
+    function write(res, frame) {
+        if (res.destroyed || res.writableEnded) return;
+        if (res.writableNeedDrain) return res.destroy();
+        res.write(frame);
+    }
+    const send = (res, data) => write(res, 'data: ' + JSON.stringify(data) + '\n\n');
+    function broadcast(data) {
+        const frame = 'data: ' + JSON.stringify(data) + '\n\n';
+        for (const player of room.values()) {
+            for (const res of player.clients) write(res, frame);
+        }
+    }
+
+    server.get('/new-year', async (req, res) => {
+        const now = Date.now();
+        res.set('Cache-Control', 'no-store');
+        if (!req.characterSession || now >= end) return res.redirect('/');
+        if (locked(req, now)) return res.type('html').send(page(true, now));
+        const user = await rpg.getUserByPrimaryId(req.characterSession.characterId);
+        if (req.dispatching || !user?.main_card || user.need_character_card_select) return res.redirect('/characters');
+        res.type('html').send(page(false, now, !!user.newYear2027));
+    });
+
+    function checkGate(req, res, next) {
+        const now = req.prayedAt ?? Date.now();
+        if (now >= end) return res.status(410).json({ error: '신년 행사가 끝났습니다.' });
+        if (locked(req, now)) return res.status(403).json({ error: '12.31 23:30 OPEN' });
+        next();
+    }
+
+    server.get('/api/new-year/stream', requireUser, checkGate, async (req, res) => {
+        await assetsReady;
+        const session = req.session;
+        const user = await rpg.getUserByPrimaryId(session.characterId);
+        if (req.dispatching || !user?.accountId || user.accountId !== session.accountId || !user.main_card || user.need_character_card_select) {
+            return res.status(403).json({ error: '캐릭터를 먼저 선택해주세요.' });
+        }
+        const now = Date.now();
+        if (res.destroyed || now >= end) return res.end();
+        let player = room.get(user.id);
+        if (!player) {
+            const card = user.main_card;
+            const name = cards()[card.id]?.name;
+            const image = sprite({ ...card, name, skinKey: rpg.getCardFashion(card)?.key });
+            const occupied = Array.from(room.values(), p => position(p.state, now));
+            const x = [600, 455, 745, 280, 920, 120, 1080].find(place =>
+                occupied.every(other => Math.abs(place - other.x) > 115)) ?? 100 + Math.round(Math.random() * 1000);
+            const y = room.size ? 85 + Math.round(Math.random() * 65) : 110;
+            player = { clients: new Set(), state: { id: ++serial, name: user.name, image, character: name,
+                x, y, toX: x, toY: y, at: now, until: now, facing: 1, seat: null } };
+            room.set(user.id, player);
+            broadcast({ join: player.state });
+        }
+        res.set({ 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' });
+        player.clients.add(res);
+        send(res, { now, me: player.state.id, seats, seatY, claimed: !!user.newYear2027,
+            players: Array.from(room.values(), p => p.state) });
+
+        const timer = setInterval(() => {
+            const account = rpg.getCharacterStore().accountFor(user);
+            const time = Date.now();
+            if (time >= end || time >= session.exp || account?.activeCharacterId !== user.id ||
+                account.selectionRevision !== Number(session.selectionRevision || 0) || time < open && !account.isAdmin) {
+                send(res, { exit: true });
+                return res.end();
+            }
+            send(res, { now: time, claimed: !!account.newYear2027 });
+        }, 10000);
+        res.once('close', () => {
+            clearInterval(timer);
+            player.clients.delete(res);
+            if (!player.clients.size) {
+                room.delete(user.id);
+                broadcast({ leave: player.state.id });
+            }
+        });
+    });
+
+    server.post('/api/new-year/action', requireUser, checkGate, (req, res) => {
+        const player = room.get(req.session.characterId);
+        if (!player) return res.status(409).json({ error: '바다에 다시 입장해주세요.' });
+        const p = player.state, now = Date.now();
+        const { action, x, y, seat, text } = req.body || {};
+        if (action === 'chat') {
+            const line = typeof text === 'string' && text.replace(/\s+/g, ' ').trim();
+            if (!line || line.length > 100) return res.status(400).json({ error: '100자 이내로 입력해주세요.' });
+            if (now - player.lastChat < 700) return res.status(429).json({ error: '잠시 후 전송해주세요.' });
+            player.lastChat = now;
+            broadcast({ chat: { id: p.id, text: line } });
+        } else {
+            const from = position(p, now);
+            let toX, toY;
+            if (action === 'sit' && Number.isInteger(seat) && seats[seat] != null) {
+                if (Array.from(room.values()).some(other => other !== player && other.state.seat === seat)) {
+                    return res.status(409).json({ error: '이미 다른 사람이 앉아 있습니다.' });
+                }
+                toX = seats[seat]; toY = seatY;
+            } else if (action === 'move' && Number.isFinite(x) && Number.isFinite(y)) {
+                toX = Math.max(60, Math.min(1140, x));
+                toY = Math.max(15, Math.min(165, y));
+            } else if (action === 'stop') {
+                toX = from.x; toY = p.seat != null && now >= p.until ? seatY + 65 : from.y;
+            } else return res.sendStatus(400);
+            const duration = Math.hypot(toX - from.x, toY - from.y) / 0.205;
+            Object.assign(p, from, { at: now, until: now + duration, toX, toY,
+                facing: Math.abs(toX - from.x) > 5 ? Math.sign(toX - from.x) : p.facing, seat: action === 'sit' ? seat : null });
+            broadcast({ move: p });
+        }
+        res.json({ ok: true });
+    });
+
+    server.post('/api/new-year/pray', (req, res, next) => {
+        // 계정 작업 대기 시간과 관계없이 서버에 도착한 시각으로 판정한다.
+        req.prayedAt = Date.now();
+        next();
+    }, requireUser, checkGate, serializeItemUse(async (req, res) => {
+        const now = req.prayedAt;
+        if (now < midnight || (now - midnight) % 3600000 >= windowMs) {
+            return res.status(409).json({ error: '기도 시간이 아닙니다.' });
+        }
+        try {
+            const user = await rpg.getUserByPrimaryId(req.session.characterId);
+            if (!user?.accountId || user.accountId !== req.session.accountId || !user.main_card || user.need_character_card_select) {
+                return res.status(403).json({ error: '계정의 캐릭터로 접속해주세요.' });
+            }
+            if (user.newYear2027) return res.status(409).json({ claimed: true, error: '이미 받은 신년 보상입니다.' });
+            if (rpg.getRemainingCardInventorySpace(user) < 2) {
+                return res.status(409).json({ error: '카드 인벤토리에 두 칸을 비워주세요.' });
+            }
+            const items = rpg.getDataCache('Item', []);
+            const gifts = [['장비 전송기', 1], ['고급 장비 보호권', 1], [eventTicketName, 1], ['거래권', 10]].map(([name, count]) => {
+                const id = items.findIndex(it => it?.name === name);
+                if (id < 0) throw Error('미등록 아이템 ' + name);
+                if (name === eventTicketName && !items[id].no_trade) throw Error('선택권 거래 설정 오류');
+                return { id, name, count, icon: getItemIconUrl(items[id]) };
+            });
+            const roster = cards();
+            const received = [[9, '일반'], [8, '각성']].map(([display_star, card_type]) =>
+                rpg.buildCharacterCardReward({ display_star, card_type }));
+            const rewards = received.map(card => ({
+                name: (card.star + 1) + '성 ' + card.type + ' 카드', character: roster[card.id].name,
+                icon: getCardImageUrl(card, user, false, roster[card.id]), count: 1
+            })).concat(gifts);
+            user.inventory.card.push(...received);
+            for (const gift of gifts) rpg.grantItemReward(user, gift.id, gift.count);
+            user.newYear2027 = { at: now, characterId: user.id };
+            await rpg.commitProtectedUserChange(user, ['newYear2027', 'inventory']);
+            const player = room.get(user.id);
+            if (player) {
+                for (const client of player.clients) send(client, { claimed: true });
+                const at = Date.now();
+                broadcast({ lantern: { at, x: position(player.state, at).x } });
+            }
+            res.json({ rewards });
+        } catch (error) {
+            console.error('[new-year]', error.message);
+            res.status(503).json({ error: '수령 내역을 확인하지 못했습니다. 다시 확인해주세요.' });
+        }
+    }));
+}
+
+module.exports = { register, homeLink };

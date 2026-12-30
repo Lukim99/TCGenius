@@ -1,0 +1,204 @@
+const $ = selector => document.querySelector(selector);
+const schedule = document.body.dataset;
+// 모바일 절전 중에도 지난 시간을 반영하고 접속 중에는 서버 시각으로 다시 맞춘다.
+let offset = Number(schedule.now) - Date.now();
+const now = () => offset + Date.now();
+
+if ($('#locked')) {
+    const open = Number(schedule.open);
+    let timer;
+    const unlock = () => {
+        clearTimeout(timer);
+        const wait = open - now();
+        if (wait > 0) timer = setTimeout(unlock, Math.min(wait + 20, 3600000));
+        else location.reload();
+    };
+    unlock();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) unlock(); });
+    addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+} else {
+    const { createStage } = await import('./new-year-stage.js');
+    enter(createStage);
+}
+
+function enter(createStage) {
+    const midnight = Number(schedule.midnight), end = Number(schedule.end);
+    const pray = $('#pray'), sit = $('#sit'), input = $('#chat input'), log = $('#messages'), reward = $('#reward');
+    const shore = new Audio('/static/assets/new-year/shore.mp3');
+    const music = new Audio('/static/assets/new-year/first-light.mp3');
+    const wish = new Audio('/static/assets/new-year/wish.mp3');
+    const ambience = [shore, music];
+    for (const track of ambience) track.loop = true;
+    shore.volume = .58;
+    music.volume = .45;
+    wish.volume = .7;
+    function listen() {
+        if (document.hidden) return;
+        for (const track of ambience) if (track.paused) track.play().catch(() => {});
+    }
+    function pauseAudio() {
+        for (const track of ambience) track.pause();
+        wish.pause();
+    }
+    listen();
+    document.addEventListener('click', listen);
+    document.addEventListener('keydown', listen);
+
+    let noticeTimer, chatTimer, claimed = schedule.claimed === 'true', connected = false;
+    let motion = Promise.resolve();
+    const stage = createStage(now, midnight, action);
+    function notice(message) {
+        $('#notice').textContent = message;
+        clearTimeout(noticeTimer);
+        noticeTimer = setTimeout(() => { $('#notice').textContent = ''; }, 2800);
+    }
+    async function post(path, body) {
+        const res = await fetch('/api/new-year/' + path, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+        });
+        if (res.status === 410 || res.status === 401) location.replace('/');
+        const data = await res.json();
+        if (data.claimed) claimed = true;
+        if (!res.ok) throw Error(data.error || '다시 시도해주세요.');
+        return data;
+    }
+    async function action(body) {
+        if (!connected) return;
+        const send = () => post('action', body).catch(e => notice(e.message));
+        if (body.action === 'chat') return send();
+        // 키를 놓는 요청이 이동 요청보다 먼저 도착하지 않게 한다.
+        motion = motion.then(send);
+        return motion;
+    }
+
+    function message(chat) {
+        const player = stage.talk(chat);
+        if (!player) return;
+        const line = document.createElement('p'), name = document.createElement('b');
+        name.textContent = player.name;
+        name.dataset.nickname = player.name;
+        line.append(name, chat.text);
+        const pinned = log.scrollHeight - log.clientHeight - log.scrollTop < 12;
+        log.append(line);
+        if (log.children.length > 60) log.firstChild.remove();
+        if (pinned || document.activeElement !== input) log.scrollTop = log.scrollHeight;
+        log.classList.add('recent');
+        clearTimeout(chatTimer);
+        chatTimer = setTimeout(() => log.classList.remove('recent'), 6500);
+    }
+    $('#chat form').onsubmit = async e => {
+        e.preventDefault();
+        const text = input.value;
+        if (!text.trim()) return input.blur();
+        if (await action({ action: 'chat', text }) && input.value === text) input.value = '';
+    };
+    input.onfocus = () => { stop(); log.scrollTop = log.scrollHeight; };
+    sit.onclick = () => stage.sit();
+
+    const id = $('script[data-character-id]').dataset.characterId;
+    const stream = new EventSource('/api/new-year/stream?characterId=' + encodeURIComponent(id));
+    stream.onmessage = e => {
+        const data = JSON.parse(e.data);
+        if (data.exit) return location.replace('/');
+        if (data.now) offset = data.now - Date.now();
+        if (data.claimed != null) claimed = data.claimed;
+        if (data.players) {
+            connected = true;
+            notice('');
+        }
+        if (data.chat) message(data.chat);
+        else stage.update(data);
+        tick();
+    };
+    stream.onerror = () => {
+        connected = false;
+        sit.disabled = true;
+        $('#online').textContent = '–';
+        if (stream.readyState === EventSource.CLOSED) location.replace('/');
+        else notice('다시 연결 중…');
+    };
+
+    function tick() {
+        const t = now(), elapsed = t - midnight;
+        if (t >= end) return location.replace('/');
+        const remaining = Number(schedule.window) - elapsed % 3600000;
+        const clock = new Date(t + 9 * 3600000).toISOString().slice(11, 19);
+        if ($('#clock').textContent !== clock) $('#clock').textContent = clock;
+        pray.hidden = claimed || elapsed < 0 || remaining <= 0;
+        const seconds = Math.ceil(remaining / 1000) + '초';
+        if (!pray.hidden && pray.lastElementChild.textContent !== seconds) pray.lastElementChild.textContent = seconds;
+    }
+    const interval = setInterval(tick, 100);
+    tick();
+
+    pray.onclick = async () => {
+        if (pray.disabled || pray.hidden) return;
+        pray.disabled = true;
+        stop();
+        try {
+            const { rewards } = await post('pray', {});
+            claimed = true;
+            tick();
+            $('#gifts').replaceChildren(...rewards.map((gift, i) => {
+                const slot = document.createElement('figure'), label = document.createElement('figcaption');
+                slot.style.setProperty('--i', i);
+                if (gift.icon) {
+                    const image = new Image();
+                    image.alt = '';
+                    image.src = gift.icon;
+                    slot.append(image);
+                }
+                label.textContent = gift.name;
+                if (gift.character || gift.count > 1) {
+                    const detail = document.createElement('b');
+                    detail.textContent = gift.character || gift.count + '장';
+                    label.append(detail);
+                }
+                if (gift.character) slot.className = 'card';
+                slot.append(label);
+                return slot;
+            }));
+            reward.showModal();
+            wish.play().catch(() => {});
+            stage.celebrate(reward);
+        } catch (e) { notice(e.message); }
+        finally { pray.disabled = false; }
+    };
+
+    const directions = { ArrowLeft: [-1,0], KeyA: [-1,0], ArrowRight: [1,0], KeyD: [1,0],
+        ArrowUp: [0,-1], KeyW: [0,-1], ArrowDown: [0,1], KeyS: [0,1] };
+    const keys = new Set();
+    function steer() {
+        let x = 0, y = 0;
+        for (const key of keys) { x += directions[key][0]; y += directions[key][1]; }
+        stage.steer(Math.sign(x), Math.sign(y));
+    }
+    function stop() {
+        if (keys.size) { keys.clear(); steer(); }
+    }
+    addEventListener('keydown', e => {
+        if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey || reward.open) return;
+        if (e.target === input) {
+            if (e.key === 'Escape') input.blur();
+            return;
+        }
+        if (e.code in directions) {
+            e.preventDefault();
+            if (!e.repeat) { keys.add(e.code); steer(); }
+        } else if (e.key === 'Enter' && !e.target.closest('button,a')) {
+            e.preventDefault();
+            input.focus();
+        } else if (e.code === 'KeyE' && !e.repeat) sit.click();
+        else if (e.key === 'Escape') location.assign('/');
+    });
+    addEventListener('keyup', e => { if (keys.delete(e.code)) steer(); });
+    addEventListener('blur', stop);
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) { stop(); pauseAudio(); }
+        else { listen(); tick(); }
+    });
+    addEventListener('pagehide', () => {
+        stream.close(); clearInterval(interval); stage.close(); pauseAudio();
+    });
+    addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+}

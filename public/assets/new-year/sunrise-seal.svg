@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="112" viewBox="0 0 120 112" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="20" y1="8" x2="100" y2="108">
+      <stop stop-color="#fffae0"/><stop offset=".3" stop-color="#e2b46c"/><stop offset=".52" stop-color="#fff3cb"/><stop offset=".8" stop-color="#c98f45"/><stop offset="1" stop-color="#ffe7ae"/>
+    </linearGradient>
+    <linearGradient id="ray" gradientUnits="userSpaceOnUse" x1="60" y1="41" x2="60" y2="20">
+      <stop stop-color="#fff8dc"/><stop offset=".5" stop-color="#ffd482"/><stop offset="1" stop-color="#e09a48"/>
+    </linearGradient>
+    <radialGradient id="sun" gradientUnits="userSpaceOnUse" cx="60" cy="68" r="25">
+      <stop stop-color="#fffef4"/><stop offset=".45" stop-color="#fff0ba"/><stop offset=".74" stop-color="#ffc45c"/><stop offset="1" stop-color="#f27a28"/>
+    </radialGradient>
+    <linearGradient id="sea" gradientUnits="userSpaceOnUse" x1="60" y1="60" x2="60" y2="109">
+      <stop stop-color="#3f7fb0"/><stop offset=".45" stop-color="#17406f"/><stop offset="1" stop-color="#071430"/>
+    </linearGradient>
+    <g id="long">
+      <path d="M60 20 64.200 37 60 41.500 55.800 37Z" fill="url(#ray)" stroke="#6b3f16" stroke-width=".6"/>
+      <path d="M60 20 64.200 37 60 41.500Z" fill="#9a5522" opacity=".55"/>
+    </g>
+    <g id="short">
+      <path d="M60 26 63.600 37 60 41.500 56.400 37Z" fill="url(#ray)" stroke="#6b3f16" stroke-width=".6"/>
+      <path d="M60 26 63.600 37 60 41.500Z" fill="#9a5522" opacity=".55"/>
+    </g>
+    <path id="swell" d="M14 90C25 97 34 91 43 91M25 99C34 103 42 98 49 99"/>
+  </defs>
+
+  <use href="#long" transform="rotate(-60 60 70)"/><use href="#short" transform="rotate(-40 60 70)"/><use href="#long" transform="rotate(-20 60 70)"/>
+  <use href="#long" transform="rotate(20 60 70)"/><use href="#short" transform="rotate(40 60 70)"/><use href="#long" transform="rotate(60 60 70)"/>
+  <path d="M60 31 63.200 37.500 60 41.500 56.800 37.500Z" fill="url(#ray)" stroke="#6b3f16" stroke-width=".6"/>
+
+  <circle cx="60" cy="70" r="29" fill="#0c2248" stroke="url(#gold)" stroke-width="2.200"/>
+  <circle cx="60" cy="70" r="23.500" fill="url(#sun)" stroke="#fff3c8" stroke-width="1"/>
+
+  <path d="M60 109C33 108 8 96 5 75 4 64 14 57 23 61 31 65 31 76 23 77 17 77 16 70 20 69 12 70 12 82 22 85 34 88 42 78 60 78 78 78 86 88 98 85 108 82 108 70 100 69 104 70 103 77 97 77 89 76 89 65 97 61 106 57 116 64 115 75 112 96 87 108 60 109Z" fill="url(#sea)" stroke="#4a2a10" stroke-width="3.600"/>
+  <path d="M60 109C33 108 8 96 5 75 4 64 14 57 23 61 31 65 31 76 23 77 17 77 16 70 20 69 12 70 12 82 22 85 34 88 42 78 60 78 78 78 86 88 98 85 108 82 108 70 100 69 104 70 103 77 97 77 89 76 89 65 97 61 106 57 116 64 115 75 112 96 87 108 60 109Z" stroke="url(#gold)" stroke-width="2.200"/>
+  <g stroke="#f3cd87" stroke-width="1.300" opacity=".85">
+    <use href="#swell"/><use href="#swell" transform="matrix(-1 0 0 1 120 0)"/>
+  </g>
+  <path d="M45 85Q60 81.500 75 85 60 88.500 45 85Z" fill="#fffbe6"/>
+  <path d="M49 92Q61 89 73 92 61 95 49 92Z" fill="#ffd988"/>
+  <path d="M53 99Q60 96.500 67 99 60 101.500 53 99Z" fill="#f7a950"/>
+
+  <path d="M60 .8C61 9 63 11.700 71.500 13 63 14.300 61 17 60 27.500 59 17 57 14.300 48.500 13 57 11.700 59 9 60 .8Z" fill="#fffbe6" stroke="#b0742f" stroke-width=".7"/>
+</svg>
