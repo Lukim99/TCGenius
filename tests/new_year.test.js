@@ -51,7 +51,7 @@ test('보행은 능력치 아바타와 무관하게 현재 착용 외형을 따�
         assert.equal(back.toString('ascii', 8, 16), 'WEBPVP8X', file);
         assert.equal(back.readUIntLE(24, 3) + 1, 256, file);
         assert.equal(back.readUIntLE(27, 3) + 1, 352, file);
-        assert.equal(decodeURIComponent(walk), '/static/assets/new-year/walk/' + file + '?v=32');
+        assert.equal(decodeURIComponent(walk), '/static/assets/new-year/walk/' + file + '?v=walk2');
         const data = fs.readFileSync(path.join(dir, file));
         assert.equal(data.toString('ascii', 8, 16), 'WEBPVP8X', file);
         assert.equal(data.readUIntLE(24, 3) + 1, 8 * 192, file);
@@ -65,62 +65,89 @@ test('보행은 능력치 아바타와 무관하게 현재 착용 외형을 따�
 
 test('걸음은 누적 이동 거리로 결정되며 같은 원화가 보일 때는 발이 바닥에 고정된다', async () => {
     const { advanceWalk } = await import('../public/new-year-walk.mjs');
-    const start = { x: 100, y: 110, px: 100, py: 110, toX: 508, toY: 110, at: 0, until: 2000, facing: 1 };
+    const start = { x: 100, y: 110, px: 100, py: 110, toX: 600, toY: 110, at: 0, until: 2000, facing: 1 };
     const p = { ...start };
     const frames = new Set();
     for (let ms = 0; ms < 800; ms += 25) {
-        advanceWalk(p, ms, 1, 1, 200);
+        advanceWalk(p, ms, 1, 1, 238);
         frames.add(p.step);
         const foot = p.px - p.remainderX;
-        advanceWalk(p, ms + 5, 1, 1, 200);
+        advanceWalk(p, ms + 5, 1, 1, 238);
         assert.ok(Math.abs(foot - (p.px - p.remainderX)) < .001);
     }
     assert.equal(frames.size, 32);
     const late = { ...start };
-    advanceWalk(late, 780, 1, 1, 200);
+    advanceWalk(late, 780, 1, 1, 238);
     assert.equal(late.step, p.step);
     assert.ok(Math.abs(late.remainderX - p.remainderX) < .001);
     Object.assign(p, { x: p.px, toX: 90, at: 780, until: 1510, facing: -1, seat: 0 });
-    advanceWalk(p, 785, 1, 1, 200);
+    advanceWalk(p, 785, 1, 1, 238);
     assert.equal(p.heading, -1);
     assert.ok(p.remainderX < 0);
-    advanceWalk(p, 1510, 1, 1, 200);
+    advanceWalk(p, 1510, 1, 1, 238);
     assert.equal(p.step, null);
     assert.equal(p.sitting, true);
 });
 
-test('이동 중 의자 뒤로 들어가지 않고 양쪽 모서리를 돌아 원하는 곳에 도착한다', async () => {
+test('모바일 추적 중에는 프레임이 바뀌어도 몸의 중심을 카메라와 같은 좌표에 둔다', async () => {
+    const { advanceWalk, route } = await import('../public/new-year-walk.mjs');
+    const sx = 390 * 1.78 / 1200;
+    const start = { toX: 600, toY: 110, until: 0 };
+    const p = { ...route(start, { action: 'move', x: 60, y: 110 }, 0), px: 600, py: 110 };
+    const steps = new Set();
+    for (let ms = 0; ms < 1500; ms += 16) {
+        advanceWalk(p, ms, sx, 844 * .00131, 159, true);
+        const camera = p.px * sx - 195;
+        assert.equal(p.px * sx - p.remainderX - camera, 195);
+        assert.equal(p.remainderY, 0);
+        steps.add(p.step);
+    }
+    assert.equal(steps.size, 32);
+});
+
+test('의자 정면·옆면·모서리에 닿으면 진행선 위에서 멈추며, 다시 누르거나 빠져나올 때 밀리지 않는다', async () => {
     const { position, route, seats, seatY } = await import('../public/new-year-walk.mjs');
     const standing = (x, y) => ({ x, y, toX: x, toY: y, at: 0, until: 0, facing: 1, seat: null });
     const move = (x, y) => ({ action: 'move', x, y });
-    const front = seatY + 32;
-    const paths = [
-        route(standing(60, 15), move(1140, 15), 0),
-        route(standing(1140, 15), move(60, 15), 0),
-        route(standing(450, 25), move(180, 128), 0),
-        route(standing(935, 110), move(60, 20), 0)
-    ];
-    assert.equal(paths[0].turns.length, 2);
-    assert.deepEqual(position(paths[0], paths[0].until), { x: 1140, y: 15 });
-    for (const [i, x] of seats.entries()) {
+    const front = seatY + 18;
+    for (const [seat, x] of seats.entries()) {
+        for (const sign of [-1, 1]) {
+            const side = x + sign * 64;
+            const from = standing(x + sign * 80, 20);
+            const hit = route(from, move(x - sign * 100, 20), 0);
+            assert.deepEqual(position(hit, hit.until), { x: side, y: 20 });
+            const press = route(hit, move(x, 40), hit.until);
+            assert.equal(press.until, hit.until);
+            assert.deepEqual(position(press, press.until), { x: side, y: 20 });
+            const away = route(press, move(from.x, 20), press.until);
+            assert.deepEqual(position(away, away.until), { x: from.x, y: 20 });
+
+            const corner = route(standing(x + sign * 80, front + 16), move(x + sign * 40, front - 24), 0);
+            assert.deepEqual(position(corner, corner.until), { x: x + sign * 56, y: front - 8 });
+            assert.deepEqual(corner.turns, []);
+            const glance = route(standing(side, front - 16), move(x, front + 48), 0);
+            assert.equal(glance.toX, x);
+            assert.equal(glance.toY, front + 48);
+        }
         const click = route(standing(x, 160), move(x, 15), 0);
-        const sit = route(standing(60, 15), { action: 'sit', seat: i }, 0);
         assert.deepEqual(position(click, click.until), { x, y: front });
         assert.equal(click.seat, null);
-        assert.equal(sit.seat, i);
-        assert.deepEqual(position(sit, sit.until), { x, y: front });
-        const stand = route(sit, { action: 'stop' }, sit.until);
-        assert.equal(stand.seat, null);
-        assert.ok(stand.toY > front);
-        paths.push(click, sit, stand);
-    }
-    for (const p of paths) {
-        for (let t = p.at; t < p.until; t += 10) {
-            const { x, y } = position(p, t);
-            assert.ok(y >= front || seats.every(cx => Math.abs(cx - x) >= 72));
+        for (const start of [standing(60, 15), standing(1140, 15), standing(x, 144)]) {
+            const sit = route(start, { action: 'sit', seat }, 0);
+            assert.deepEqual(position(sit, sit.until), { x, y: front });
+            assert.equal(sit.seat, seat);
+            for (let t = 0; t < sit.until; t += 10) {
+                const p = position(sit, t);
+                assert.ok(seats.every(cx => p.y >= front || Math.abs(cx - p.x) >= 64 ||
+                    Math.abs(cx - p.x) + front - p.y >= 48 - 1e-6));
+            }
+            const stand = route(sit, { action: 'stop' }, sit.until);
+            assert.equal(stand.seat, null);
+            assert.ok(stand.toY > front);
         }
     }
-    const across = route(standing(60, 120), move(1140, 120), 0);
+    assert.equal(route(standing(60, 15), move(1140, 15), 0).toX, seats[0] - 64);
+    const across = route(standing(60, front), move(1140, front), 0);
     assert.equal(position(across, 1000).x, 215);
     const stopped = route(across, { action: 'stop' }, 600);
     assert.deepEqual(position(stopped, 1500), position(across, 600));
@@ -170,7 +197,7 @@ test('두 계정이 같은 의자를 선점할 수 없고, 채팅과 이동은 �
     assert.equal(state.players.length, 2);
     const current = state.players.find(p => p.id === state.me);
     assert.equal(current.character, '뭔마');
-    assert.equal(decodeURIComponent(current.walk), '/static/assets/new-year/walk/뭔마.webp?v=32');
+    assert.equal(decodeURIComponent(current.walk), '/static/assets/new-year/walk/뭔마.webp?v=walk2');
     const act = (data, session) => request('/api/new-year/action', data, session);
     const sit = { action: 'sit', seat: 0 };
     assert.equal((await act(sit)).status, 200);
@@ -178,7 +205,11 @@ test('두 계정이 같은 의자를 선점할 수 없고, 채팅과 이동은 �
     assert.equal((await act(sit, other)).status, 409);
     assert.equal((await act({ action: 'move', x: 9000, y: -15 })).status, 200);
     const { move } = await read();
-    assert.deepEqual([move.toX, move.toY, move.seat], [1140, 15, null]);
+    // 부두 밖을 찍어도 목적지(1140, 15)를 향한 직선의 마지막 의자 모서리에서 멈춘다.
+    assert.equal(move.seat, null);
+    assert.ok(move.toX > 941 && move.toX < 957);
+    assert.ok(Math.abs(move.toX - move.toY - 897) < .001);
+    assert.ok(Math.abs((move.toY - move.y) / (move.toX - move.x) - (15 - move.y) / (1140 - move.x)) < .001);
     assert.equal((await act(sit, other)).status, 200);
     assert.equal((await read()).move.id, state.me);
     assert.equal((await act({ action: 'sit', seat: -1 })).status, 400);

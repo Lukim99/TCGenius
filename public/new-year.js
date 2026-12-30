@@ -29,9 +29,9 @@ function enter(createStage) {
     const wish = new Audio('/static/assets/new-year/wish.mp3');
     const ambience = [shore, music];
     for (const track of ambience) track.loop = true;
-    shore.volume = .58;
+    shore.volume = .49;
     music.volume = .45;
-    wish.volume = .7;
+    wish.volume = .59;
     function listen() {
         if (document.hidden) return;
         for (const track of ambience) if (track.paused) track.play().catch(() => {});

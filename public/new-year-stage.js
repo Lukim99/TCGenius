@@ -14,6 +14,9 @@ export function createStage(now, midnight, action) {
     const players = new Map();
     let me, seats = [], seatY, chairButtons = [], seatFor;
     let w, h, scale, camera = 0, size, dpr;
+    // 접속할 때 움직임의 기준 시각을 잡는다. 이후 시계 동기화로 걷던 길을 되감지 않는다.
+    let motionOrigin;
+    const motionNow = () => motionOrigin + performance.now();
     const reach = 52;
     let frame, previous = 0, slow = 0, target, slide;
     let heading, touch, ignoreClick = false;
@@ -37,23 +40,22 @@ export function createStage(now, midnight, action) {
 
     function layout() {
         const chairSize = heightAt(seatY) * .59;
-        $('pier').style.transform = 'translateX(' + -camera + 'px)';
         chairButtons.forEach((button, i) => {
             button.style.cssText = 'width:' + chairSize + 'px;height:' + chairSize +
-                'px;left:' + projectX(seats[i]) + 'px;top:' + projectY(seatY) + 'px';
+                'px;left:' + seats[i] * scale + 'px;top:' + projectY(seatY) + 'px';
         });
     }
 
     function predict(input) {
         if (!me) return;
-        const path = route(me, input, now());
+        const path = route(me, input, motionNow());
         // 서버가 자리를 확정하기 전에는 의자 앞까지만 접근한다.
         Object.assign(me, path, { seat: null });
         if (input.action === 'sit') me.sprite.prepareSeat();
     }
 
     function cancelPrediction() {
-        if (me) Object.assign(me, route(me, { action: 'stop' }, now()));
+        if (me) Object.assign(me, route(me, { action: 'stop' }, motionNow()));
     }
 
     function update(data, confirmed = false) {
@@ -72,6 +74,7 @@ export function createStage(now, midnight, action) {
         if (data.lantern) sky.release(data.lantern);
         if (!data.players && !data.move && !data.join && !data.leave) return;
         if (data.players) {
+            motionOrigin = now() - performance.now();
             players.clear();
             heading = slide = touch = null;
             data.players.forEach(join);
@@ -93,7 +96,7 @@ export function createStage(now, midnight, action) {
             const previousSeat = actor?.seat;
             if (!actor) return;
             // 목적지가 같으면 이미 재생 중인 내 걸음을 네트워크 지연만큼 되감지 않는다.
-            if (confirmed && me.toX === data.move.toX && me.toY === data.move.toY) {
+            if (confirmed && Math.hypot(me.toX - data.move.toX, me.toY - data.move.toY) < .001) {
                 me.seat = data.move.seat;
             } else {
                 Object.assign(actor, data.move);
@@ -149,7 +152,7 @@ export function createStage(now, midnight, action) {
         if (Math.abs(timeX < timeY ? dy : dx) > .38) {
             const edge = { action: 'move', x: edgeX, y: edgeY };
             if (time * Math.hypot(vx, vy) < 1) return action(edge);
-            slide = edge;
+            slide = { corner, edge };
         }
         action(corner);
     }
@@ -338,18 +341,23 @@ export function createStage(now, midnight, action) {
         sky.draw(ctx, time, w, h, stamp, projectX);
         if (!me) return;
 
+        const movementTime = motionNow();
         const actors = [];
         for (const p of players.values()) {
-            advanceWalk(p, stamp, scale, h * .00131, heightAt(p.py));
+            advanceWalk(p, movementTime, scale, h * .00131, heightAt(p.py), p === me && scale * 1200 > w + .01);
             if (!p.sitting || !p.sprite.seated?.naturalWidth) actors.push(p);
         }
-        if (slide && stamp >= me.until) {
-            const edge = slide;
+        if (slide && movementTime >= me.until) {
+            const { corner, edge } = slide;
             slide = null;
-            action(edge);
+            // 의자에 막혀 부두 경계에 도달하지 못한 경우 옆으로 밀지 않는다.
+            if (Math.hypot(me.toX - corner.x, me.toY - corner.y) < .001) action(edge);
         }
         const nextCamera = clamp(me.px * scale - w / 2, 0, scale * 1200 - w);
-        if (camera !== nextCamera) { camera = nextCamera; layout(); }
+        if (camera !== nextCamera) {
+            camera = nextCamera;
+            $('pier').style.transform = $('chairs').style.transform = 'translateX(' + -camera + 'px)';
+        }
 
         if (target && time - target.at < 500 && !reduced) {
             const t = (time - target.at) / 500;
@@ -375,7 +383,7 @@ export function createStage(now, midnight, action) {
             const p = occupant?.sitting && occupant.sprite.seated?.naturalWidth ? occupant : null;
             shadow(x, y - 3, height * .34);
             ctx.save(); ctx.translate(x, y);
-            const settling = p && !reduced ? clamp(1 - (stamp - p.until) / 230, 0, 1) ** 2 : 0;
+            const settling = p && !reduced ? clamp(1 - (movementTime - p.until) / 230, 0, 1) ** 2 : 0;
             drawChair(ctx, height, p, reduced ? 0 : time, settling);
             ctx.restore();
             if (p) labels.push([p, x, y - height * .89 - 19]);

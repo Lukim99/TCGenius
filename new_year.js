@@ -70,8 +70,8 @@ function page(locked, now, claimed = false) {
 function appearance(card, name, sprite) {
     const look = name + '__' + (card.skinKey || card.skin || card.type);
     const sheet = walkSheets.has(look + '.webp') ? look : name;
-    // 기존 4×2 파일의 하루 캐시를 8×4로 잘라 그리지 않도록 주소를 구분한다.
-    const walk = '/static/assets/new-year/walk/' + encodeURIComponent(sheet) + '.webp?v=32';
+    // 하루 캐시가 남아 있어도 새 보행 원화를 불러온다.
+    const walk = '/static/assets/new-year/walk/' + encodeURIComponent(sheet) + '.webp?v=walk2';
     // 필드용 고급 산타는 얼굴만 있어 신년 화면에서 별도로 그린 전신을 쓴다.
     const image = look === '딜러장__고급 산타'
         ? '/static/assets/new-year/santa.webp'
