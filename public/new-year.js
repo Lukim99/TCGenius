@@ -71,28 +71,73 @@ function enter(createStage) {
         return motion;
     }
 
+    const panel = $('#chat'), [latest, fold] = panel.querySelectorAll('header button');
+    const small = matchMedia('(max-width: 660px), (max-height: 520px)');
+    let me, pinned = true, composing = false;
+    function toLatest() {
+        pinned = latest.hidden = true;
+        log.scrollTop = log.scrollHeight;
+    }
+    function expand(open) {
+        panel.classList.toggle('open', open);
+        fold.setAttribute('aria-expanded', open);
+        fold.setAttribute('aria-label', open ? '채팅 접기' : '채팅 펼치기');
+        if (open || !small.matches) return;
+        input.blur();
+        toLatest();
+    }
     function message(chat) {
         const player = stage.talk(chat);
         if (!player) return;
         const line = document.createElement('p'), name = document.createElement('b');
         name.textContent = player.name;
         name.dataset.nickname = player.name;
-        line.append(name, chat.text);
-        const pinned = log.scrollHeight - log.clientHeight - log.scrollTop < 12;
+        if (chat.id === me) line.className = 'own';
+        line.append(name, ' : ' + chat.text);
         log.append(line);
         if (log.children.length > 60) log.firstChild.remove();
-        if (pinned || document.activeElement !== input) log.scrollTop = log.scrollHeight;
-        log.classList.add('recent');
+        if (pinned) toLatest();
+        panel.classList.add('recent');
         clearTimeout(chatTimer);
-        chatTimer = setTimeout(() => log.classList.remove('recent'), 6500);
+        chatTimer = setTimeout(() => panel.classList.remove('recent'), 6500);
     }
+    log.onscroll = () => {
+        pinned = latest.hidden = log.scrollHeight - log.clientHeight - log.scrollTop < 12;
+    };
+    new ResizeObserver(() => { if (pinned) toLatest(); }).observe(log);
+    latest.onclick = toLatest;
+    fold.onclick = () => expand(!panel.classList.contains('open'));
+    // 태블릿 키보드로 화면이 낮아져도 입력을 이어 간다.
+    function chatLayout() {
+        input.placeholder = small.matches ? '대화 입력' : 'Enter로 대화';
+        expand(small.matches && document.activeElement === input);
+    }
+    small.onchange = chatLayout;
+    chatLayout();
+    // 버튼을 눌러도 입력 중인 키보드를 유지한다.
+    panel.onmousedown = e => { if (e.target.closest('button')) e.preventDefault(); };
+    document.addEventListener('pointerdown', e => {
+        if (!small.matches || !panel.classList.contains('open') || panel.contains(e.target)) return;
+        e.stopPropagation();
+        expand(false);
+    }, true);
+    if (window.visualViewport) visualViewport.onresize = visualViewport.onscroll = () => {
+        const { height, offsetTop } = visualViewport, typing = document.activeElement === input;
+        panel.style.setProperty('--pan', (typing ? offsetTop : 0) + 'px');
+        panel.style.setProperty('--keyboard',
+            (typing ? Math.max(0, document.documentElement.clientHeight - height - offsetTop) : 0) + 'px');
+    };
+    input.addEventListener('compositionstart', () => { composing = true; });
+    input.addEventListener('compositionend', () => { composing = false; });
     $('#chat form').onsubmit = async e => {
         e.preventDefault();
+        // 조합 중인 마지막 글자가 전송 뒤 입력창에 남지 않게 한다.
+        if (composing) { input.blur(); input.focus(); }
         const text = input.value;
         if (!text.trim()) return input.blur();
         if (await action({ action: 'chat', text }) && input.value === text) input.value = '';
     };
-    input.onfocus = () => { stop(); log.scrollTop = log.scrollHeight; };
+    input.onfocus = () => { stop(); toLatest(); };
     sit.onclick = () => stage.sit();
 
     const id = $('script[data-character-id]').dataset.characterId;
@@ -104,6 +149,7 @@ function enter(createStage) {
         if (data.claimed != null) claimed = data.claimed;
         if (data.players) {
             connected = true;
+            me = data.me;
             notice('');
         }
         if (data.chat) message(data.chat);
@@ -179,7 +225,7 @@ function enter(createStage) {
     addEventListener('keydown', e => {
         if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey || reward.open) return;
         if (e.target === input) {
-            if (e.key === 'Escape') input.blur();
+            if (e.key === 'Escape') { input.blur(); if (small.matches) expand(false); }
             return;
         }
         if (e.code in directions) {
@@ -187,8 +233,10 @@ function enter(createStage) {
             if (!e.repeat) { keys.add(e.code); steer(); }
         } else if (e.key === 'Enter' && !e.target.closest('button,a')) {
             e.preventDefault();
+            if (small.matches) expand(true);
             input.focus();
         } else if (e.code === 'KeyE' && !e.repeat) sit.click();
+        else if (e.key === 'Escape' && small.matches && panel.classList.contains('open')) expand(false);
         else if (e.key === 'Escape') location.assign('/');
     });
     addEventListener('keyup', e => { if (keys.delete(e.code)) steer(); });

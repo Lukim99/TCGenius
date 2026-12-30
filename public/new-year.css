@@ -28,14 +28,14 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 #exit, #status, #sit { position: fixed; z-index: 2; }
 #exit, #sit, #chat button { color: var(--gold); }
 #exit, #sit svg { background: url('/static/assets/new-year/compass.svg') center / 100% 100% no-repeat; }
-#exit, #sit { filter: drop-shadow(0 3px 6px #02061299); transition: filter .2s; }
-#exit:hover, #sit:hover:not(:disabled) { filter: drop-shadow(0 0 9px #ffd88f99) brightness(1.18); }
+#exit, #sit { transition: filter .2s; }
+#exit:hover, #sit:hover:not(:disabled) { filter: brightness(1.18); }
 #exit:active, #sit:active:not(:disabled) { filter: brightness(.85); }
 #exit { top: calc(var(--top) - 6px); left: calc(var(--side) - 6px); width: var(--medal); height: var(--medal); }
 #exit svg { width: 40%; height: 40%; }
 #sit { bottom: calc(var(--bottom) - 4px); right: calc(var(--side) - 6px); flex-direction: column; min-width: var(--medal); }
 #sit svg { width: var(--medal); height: var(--medal); padding: calc(var(--medal) * .31); }
-#sit span { margin-top: -3px; line-height: 1.3; color: #fff3d2; text-shadow: 0 0 5px #040a1a, 0 1px 3px #040a1a, 0 0 2px #040a1a; }
+#sit span { margin-top: -3px; line-height: 1.3; color: #fff3d2; }
 #sit:disabled { filter: saturate(.35) opacity(.62); }
 
 /* 물결 명판: 접속 인원과 시각 */
@@ -43,7 +43,6 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
     top: var(--top); right: var(--side); height: 50px; gap: 6px;
     border: solid transparent; border-width: 0 34px;
     border-image: var(--plate) / 0 44px stretch;
-    filter: drop-shadow(0 3px 7px #02061280);
     font-variant-numeric: tabular-nums;
 }
 #status svg { color: var(--gold); width: 20px; }
@@ -68,7 +67,6 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
     position: relative; align-self: end; margin: 0 0 calc(var(--gate) * .188);
     font-size: max(22px, calc(var(--gate) * .055)); line-height: 1.3; letter-spacing: .05em; white-space: nowrap;
     background: var(--foil); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 2px 3px #020612) drop-shadow(0 0 14px #ffc56a66);
 }
 
 #world { touch-action: none; cursor: crosshair; }
@@ -79,7 +77,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 #world::after {
     content: ''; position: absolute; inset: 0;
     pointer-events: none;
-    background: linear-gradient(#10142633, transparent 12%, transparent 80%, #0609148c);
+    background: linear-gradient(#10142633, transparent 12%, transparent 80%, #0609148c),
+        linear-gradient(transparent 45%, rgb(3 11 44 / var(--night, 0)) 65%);
 }
 #chairs button {
     position: absolute; pointer-events: auto; transform: translate(-50%, -100%);
@@ -93,40 +92,102 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 
 /* 채팅 */
 #chat {
-    position: fixed; bottom: var(--bottom); left: var(--side);
-    width: var(--chat); max-width: calc(100% - var(--side) * 2 - 84px);
-    z-index: 2;
+    --row: 21px; --rows: 3; --ink: #060c1a80;
+    position: fixed; z-index: 2; left: var(--side);
+    bottom: max(var(--bottom), calc(var(--keyboard, 0px) + 8px));
+    width: var(--chat);
+    display: flex; flex-direction: column;
+    font-size: 14px; line-height: var(--row);
+    pointer-events: none;
 }
-#chat form {
-    position: relative; width: 100%; height: 50px; gap: 9px;
-    border: solid transparent; border-width: 0 22px 0 20px;
-    border-image: url('/static/assets/new-year/chat.svg') 0 60 0 70 fill / 0 47px 0 55px stretch;
-    filter: drop-shadow(0 3px 7px #02061280); transition: filter .2s;
+#chat:is(.recent, .open, :hover, :focus-within) { --ink: #060c1ac7; }
+#chat, #chat :is(span, button, form, #messages) { transition: background-color .3s; }
+#chat header { display: flex; height: 26px; flex-shrink: 0; }
+#chat header span {
+    display: flex; align-items: center; gap: 5px;
+    margin-right: auto; padding: 0 20px 0 10px; line-height: 26px; font-size: 13px;
+    color: #b9e3d2; background-color: var(--ink);
+    clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 100%, 0 100%);
 }
-#chat form:focus-within { filter: drop-shadow(0 0 8px #ffd48799) brightness(1.12); }
-#chat form > svg { width: 21px; color: var(--gold); flex-shrink: 0; }
-#chat button { width: 42px; height: 42px; flex-shrink: 0; }
+#chat header span svg { width: 17px; height: 17px; stroke: currentColor; fill: none; }
+#chat button { width: 32px; height: 100%; flex-shrink: 0; pointer-events: auto; }
 #chat button:hover { color: #fffbe6; }
-#chat button svg { width: 23px; }
-#chat input { min-width: 0; flex: 1; height: 100%; outline: none; user-select: text; }
-#chat input::placeholder { color: #f1e5d6cc; }
+#chat button:focus-visible { outline-offset: -2px; }
+#chat button svg { width: 16px; height: 16px; }
+#chat header button { background-color: var(--ink); }
+#chat header svg { width: 12px; height: 12px; fill: currentColor; stroke: none; }
+#chat.open [aria-expanded] svg { transform: scaleY(-1); }
+/* 투명 테두리가 여백이 되어 스크롤해도 줄이 중간에서 잘리지 않는다. */
 #messages {
     display: flex; flex-direction: column;
-    max-height: min(23vh, 170px); overflow-y: auto; overscroll-behavior: contain;
-    scrollbar-width: thin; scrollbar-color: #e9c18167 transparent;
-    margin-bottom: 6px; padding: 0 4px;
-    mask-image: linear-gradient(transparent, #000 14px);
-    text-shadow: 0 1px 4px #050813, 0 1px 3px #050813;
-    opacity: 0; transition: opacity .45s; pointer-events: none;
+    max-height: calc(var(--row) * var(--rows) + 10px);
+    border: solid transparent; border-width: 5px 0; padding: 0 10px;
+    overflow: hidden auto; overscroll-behavior: contain;
+    scrollbar-width: thin; scrollbar-color: transparent transparent;
+    background-color: var(--ink);
 }
-#chat:focus-within #messages:not(:empty), #messages.recent, #messages:hover { opacity: 1; pointer-events: auto; }
-#messages p {
-    margin: 1px 0; padding: 4px 30px 4px 12px; width: fit-content; max-width: 100%; overflow-wrap: anywhere;
-    font-size: 14px; line-height: 1.5;
-    background: linear-gradient(90deg, #e8bd76 2px, #071128d9 2px, #071128a6 calc(100% - 46px), transparent);
+#chat:not(.open) #messages:empty { height: 0; border: 0; }
+/* 쉬는 동안에는 채팅창 아래의 바닥을 눌러 이동할 수 있다. */
+#chat:is(.recent, .open, :hover, :focus-within) #messages { pointer-events: auto; scrollbar-color: #d8caa566 transparent; }
+#messages p { flex-shrink: 0; margin: 0; overflow-wrap: anywhere; color: #eef1ec; opacity: .8; transition: opacity .3s; }
+#messages p:first-child { margin-top: auto; }
+#chat:is(.recent, .open, :hover, :focus-within) p { opacity: 1; }
+#messages b { color: #9ccdf0; }
+#messages .own b { color: var(--gold); }
+#chat form {
+    height: 32px; flex-shrink: 0; padding-left: 10px; pointer-events: auto;
+    background: linear-gradient(#0000004d, #0000004d) var(--ink);
 }
-#messages p:first-child { margin-top: 13px; }
-#messages b { margin-right: 8px; color: var(--gold); }
+#chat form:focus-within { background-color: #060c1af2; }
+#chat input { min-width: 0; flex: 1; height: 100%; outline: none; user-select: text; caret-color: var(--gold); }
+#chat input::placeholder { color: #dfe3dfa6; }
+@media (pointer: coarse) { #chat input { font-size: 16px; } }
+@media (min-height: 720px) { #chat { --rows: 5; } }
+@media (min-height: 880px) { #chat { --rows: 7; } }
+#chat.open { --rows: 14; }
+#chat.open #messages { height: calc(var(--row) * var(--rows) + 10px); }
+
+/* 모바일: 최근 두 줄을 누르면 펼쳐진다. new-year.js의 small과 같은 조건이다. */
+@media (max-width: 660px), (max-height: 520px) {
+    #chat:not(.open) {
+        --row: 20px;
+        flex-direction: row; align-items: center; height: 48px;
+        max-width: calc(100% - var(--side) * 2 - 70px);
+        font-size: 13px; background-color: var(--ink);
+    }
+    #chat:not(.open) :is(span, button, #messages) { background-color: transparent; }
+    #chat:not(.open) span { padding-right: 9px; clip-path: none; }
+    #chat:not(.open):has(#messages p) span { font-size: 0; gap: 0; }
+    #chat:not(.open) header span svg { width: 21px; height: 21px; }
+    #chat:not(.open) header button[aria-expanded] { position: absolute; z-index: 1; inset: 0; width: 100%; justify-content: flex-end; padding-right: 10px; }
+    #chat:not(.open) #messages { pointer-events: none; flex: 1; min-width: 0; max-height: 40px; border: 0; padding: 0 30px 0 0; overflow: hidden; }
+    #chat:not(.open) p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #chat:not(.open):not(:has(input:focus)) form { display: none; }
+
+    #chat.open {
+        --row: 22px; --ink: #060c1ad9;
+        container: chat / size;
+        top: calc(var(--top) + var(--medal) + var(--pan, 0px));
+        width: min(340px, 44%); font-size: 15px;
+    }
+    body:has(#pray:not([hidden])) #chat.open { width: min(var(--chat), calc(50% - var(--side) - 118px)); }
+    #chat.open header { height: 40px; }
+    #chat.open header span { padding: 0 24px 0 12px; line-height: 40px; font-size: 14px; }
+    #chat.open button { width: 44px; }
+    #chat.open #messages { flex: 1; min-height: 0; height: auto; max-height: none; padding: 0 12px; }
+    #chat.open form { height: 44px; padding-left: 12px; }
+    @container chat (max-height: 150px) { #chat.open header { display: none; } }
+}
+/* 세로 화면에서는 캐릭터와 키보드 위의 하늘 쪽에 펼친다. */
+@media (max-width: 660px) and (max-aspect-ratio: 4/3) {
+    #chat { width: 100%; }
+    #chat.open, body:has(#pray:not([hidden])) #chat.open {
+        top: calc(var(--top) + var(--medal) + var(--pan, 0px)); right: var(--side); bottom: auto;
+        width: auto; max-height: calc(44% - var(--top) - var(--medal));
+        container-type: normal;
+    }
+    #chat.open #messages { flex: 0 1 auto; }
+}
 
 #notice {
     position: fixed; z-index: 4; left: 0; right: 0; margin: 0 auto; bottom: calc(var(--bottom) + 122px);
@@ -135,7 +196,6 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
     background: linear-gradient(90deg, transparent, #f0c67e 50%, transparent) top / 100% 1px no-repeat,
         linear-gradient(90deg, transparent, #f0c67e 50%, transparent) bottom / 100% 1px no-repeat,
         linear-gradient(90deg, transparent, #071229eb 22% 78%, transparent);
-    text-shadow: 0 1px 3px #040a1a;
     pointer-events: none;
 }
 #notice:empty { display: none; }
@@ -148,22 +208,17 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
     width: var(--w); height: calc(var(--w) * .3); padding-bottom: calc(var(--w) * .017);
     gap: calc(var(--w) * .024); white-space: nowrap;
     font-size: calc(var(--w) * .066); font-weight: bold; color: #fff8df;
-    text-shadow: 0 2px 3px #041027, 0 0 12px #041027;
     transition: filter .2s;
 }
-#pray::before, #pray::after { content: ''; position: absolute; pointer-events: none; }
-#pray::before {
-    z-index: -2; inset: -34% -6%;
-    background: radial-gradient(closest-side, #ffd98a99, #ff9f4d40 52%, transparent);
-    animation: glow 1.9s ease-in-out infinite alternate;
+#pray::after {
+    content: ''; position: absolute; pointer-events: none; z-index: -1; inset: 0;
+    background: url('/static/assets/new-year/pray.svg') center / 100% 100% no-repeat;
 }
-#pray::after { z-index: -1; inset: 0; background: url('/static/assets/new-year/pray.svg') center / 100% 100% no-repeat; }
 #pray img { position: absolute; left: 45%; top: calc(var(--w) * -.03); width: 10%; }
 #pray time { display: flex; align-items: center; color: var(--gold); font-size: .84em; font-variant-numeric: tabular-nums; }
 #pray time::before { content: ''; width: .42em; height: .8em; margin-right: .6em; background: currentColor; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
 #pray:hover { filter: brightness(1.18); }
 #pray:active, #pray:disabled { filter: brightness(.86); }
-@keyframes glow { from { opacity: .45; } }
 
 /* 바다 위에 펼쳐지는 보상 */
 #reward {
@@ -176,12 +231,11 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 #reward[open] { display: grid; grid-template-columns: 100%; align-content: safe end; justify-items: center; }
 #reward::backdrop { background: #040b1c40; }
 body:has(#reward[open]) :is(#exit,#chat,#sit,#status) { visibility: hidden; }
-.crest { width: clamp(58px, 10vh, 92px); height: auto; filter: drop-shadow(0 0 14px #ffca7a80); }
+.crest { width: clamp(58px, 10vh, 92px); height: auto; }
 #reward h2 {
     display: flex; align-items: center; justify-content: center; gap: 16px;
     margin: 2px 0 2.4vh; font-size: clamp(25px, min(5vh, 8.6vw), 42px); line-height: 1.25; white-space: nowrap;
     background: var(--foil); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 2px 4px #020612);
 }
 #reward h2::before, #reward h2::after {
     content: ''; width: clamp(52px, 16vw, 180px); aspect-ratio: 180 / 28;
@@ -210,24 +264,24 @@ body:has(#reward[open]) :is(#exit,#chat,#sit,#status) { visibility: hidden; }
 #gifts figure:nth-child(4) { grid-column: 2; margin-bottom: 3.5vh; }
 #gifts figure:nth-child(5) { grid-column: 5; margin-bottom: 3.5vh; }
 #gifts figure:nth-child(6) { grid-column: 6; margin-bottom: 11vh; }
-#gifts img { height: var(--art); max-width: 100%; object-fit: contain; filter: drop-shadow(0 5px 9px #020614b3); }
+#gifts img { height: var(--art); max-width: 100%; object-fit: contain; }
 #gifts figcaption {
     margin-top: calc(var(--art) * .32); padding: 0 4px;
-    color: #fcf5e9; font-size: 16px; word-break: keep-all; line-height: 1.35; text-shadow: 0 1px 4px #030817;
+    color: #fcf5e9; font-size: 16px; word-break: keep-all; line-height: 1.35;
 }
 #gifts b { display: block; color: var(--gold); font-size: 1.12em; }
 #gifts .card { --art: min(29vh, 236px); --ring: .98; --rest: .85; }
-#gifts .card img { width: calc(var(--art) * .75); filter: drop-shadow(0 0 13px #ffd28b80); }
-#gifts .card:nth-child(2) img { filter: drop-shadow(0 0 13px #b9a6ff8c); }
+#gifts .card img { width: calc(var(--art) * .75); }
+
 #gifts .card figcaption { margin-top: calc(var(--art) * .17); font-size: 18px; }
 #reward button {
     height: 54px; margin-top: 2.4vh; min-width: 190px;
     border: solid transparent; border-width: 0 47px;
     border-image: var(--plate) / 0 47px stretch;
-    font-size: 19px; font-weight: bold; color: #fff3cf; text-shadow: 0 1px 3px #040a1a;
-    filter: drop-shadow(0 0 9px #ffd28473); transition: filter .2s;
+    font-size: 19px; font-weight: bold; color: #fff3cf;
+    transition: filter .2s;
 }
-#reward button:hover { filter: drop-shadow(0 0 13px #ffdc99b3) brightness(1.25); }
+#reward button:hover { filter: brightness(1.25); }
 /* 별빛이 닿는 중심이 어긋나지 않게 제자리에서 밝아진다. */
 @keyframes reveal { 0% { opacity: 0; scale: .72; filter: brightness(3); } 55% { opacity: 1; } 100% { opacity: 1; scale: 1; filter: brightness(1); } }
 
@@ -251,20 +305,13 @@ body:has(#reward[open]) :is(#exit,#chat,#sit,#status) { visibility: hidden; }
     #status { height: 46px; border-width: 0 26px; border-image-width: 0 40px; font-size: 15px; }
     #pray { --w: min(266px, 68vw); left: 0; right: 0; bottom: calc(var(--bottom) + 52px); }
     #notice { bottom: calc(var(--bottom) + 196px); }
-    body:has(#pray:not([hidden])) #messages { margin-bottom: 96px; }
     #sit span { font-size: 14px; }
-    #chat { max-width: calc(100% - var(--side) * 2 - 70px); }
-    #chat:focus-within { max-width: none; width: calc(100% - var(--side) * 2); z-index: 3; }
-    #chat form { gap: 6px; }
     #reward h2 { gap: 9px; }
 }
 @media (max-height: 520px) {
     :root { --top: max(8px, env(safe-area-inset-top)); --bottom: max(8px, env(safe-area-inset-bottom)); --medal: 52px; }
     #status { height: 40px; border-width: 0 24px; border-image-width: 0 35px; font-size: 14px; }
     #sit span { font-size: 13px; }
-    #chat form { height: 42px; border-image-width: 0 39px 0 46px; }
-    #chat button { width: 36px; height: 36px; }
-    #messages { max-height: 26vh; }
     #notice { bottom: calc(var(--bottom) + 84px); padding-block: 7px; font-size: 14px; }
     #locked { --gate: min(96vw, 98vh); }
     .crest { display: none; }
@@ -289,7 +336,15 @@ body:has(#reward[open]) :is(#exit,#chat,#sit,#status) { visibility: hidden; }
 @media (max-width: 660px) and (max-height: 520px) {
     #pray { --w: 220px; bottom: calc(var(--bottom) + 66px); }
     #notice { bottom: calc(var(--bottom) + 138px); }
-    body:has(#pray:not([hidden])) #messages { margin-bottom: 96px; }
+}
+@media (max-width: 660px) and (max-height: 520px) and (aspect-ratio > 4/3) {
+    :root { --chat: min(36vw, 218px); }
+    body:has(#pray:not([hidden])) #chat.open { width: var(--chat); }
+    #pray {
+        --w: min(222px, calc(100vw - var(--side) * 2 - var(--chat) - 74px));
+        left: calc(var(--side) + var(--chat) + 4px); right: calc(var(--side) + 60px);
+        bottom: var(--bottom);
+    }
 }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }

@@ -11,19 +11,12 @@ frames.forEach((row, i) => row.forEach((name, j) => {
 const seated = new Image(), chair = new Image();
 seated.src = '/static/assets/new-year/seated.webp';
 chair.src = '/static/assets/new-year/chair.webp';
-const sprites = new Map();
 
-// 캐릭터별 4×2 보행 원화. 좌우 한 주기는 키의 약 82%를 전진한다.
-const walks = new Map();
-export function loadSprite(url, character) {
-    if (sprites.has(url)) return sprites.get(url);
-    if (backs.has(character) && !walks.has(character)) {
-        const walk = new Image();
-        walk.src = '/static/assets/new-year/walk/' + encodeURIComponent(character) + '.webp';
-        walks.set(character, walk);
-    }
-    const sprite = { walk: walks.get(character) };
-    sprites.set(url, sprite);
+// 외형별 8×4 보행 원화. 같은 외형은 접속 중인 캐릭터끼리 공유한다.
+export function loadSprite(url, walkUrl) {
+    const walk = new Image();
+    walk.src = walkUrl;
+    const sprite = { walk };
     const image = new Image();
     image.onload = () => {
         const bitmap = document.createElement('canvas');
@@ -53,9 +46,9 @@ export function drawActor(ctx, p, size, time, reduced) {
         // 한 장을 보여 주는 동안 발이 부두 위에 그대로 남도록 남은 이동량을 뺀다.
         ctx.translate(-p.remainderX, -p.remainderY);
         ctx.scale(p.facing, 1);
-        const ratio = size / 370;
-        ctx.drawImage(walk, (p.step % 4) * 320, (p.step >> 2) * 384, 320, 384,
-            -160 * ratio, -378 * ratio, 320 * ratio, 384 * ratio);
+        const ratio = size / 238;
+        ctx.drawImage(walk, (p.step % 8) * 192, (p.step >> 3) * 256, 192, 256,
+            -96 * ratio, -248 * ratio, 192 * ratio, 256 * ratio);
     } else if (bitmap && height > 0) {
         const breath = reduced ? 0 : Math.sin(time * .0026 + p.id) * size * .005;
         const width = bitmap.width * size / height;

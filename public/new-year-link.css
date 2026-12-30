@@ -31,7 +31,6 @@
     border: solid transparent;
     border-width: 0 calc(var(--h) * 1.25);
     border-image: url('/static/assets/new-year/banner.svg') 0 150 fill / 0 calc(var(--h) * 1.25) stretch;
-    filter: drop-shadow(0 3px 9px #02061199);
 }
 .new-year-link span {
     font: 700 calc(var(--h) * .42)/1.15 'NEXON Warhaven', sans-serif;
@@ -41,13 +40,11 @@
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 2px 3px #030817);
 }
 .new-year-link img {
     width: auto;
     height: calc(var(--h) * .89);
     margin-top: calc(var(--h) * -.05);
-    filter: drop-shadow(0 3px 7px #020614);
     transition: transform .6s cubic-bezier(.2,.7,.2,1);
 }
 .new-year-link svg {
@@ -57,7 +54,6 @@
     height: auto;
     fill: currentColor;
     stroke: none;
-    filter: drop-shadow(0 0 5px #ffd58c80);
     transition: transform .4s cubic-bezier(.2,.7,.2,1);
 }
 .new-year-link:is(:focus-visible,:hover)::before {

@@ -3,6 +3,9 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const { appearance } = require('../new_year');
 const lab = require('../scripts/paradise-lab/sandbox');
 const { eventTicketName } = require('../midnight_post');
 const { rpg } = lab;
@@ -32,25 +35,48 @@ before(async () => {
 });
 after(() => lab.close());
 
+test('보행은 능력치 아바타와 무관하게 현재 착용 외형을 따르고 모든 전신은 32프레임이다', () => {
+    const dir = path.join(__dirname, '../public/assets/new-year/walk');
+    const sheets = fs.readdirSync(dir).filter(file => file.endsWith('.webp'));
+    const sprite = card => card.name;
+    const counts = { 기본: 0, 전직: 0, 각성: 0, 광폭: 0, 아바타: 0 };
+    for (const file of sheets) {
+        const [name, key] = path.basename(file, '.webp').split('__');
+        const type = !key ? '기본' : ['전직', '각성', '광폭'].includes(key) ? key : '아바타';
+        counts[type]++;
+        const card = type === '아바타' ? { type: '전직', skin: key } : { type: key || '일반', statSkin: '수영장 파티' };
+        const { walk } = appearance(card, name, sprite);
+        assert.equal(decodeURIComponent(walk), '/static/assets/new-year/walk/' + file + '?v=32');
+        const data = fs.readFileSync(path.join(dir, file));
+        assert.equal(data.toString('ascii', 8, 16), 'WEBPVP8X', file);
+        assert.equal(data.readUIntLE(24, 3) + 1, 8 * 192, file);
+        assert.equal(data.readUIntLE(27, 3) + 1, 4 * 256, file);
+    }
+    assert.deepEqual(counts, { 기본: 18, 전직: 18, 각성: 4, 광폭: 18, 아바타: 80 });
+    const santa = appearance({ skin: '고급 산타' }, '딜러장', sprite);
+    assert.equal(santa.image, '/static/assets/new-year/santa.webp');
+    assert.ok(fs.existsSync(path.join(dir, '../santa.webp')));
+});
+
 test('걸음은 누적 이동 거리로 결정되며 같은 원화가 보일 때는 발이 바닥에 고정된다', async () => {
     const { advanceWalk } = await import('../public/new-year-walk.mjs');
     const start = { x: 100, y: 110, px: 100, py: 110, toX: 508, toY: 110, at: 0, until: 2000, facing: 1 };
     const p = { ...start };
     const frames = new Set();
-    for (let ms = 0; ms < 800; ms += 100) {
+    for (let ms = 0; ms < 800; ms += 25) {
         advanceWalk(p, ms, 1, 1, 200);
         frames.add(p.step);
         const foot = p.px - p.remainderX;
-        advanceWalk(p, ms + 30, 1, 1, 200);
+        advanceWalk(p, ms + 5, 1, 1, 200);
         assert.ok(Math.abs(foot - (p.px - p.remainderX)) < .001);
     }
-    assert.equal(frames.size, 8);
+    assert.equal(frames.size, 32);
     const late = { ...start };
-    advanceWalk(late, 730, 1, 1, 200);
+    advanceWalk(late, 780, 1, 1, 200);
     assert.equal(late.step, p.step);
     assert.ok(Math.abs(late.remainderX - p.remainderX) < .001);
-    Object.assign(p, { x: p.px, toX: 90, at: 730, until: 1510, facing: -1, seat: 0 });
-    advanceWalk(p, 760, 1, 1, 200);
+    Object.assign(p, { x: p.px, toX: 90, at: 780, until: 1510, facing: -1, seat: 0 });
+    advanceWalk(p, 785, 1, 1, 200);
     assert.equal(p.heading, -1);
     assert.ok(p.remainderX < 0);
     advanceWalk(p, 1510, 1, 1, 200);
@@ -100,7 +126,9 @@ test('두 계정이 같은 의자를 선점할 수 없고, 채팅과 이동은 �
     const read = async () => JSON.parse((await reader.read()).value.split('\n')[0].slice(6));
     const state = await read();
     assert.equal(state.players.length, 2);
-    assert.equal(state.players.find(p => p.id === state.me).character, '뭔마');
+    const current = state.players.find(p => p.id === state.me);
+    assert.equal(current.character, '뭔마');
+    assert.equal(decodeURIComponent(current.walk), '/static/assets/new-year/walk/뭔마.webp?v=32');
     const act = (data, session) => request('/api/new-year/action', data, session);
     const sit = { action: 'sit', seat: 0 };
     assert.equal((await act(sit)).status, 200);

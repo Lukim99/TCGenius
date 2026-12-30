@@ -1,6 +1,9 @@
 'use strict';
 
 const { eventTicketName } = require('./midnight_post');
+const { readdirSync } = require('node:fs');
+const { join } = require('node:path');
+const walkSheets = new Set(readdirSync(join(__dirname, 'public/assets/new-year/walk')));
 const midnight = Date.parse('2027-01-01T00:00:00+09:00');
 const open = midnight - 30 * 60000;
 const end = midnight + 86400000;
@@ -42,11 +45,15 @@ function page(locked, now, claimed = false) {
       </svg><span id="online">–</span><time id="clock"></time>
     </div>
     <section id="chat" aria-label="바다 채팅">
+      <header>
+        <span><svg viewBox="0 0 24 20" aria-hidden="true"><path d="M4 2h14l3 3v7l-3 3h-7l-5 4v-4H4l-3-3V5Z"/><path fill="currentColor" stroke="none" d="m11 4 1.4 3.2L17 8.5l-4.6 1.2L11 13l-1.4-3.3L5 8.5l4.6-1.3Z"/></svg>일반</span>
+        <button type="button" aria-label="최근 채팅으로" hidden><svg viewBox="0 0 16 16"><path d="M3 3h10L8 9ZM3 11h10v2H3Z"/></svg></button>
+        <button type="button" aria-label="채팅 펼치기" aria-expanded="false" aria-controls="messages"><svg viewBox="0 0 16 16"><path d="m3 11 5-6 5 6Z"/></svg></button>
+      </header>
       <div id="messages" role="log"></div>
       <form autocomplete="off">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c6 0 10 3.500 10 8s-4 8-10 8q-2 0-4-.6L3 21l1.500-4.500Q2 14.300 2 11c0-4.500 4-8 10-8ZM6.500 12q1.900-2.600 3.700 0t3.700 0 3.700 0"/></svg>
-        <input aria-label="채팅" placeholder="채팅" maxlength="100" enterkeyhint="send">
-        <button aria-label="전송"><svg viewBox="0 0 24 24"><path d="m3 11 18-8-7 18-3-7-8-3Zm8 3L21 3"/></svg></button>
+        <input aria-label="채팅" placeholder="Enter로 대화" maxlength="100" enterkeyhint="send">
+        <button aria-label="전송"><svg viewBox="0 0 16 16"><path d="M13 3v6H3m3.500-3.500L3 9l3.500 3.500"/></svg></button>
       </form>
     </section>
     <button id="sit" disabled><svg viewBox="0 0 26 26"><path d="M5 14V5Q5 3 7 3h12q2 0 2 2v9M4 14h18v4H4zM6 18v5m14-5v5M5 9h16"/></svg><span>앉기</span></button>
@@ -64,6 +71,18 @@ function page(locked, now, claimed = false) {
 function position(p, now) {
     const t = p.until > p.at ? Math.min(1, (now - p.at) / (p.until - p.at)) : 1;
     return { x: p.x + (p.toX - p.x) * t, y: p.y + (p.toY - p.y) * t };
+}
+
+function appearance(card, name, sprite) {
+    const look = name + '__' + (card.skinKey || card.skin || card.type);
+    const sheet = walkSheets.has(look + '.webp') ? look : name;
+    // 기존 4×2 파일의 하루 캐시를 8×4로 잘라 그리지 않도록 주소를 구분한다.
+    const walk = '/static/assets/new-year/walk/' + encodeURIComponent(sheet) + '.webp?v=32';
+    // 필드용 고급 산타는 얼굴만 있어 신년 화면에서 별도로 그린 전신을 쓴다.
+    const image = look === '딜러장__고급 산타'
+        ? '/static/assets/new-year/santa.webp'
+        : sprite({ ...card, name });
+    return { image, walk };
 }
 
 function register(server, { rpg, requireUser, serializeItemUse, getItemIconUrl, getCardImageUrl, sprite, cards, assetsReady }) {
@@ -113,12 +132,12 @@ function register(server, { rpg, requireUser, serializeItemUse, getItemIconUrl, 
         if (!player) {
             const card = user.main_card;
             const name = cards()[card.id]?.name;
-            const image = sprite({ ...card, name, skinKey: rpg.getCardFashion(card)?.key });
+            const { image, walk } = appearance({ ...card, skinKey: rpg.getCardFashion(card)?.key }, name, sprite);
             const occupied = Array.from(room.values(), p => position(p.state, now));
             const x = [600, 455, 745, 280, 920, 120, 1080].find(place =>
                 occupied.every(other => Math.abs(place - other.x) > 115)) ?? 100 + Math.round(Math.random() * 1000);
             const y = room.size ? 85 + Math.round(Math.random() * 65) : 110;
-            player = { clients: new Set(), state: { id: ++serial, name: user.name, image, character: name,
+            player = { clients: new Set(), state: { id: ++serial, name: user.name, image, walk, character: name,
                 x, y, toX: x, toY: y, at: now, until: now, facing: 1, seat: null } };
             room.set(user.id, player);
             broadcast({ join: player.state });
@@ -231,4 +250,4 @@ function register(server, { rpg, requireUser, serializeItemUse, getItemIconUrl, 
     }));
 }
 
-module.exports = { register, homeLink };
+module.exports = { register, homeLink, appearance };

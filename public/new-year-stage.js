@@ -44,7 +44,15 @@ export function createStage(now, midnight, action) {
 
     function update(data) {
         function join(state) {
-            players.set(state.id, { ...state, sprite: loadSprite(state.image, state.character), px: state.x, py: state.y });
+            let sprite;
+            for (const other of players.values()) {
+                if (state.image === other.image && state.walk === other.walk) {
+                    sprite = other.sprite;
+                    break;
+                }
+            }
+            sprite ??= loadSprite(state.image, state.walk);
+            players.set(state.id, { ...state, sprite, px: state.x, py: state.y });
         }
         if (data.lantern) sky.release(data.lantern);
         if (!data.players && !data.move && !data.join && !data.leave) return;
@@ -135,6 +143,7 @@ export function createStage(now, midnight, action) {
         ctx.fillStyle = fade; ctx.fillRect(-1, -1, 2, 2); ctx.restore();
     }
 
+    const bubbles = [];
     function label(p, x, y, time) {
         if (x < 0 || x > w) return;
         ctx.save();
@@ -149,7 +158,6 @@ export function createStage(now, midnight, action) {
         ctx.fillStyle = ink;
         ctx.fillRect(x-half, y-12, half*2, 24);
         ctx.fillStyle = own ? '#ffe3a3' : '#fcfbff';
-        ctx.shadowColor = '#040a1a'; ctx.shadowBlur = 3;
         window.NicknameColors.draw(ctx, p.name, () => ctx.fillText(p.name, x, y));
         if (own) {
             ctx.strokeStyle = '#ffda89';
@@ -160,7 +168,6 @@ export function createStage(now, midnight, action) {
             ctx.beginPath(); ctx.moveTo(x-4,y+11); ctx.lineTo(x,y+9); ctx.lineTo(x+4,y+11);
             ctx.lineTo(x,y+16); ctx.fill();
         }
-        ctx.shadowBlur = 0;
         if (time < p.messageUntil) {
             ctx.font = '15px "NEXON Warhaven",sans-serif';
             const lines = [''];
@@ -170,7 +177,15 @@ export function createStage(now, midnight, action) {
             }
             const boxW = Math.max(...lines.map(line => ctx.measureText(line).width)) + 26;
             const boxH = lines.length * 19 + 14;
-            const left = clamp(x - boxW / 2, 5, w - boxW - 5), bottom = y - 21;
+            const left = clamp(x - boxW / 2, 5, w - boxW - 5);
+            let bottom = y - 21;
+            for (const box of bubbles) {
+                if (left < box.right && box.left < left + boxW && box.top < bottom && bottom - boxH < box.bottom) {
+                    bottom = box.top - 8;
+                }
+            }
+            if (bottom < boxH + 6) { ctx.restore(); return; }
+            bubbles.push({ left, right: left + boxW, top: bottom - boxH, bottom });
             ctx.fillStyle = '#fffbecf7';
             ctx.beginPath(); ctx.roundRect(left, bottom - boxH, boxW, boxH, 11); ctx.fill();
             ctx.beginPath(); ctx.moveTo(x - 5, bottom - 1); ctx.lineTo(x + 5, bottom - 1); ctx.lineTo(x, bottom + 5); ctx.fill();
@@ -235,6 +250,7 @@ export function createStage(now, midnight, action) {
             if (p) labels.push([p, x, y - height * .8 - 19]);
         });
         for (const p of actors) if (p.py >= seatY) drawStanding(p);
+        bubbles.length = 0;
         for (const entry of labels) if (entry[0] !== me) label(...entry, time);
         const own = labels.find(entry => entry[0] === me);
         if (own) label(...own, time);

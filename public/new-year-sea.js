@@ -5,7 +5,8 @@ const a = Math.sin(37.7 * rad) * Math.sin(-23 * rad);
 const b = Math.cos(37.7 * rad) * Math.cos(-23 * rad);
 const first = -Math.acos((Math.sin(-50 / 60 * rad) - a) / b);
 function sunrise(seconds) {
-    const angle = first + Math.min(900, Math.max(0, seconds)) * rad / 240;
+    if (seconds <= 0) return 0;
+    const angle = first + Math.min(900, seconds) * rad / 240;
     const altitude = Math.asin(a + b * Math.cos(angle)) / rad;
     return Math.max(0, (altitude * 60 + 50) / 32);
 }
@@ -37,16 +38,16 @@ void main() {
     vec3 col = mix(base, sky, .14 + .45*crest);
     col = mix(col,vec3(.018,.094,.204), .32*z + max(0.,-slope)*.75);
     col += vec3(.21,.25,.31)*slope * smoothstep(0.,.16,z);
-    col *= mix(vec3(.28,.40,.66), vec3(1.02,1.,1.),light);
+    col *= mix(vec3(.11,.24,.47), vec3(1.02,1.,1.),light);
     float offset = (x - .5 + (chop.y*.16+swell.y*.14)*d);
     float glow = exp(-abs(offset)*10.);
     float trail = exp(-abs(offset)*32./(.36+z)) * (.9 + wind*.35);
     float glint = smoothstep(.21,.38, slope + chop.y*.26 + .16*trail);
     col += vec3(1.,.53,.2) * (.12*glow+.38*trail) * sun;
-    col += vec3(1.,.87,.6) * glint * (2.5*trail + .17*glow + .025) * (.24+sun);
+    col += vec3(1.,.87,.6) * glint * (2.5*trail + .17*glow + .025) * (.025+.18*light+sun);
     col += vec3(.75,.64,.48)*smoothstep(.48,.61,wind+chop.x*.44)*light;
     vec3 edge = texture2D(coast,vec2(x,.885+z*.19)).rgb;
-    edge = mix(edge, vec3(.09,.16,.34), (1.-light)*.45);
+    edge *= mix(vec3(.11,.22,.46), vec3(1.),light);
     col = mix(edge, col, smoothstep(.0,.095,z));
     gl_FragColor = vec4(col,1.);
 }`;
@@ -109,7 +110,7 @@ function simpleOcean(canvas, image) {
             ctx.fillStyle = 'rgba(255,224,145,' + sun * Math.max(.04, wave * .38) + ')';
             ctx.fillRect(w * (.5 + depth * Math.sin(i) * .09), i, w * wave * .06, 1);
         }
-        ctx.fillStyle = 'rgba(6,19,55,' + (.66 * (1 - light)) + ')';
+        ctx.fillStyle = 'rgba(1,9,34,' + (.84 * (1 - light)) + ')';
         ctx.fillRect(0, 0, w, h);
     };
 }
@@ -158,23 +159,25 @@ export function createSea(sky, water, midnight, reduced) {
     function draw(now, time) {
         if (!paint) return;
         const seconds = (now - midnight) / 1000;
-        const light = .12 + .88 * clamp((seconds + 650) / 950);
+        // 첫 햇살이 닿기 전에는 하늘과 수면 모두 한밤의 조도를 유지한다.
+        const dawn = clamp(seconds / 210);
+        const light = dawn * (2 - dawn);
         const rise = sunrise(seconds);
         const sun = clamp(rise * 2);
-        if (now - lastSky >= 1000 || lastSky < 0) {
+        if (now - lastSky >= 1000 || lastSky < 0 || (lastSky < midnight && now >= midnight)) {
             lastSky = now;
             const W = sky.width, H = sky.height;
             const sh = image.height * .885;
             const height = Math.min(sh, image.width * crop * H / W * 1.15);
             ctx.drawImage(image, image.width * (1 - crop) / 2, sh - height, image.width * crop, height, 0, 0, W, H);
             const tint = ctx.createLinearGradient(0, 0, 0, H);
-            tint.addColorStop(0, '#030e32ed');
-            tint.addColorStop(.7, '#122458a8');
-            tint.addColorStop(1, '#18285673');
+            tint.addColorStop(0, '#010620eb');
+            tint.addColorStop(.66, '#061336d1');
+            tint.addColorStop(1, '#0c2054de');
             ctx.globalAlpha = 1 - light;
             ctx.fillStyle = tint;
             ctx.fillRect(0, 0, W, H);
-            ctx.fillStyle = '#effaff';
+            ctx.fillStyle = '#d5e6ffbf';
             for (const [x, y, r] of stars) {
                 ctx.beginPath(); ctx.arc(x * W, y * H, r, 0, Math.PI * 2); ctx.fill();
             }
@@ -186,6 +189,7 @@ export function createSea(sky, water, midnight, reduced) {
                 const y = H * .981 + R - travel * 2 * R;
                 ctx.save();
                 ctx.beginPath(); ctx.rect(0, 0, W, H * .981); ctx.clip();
+                ctx.globalAlpha = Math.min(1, seconds / 45);
                 const glow = ctx.createRadialGradient(W/2, y, 0, W/2, y, R * 5.5);
                 glow.addColorStop(0, '#ffffdd');
                 glow.addColorStop(.22, '#ffcc5596');
@@ -193,11 +197,13 @@ export function createSea(sky, water, midnight, reduced) {
                 glow.addColorStop(1, '#ff814500');
                 ctx.fillStyle = glow;
                 ctx.fillRect(0, 0, W, H);
-                ctx.fillStyle = '#ffffe2'; ctx.shadowColor = '#ffea8c'; ctx.shadowBlur = R * .44;
+                ctx.globalAlpha = 1;
+                ctx.fillStyle = '#ffffe2';
                 ctx.beginPath(); ctx.arc(W / 2, y, R, 0, Math.PI * 2); ctx.fill();
                 ctx.restore();
             }
-            document.getElementById('pier').style.filter = 'brightness(' + (.64 + light * .36) + ')';
+            document.getElementById('pier').style.filter = 'brightness(' + (.43 + light * .57) + ')';
+            document.getElementById('world').style.setProperty('--night', (1 - light) * .22);
         }
         if (lastWater < 0 || time - lastWater > (reduced ? 1000 : quality < .8 || !glActive ? 62 : 32)) {
             paint(reduced ? 0 : time / 1000, light, sun, crop);

@@ -2,7 +2,11 @@
 
 하늘과 부두, 의자, 앉은 뒷모습은 내장 ImageGen으로 제작했다. `sun.svg`와 조작 아이콘은 직접 그렸다. 넥슨 워헤이븐은 [기존 게임 글꼴](../fonts/warhaven/LICENSE.txt)을 사용한다.
 
-서 있을 때는 선택한 외형의 운영 전신을 표시한다. 걸을 때는 `walk/`에 있는 캐릭터별 기본 복장 원화 8장을 이동 거리에 맞춰 재생한다. `seated.webp`는 기본 전신 18명을 참고한 뒷모습으로 각 행을 왼쪽부터 다음 순서로 읽는다.
+서 있을 때는 선택한 외형의 운영 전신을 표시한다. 고급 산타 딜러장의 운영 이미지는 상반신만 있어 신년 전용 전신 `santa.webp`를 그렸다. 보행은 `walk/`의 138가지 외형을 사용한다. 기본 18종과 운영 아바타 80종, 전직 18종, 각성 4종, 광폭 18종이다. 같은 이름이라도 캐릭터별로 구분한다. 장착한 외형을 따르며 능력치 전용 아바타는 무시한다.
+
+기본 복장 외에는 걷는 동안 큰 소품을 내려놓고 팔과 옷자락이 자유롭게 움직이도록 전신을 새로 그렸다. 옆모습과 정면 삽화 사이에 세부 묘사 차이가 있을 수 있다. 여덟 자세의 상체 중심과 발바닥을 맞추고, 발이 교차하는 구간은 보폭을 보정했다. [RIFE ncnn Vulkan](https://github.com/nihui/rife-ncnn-vulkan/releases/tag/20221029)의 v4.6 모델에 밝기와 투명도, 색차를 넣어 마지막 자세에서 첫 자세로 돌아오는 구간까지 원화 사이마다 세 장을 보간했다. 각 WebP는 192×256 크기 32장을 8열 4행에 담는다. 기기에서는 이동 거리에 맞는 한 칸만 그린다.
+
+`seated.webp`는 기본 전신 18명을 참고한 뒷모습으로 각 행을 왼쪽부터 다음 순서로 읽는다.
 
 - 글렌첵, 딜러장, 마쉐비, 뭔마, 빵귤, 안성재
 - 에휴에요, 오버라이드, 워뇨띠, 이익태, 일레이나, 일리온
@@ -93,5 +97,146 @@ Production 2D game animation sprite atlas, landscape 1.4:1. TWO references: imag
 ```text
 Edit my transparent walking sprite atlas. Precise local repair ONLY, with all 8 poses and their spacing, rendering, anatomy, black jacket and outfit, microphone and appearance kept exactly unchanged. In the TOP ROW FOURTH CELL (top right man), there is a small erroneous black gloved hand and fingers dangling from UNDER THE REAR HEM OF HIS JACKET, at his rear hip just behind his buttock on the left, below the triangular tip of the jacket. Erase the extra fingers and glove behind the leg, restore the lower hem to clean black cloth and transparent empty space behind his back trouser leg. Only TWO gloved hands per character: his far one holding a microphone at chest height, and the near hand that swings with his stride. Preserve all the correct hands. Maintain exactly 4 columns by 2 rows, original scale and spatial alignment, same 1.4:1 frame, blank transparent background. No ground or shadows or labels.
 ```
+
+</details>
+
+<details>
+<summary>아바타, 전직, 각성, 광폭 보행과 고급 산타 원화 생성 프롬프트</summary>
+
+내장 ImageGen에 8열 4행 자세 도안과 네 명의 외형을 차례로 전달했다. 아래 공통 지시문에 각 묶음의 의상 지시문을 이었다.
+
+> Use case: animation game sprites. One wide 1.4:1 transparent production sprite atlas. REFERENCE 1 is the exact grid and body poses to trace; reference 2 shows four designs from my game left to right. Replace each blue mannequin in reference 1 exactly in place with a detailed painterly Korean fantasy RPG full body side view of the matching design. Strict FOUR horizontal ROWS each containing exactly EIGHT evenly spaced frames of that one character walking to the RIGHT. Row 1 = leftmost design, row 2 = second design, row 3 = third design, row 4 = fourth design. 32 complete characters total, keep all their feet and heads inside their own cells, no overlap. True walk cycle in each row: near foot contact forward, recoil, passing pose, lift rear knee, opposite leg forward contact, down, passing pose, lift near knee. Follow the different blue skeleton poses closely. Dark limbs are near and light limbs are far. Two arms and two legs per figure. Consistent outfits, shoes, hair, facial identity, proportions and size, show the alternating leg bends and opposite arm swings. Right profile exactly, no walking towards viewer. Skip bulky handheld props so both arms swing freely. Do not draw the mannequins, the guide or any grid. No text, no numbers, no floor, no shadows. Transparent background.
+
+#### 빵귤 수영장 파티 · 딜러장 수영장 파티 · 흠시원 수영장 파티 · 에휴에요 수영장 파티
+
+> Beach party skins for four adult characters. Swimwear is practical and opaque. First with pale aqua chiffon cover-up, second in yellow and black with trails of ribbon, third in black with sunglasses, fourth a purple haired adult demon sorceress with folded wings and black beach dress. Neutral walk with clothing moving in breeze.
+
+#### 글렌첵 정장 · 진필규 정장 · 마쉐비 치어리더 · 뭔마 범죄도시
+
+> Row 1 = heavier stocky groom, formal black tuxedo and bowtie. Row 2 = black suit and tie with black knee pads. Row 3 = high ponytail, white striped baseball top, navy shorts, white sport shoes. Row 4 = muscular boxer, gray formal suit, brown leather gloves.
+
+#### 오버라이드 백만뷰 · 일레이나 피규어 · 타이란트 도깨비 · 켄시 홍백가합전
+
+> Keep the distinct art styles. 1 red cartoon twin tails hoodie, 2 white hair anime magician white pullover white tights, 3 dark coat and turtleneck with glasses, 4 black formal long coat grey waistcoat messy hair. Hands empty.
+
+#### 제우스 월즈 · 빵귤 고급 수영장 파티 · 딜러장 고급 수영장 파티 · 흠시원 고급 수영장 파티
+
+> 1 man white track jacket black pants, 2 adult woman pale peach summer dress and heeled sandals, 3 adult woman white beach sports outfit with beret leg warmers and ribbons, 4 adult woman green swimming costume brown hair sunglasses barefoot. Functional game reference, neutral gait.
+
+#### 에휴에요 고급 수영장 파티 · 마쉐비 고급 치어리더 · 타이란트 고급 도깨비 · 제우스 고급 월즈
+
+> 1 purple haired adult elven fighter coral sarong and sunglasses, 2 brown ponytail sporty fan white jersey denim shorts white sneakers, 3 man gray high neck sweater, 4 man in white cap and black jacket. Free hands.
+
+#### 뭔마 고급 범죄도시 · 이익태 5강진출 · 빵귤 드레스 · 빵귤 고급 드레스
+
+> 1 bulky man in vivid blue suit, 2 stylized baseball mascot with red cap, 3 bride in flowing ivory gown, 4 princess in blue layered ballgown with sheer veil. For dresses show moving hems, just the foot passing under the cloth each step. Fit detail in the cell. No props.
+
+#### 뭔마 러블리 · 뭔마 고급 러블리 · 글렌첵 나만아니면돼 · 오버라이드 1억뷰
+
+> 1 very strong man pink t shirt, black trousers and light pink sneakers, 2 muscular man with pink eyewear dark blue tee black trousers and black sneakers with pink trim, 3 large man in a white clergy robe with gold trim, 4 red curly pigtails and red white black outfit in anime style.
+
+#### 일레이나 단발 · 진필규 메이저리거 · 켄시 킥백 · 타이란트 오징어게임
+
+> 1 white bobbed hair anime adventurer in black and white with leggings and high boots, 2 baseball player all white uniform and royal blue, 3 man black tracksuit with golden side stripes, 4 man in formal black suit. Free hands.
+
+#### 타이란트 고급 오징어게임 · 마쉐비 아이돌 · 워뇨띠 아이돌 · 키노 아이돌
+
+> 1 man in graphite formal suit; 2 long blonde hair orange-brown flared trousers; 3 woman all white snow costume fur hat with white boots; 4 man in blue hairstyle and wide black suit. Empty hands.
+
+#### 마쉐비 고급 아이돌 · 워뇨띠 고급 아이돌 · 키노 고급 아이돌 · 딜러장 산타
+
+> 1 blonde high ponytail in glittering black stagewear and heels. 2 dark brown long hair black ruffled stagewear black tights and high boots. 3 pink haired dancer in light blue star jacket, baggy jeans and white sneakers. 4 short black bob red santa dress hat white fur and red boots.
+
+#### 딜러장 고급 산타 · 이익태 국가대표 · 안성재 흑백요리사 · 안성재 미쉐린
+
+> First reference is only a portrait: extend to full body for each step, short dark bob, red winter hat with a tiny bow, ivory white Christmas coat dress with white trim, white knee boots, gift girl. Second row baseball player in white black cap and black belt. Third row cook in all black. Fourth row cook in white shirt and black pants. Empty hands.
+
+#### 흠시원 데블스플랜 · 흠시원 고급 데블스플랜 · 빵귤 MZ사원 · 딜러장 체리 바이트
+
+> 1 black pants white blouse and dark apron, 2 all black sweater pants and heels, 3 office employee white blouse pencil skirt staff badge tights heels, 4 white and red festive Santa dress, white elf hood and white fur high boots.
+
+#### 마쉐비 DVA · 뭔마 이터널스 · 일리온 2018 · 워뇨띠 란도랜드2
+
+> 1 female futuristic blue white racing suit with pink accents and brown ponytail. 2 bulky golden plated armor. 3 young man spiky short hair white-grey jacket black skinny jeans and white shoes. 4 young woman pink hoodie and navy baggy pants white shoes. No weapons.
+
+#### 키노 란도랜드2 · 빵귤 [1차]유니크 빵귤 · 뭔마 [1차]유니크 뭔마 · 글렌첵 [1차]유니크 글렌첵
+
+> 1 rose suit and dark sneakers, 2 witch in black dress short brown hair scarlet bow, 3 pirate captain in burgundy and gold frock coat and hat, 4 stocky farmer in brown dungarees and orange shirt.
+
+#### 오버라이드 [1차]유니크 오버라이드 · 일레이나 [1차]유니크 일레이나 · 진필규 [1차]유니크 진필규 · 켄시 [1차]유니크 켄시
+
+> 1 red curly pigtails blue white maid outfit in anime style, 2 long pale blue hair and flowing layered light blue gown in anime style, 3 khaki expedition clothing ranger cap and backpack, 4 red blue diamond print cloak white blouse black pants. Costume and hair stay inside each cell.
+
+#### 제우스 [1차]유니크 제우스 · 타이란트 [1차]유니크 타이란트 · 마쉐비 [1차]유니크 마쉐비 · 딜러장 [1차]유니크 딜러장
+
+> 1 young man wearing black robe and red gold scarf. 2 man with wide black gat hat and flowing traditional black robe. 3 pink pigtails metallic red blue trousers and jacket. 4 black dress white peter pan collar. No magic or props.
+
+#### 이익태 [1차]유니크 이익태 · 안성재 [1차]유니크 안성재 · 흠시원 [1차]유니크 흠시원 · 일리온 [1차]유니크 일리온
+
+> 1 man in white green purple astronaut suit glasses. 2 black and red dashing vampiric long cape. 3 woman in black evening gown with red corsage. 4 man in red vintage top hat, orange necktie, purple velvet tailcoat.
+
+#### 워뇨띠 [1차]유니크 워뇨띠 · 키노 [1차]유니크 키노 · 딜러장 2026X-MAS 딜러장 · 마쉐비 2026X-MAS 마쉐비
+
+> 1 black feather sorceress with dramatically sculpted dark long gown in black and antique gold. 2 dark haired magician in purple suit green brocade vest. 3 adult sorceress with hair in bun, red Christmas swimming costume and white trim. Row 3 must be side view facing right. 4 red glittering holiday dress with short train, white sleeves and gold winter boots. Hands empty.
+
+#### 빵귤 2026X-MAS 빵귤 · 안성재 2026X-MAS 안성재 · 오버라이드 2026X-MAS 오버라이드 · 워뇨띠 2026X-MAS 워뇨띠
+
+> 1 short red winter dress with white trim matching red rose at temple, black tights and ivory heels. 2 Santa suit in red black boots and black belt. 3 anime adventurer with twin tails and reindeer antler headband red and white holiday dress, white tights and boots. 4 red ruffled skirt and red crop top with knee height ivory leg warmers. No props.
+
+#### 일레이나 2026X-MAS 일레이나 · 진필규 2026X-MAS 진필규 · 타이란트 2026X-MAS 타이란트 · 에휴에요 캔디팝
+
+> 1 long white hair anime wizard, detailed red christmas cape with white fur and beret, 2 uniformed baseball player in blue and white with Santa cap, 3 white shirt and dark trousers with Santa cap black boots, 4 anime purple hair, purple and white hooded sports outfit and black tights with purple shoes.
+
+#### 글렌첵 전직 · 딜러장 전직 · 마쉐비 전직 · 뭔마 전직
+
+> 1 bulky black priest cloak with white cross patches, 2 red leather biker jacket and black pants combat boots, 3 long blonde hair, short pink tabard with black leggings and boots, 4 strong boxer white shirt black vest and pants with leather boxing gloves.
+
+#### 빵귤 전직 · 안성재 전직 · 에휴에요 각성 · 에휴에요 전직
+
+> 1 blue bolero white skirt, dark stockings. 2 tall man all black turtleneck and combat boots. 3 purple long hair anime mage with purple gothic gown. 4 purple haired anime school uniform with navy dress and small bat wings. Hands free.
+
+#### 오버라이드 전직 · 워뇨띠 각성 · 워뇨띠 전직 · 이익태 전직
+
+> 1 red twin pigtails, white and red jacket, black red tights pink sneakers. 2 brown long hair black sports top loose grey trousers, 3 silver grey sleeveless hoodie and cargo joggers, 4 man in red sports shirt and cap with red dark sports shoes. Hands free.
+
+#### 일레이나 전직 · 일리온 각성 · 일리온 전직 · 제우스 전직
+
+> 1 white hair anime mage in black white clothes with dark boots, 2 man black hood white tee ripped dark blue jeans, 3 man bright blue zip hoodie, blue jeans white shoes, 4 man black bomber jacket and crew shirt black trousers and black shoes. Hands free.
+
+#### 진필규 전직 · 켄시 전직 · 키노 각성 · 키노 전직
+
+> 1 baseball player in white shirt, black cap and black pants with knee pads. 2 man black long jacket, white shirt black jeans. 3 man in midnight blue pantsuit white sneakers, 4 man in dark green track jacket, black cargo pants, white shoes.
+
+#### 타이란트 전직 · 흠시원 전직 · 글렌첵 광폭 · 딜러장 광폭
+
+> 1 man with long dark charcoal trench coat, 2 female chef with white shirt, black fitted pants and boots, 3 large man Korean rainbow sleeves, red traditional coat and navy trousers, white shoes. 4 woman in black layered ballgown. No props.
+
+#### 마쉐비 광폭 · 뭔마 광폭 · 빵귤 광폭 · 안성재 광폭
+
+> 1 woman in short deep red sleeveless dress long ponytail, 2 burly boxer in tiger print tracksuit, 3 woman in flowing white layered chiffon long dress, 4 man in pale ivory combat jacket and black trousers. Free hands.
+
+#### 에휴에요 광폭 · 오버라이드 광폭 · 워뇨띠 광폭 · 이익태 광폭
+
+> 1 anime violet haired mage black and purple ballgown and small horns. 2 red anime curled pigtails, black military hat, black red leather uniform and boots. 3 woman in black sporty fitted top and long black combat trousers, 4 man wearing black baseball uniform, black cap, glasses. No effects.
+
+#### 일레이나 광폭 · 일리온 광폭 · 제우스 광폭 · 진필규 광폭
+
+> 1 white haired anime magician in maroon and black long coat, 2 fighter long leather black coat and bare midriff, 3 man white sports jersey, black trousers, white shoes, 4 man blue baseball shirt and hat, white pants. No props.
+
+#### 켄시 광폭 · 키노 광폭 · 타이란트 광폭 · 흠시원 광폭
+
+> 1 man black suit and dark green vest, 2 male black tank top baggy brown pants black shoes, 3 man light gray suit black tie dark shoes, 4 woman red dress with black blazer and black heels. No props.
+
+추가 투명 배경 지시문
+
+> True transparent RGBA alpha channel outside the figures, no ambient shadows or white matte whatsoever. Every column retains one clear separation gap.
+
+남은 배경 제거
+
+> STRICT cutout task: completely remove the pale cream background from this sprite sheet including all shadows. 32 separate cutout sprites fully isolated over 100% transparent, keep source art, silhouette and position of each of the 32 sprites. All negative space including the gaps inside silhouettes must be transparent. Preserve all feet and walking positions, 8 across by 4 down. True transparent RGBA alpha channel outside the figures, no ambient shadows or white matte whatsoever. Every column retains one clear separation gap.
+
+#### santa.webp
+
+> Use case: animation game sprites. Generate one full body standing idle RPG game sprite on a completely transparent background. Single adult woman in the exact detailed ivory Christmas coat dress, white fur knee boots, red ribbons and cap of the first image. For the face and hair use the LEFTMOST portrait from the second reference: short straight black bob, bangs and a red Santa hat. One woman only, no other people. She is standing still in a natural three quarter stance, facing right, elbows relaxed and both hands holding a small red ribbon-wrapped box in front, boots on level ground just apart. Elegant painterly detailed render that matches the first image. Include the entire person head to toe, no ground, shadow or matte. Portrait format. RGBA cutout.
 
 </details>
