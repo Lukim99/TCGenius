@@ -1,22 +1,18 @@
-const frames = [
-    ['글렌첵', '딜러장', '마쉐비', '뭔마', '빵귤', '안성재'],
-    ['에휴에요', '오버라이드', '워뇨띠', '이익태', '일레이나', '일리온'],
-    ['제우스', '진필규', '켄시', '키노', '타이란트', '흠시원']
-];
-const cuts = [[0, 334, 600, 869, 1200, 1461, 1766], [0, 323, 595, 880, 1192, 1475, 1766], [0, 295, 604, 883, 1180, 1487, 1766]];
-const backs = new Map();
-frames.forEach((row, i) => row.forEach((name, j) => {
-    backs.set(name, [cuts[i][j] + 2, [0, 296, 596][i], cuts[i][j + 1] - cuts[i][j] - 4, [292, 293, 290][i]]);
-}));
-const seated = new Image(), chair = new Image();
-seated.src = '/static/assets/new-year/seated.webp';
+const chair = new Image();
 chair.src = '/static/assets/new-year/chair.webp';
 
 // 외형별 8×4 보행 원화. 같은 외형은 접속 중인 캐릭터끼리 공유한다.
-export function loadSprite(url, walkUrl) {
+export function loadSprite(url, walkUrl, seatedUrl) {
     const walk = new Image();
     walk.src = walkUrl;
-    const sprite = { walk };
+    const sprite = {
+        walk,
+        prepareSeat() {
+            if (this.seated) return;
+            this.seated = new Image();
+            this.seated.src = seatedUrl;
+        }
+    };
     const image = new Image();
     image.onload = () => {
         const bitmap = document.createElement('canvas');
@@ -60,35 +56,13 @@ export function drawActor(ctx, p, size, time, reduced) {
 
 export function drawChair(ctx, size, actor, time, settling) {
     const h = size * .59;
-    if (actor && seated.naturalWidth) {
-        const frame = backs.get(actor.character);
-        const bh = size * (.49 + Math.sin(time * .0028) * .004);
-        if (frame) {
-            const bw = bh * frame[2] / frame[3];
-            ctx.drawImage(seated, ...frame, -bw * .5, -h * (.53 + settling * .14) - bh, bw, bh);
-        }
-        // 등받이 너머에 드러나는 부츠의 뒤축.
-        for (const side of [-1, 1]) {
-            ctx.save();
-            ctx.scale(h * side / 100, h / 100);
-            ctx.translate(0, side > 0 ? -2 : 0);
-            const leather = ctx.createLinearGradient(5, 0, 19, 0);
-            leather.addColorStop(0, '#101224');
-            leather.addColorStop(.52, '#322736');
-            leather.addColorStop(.83, '#1a1522');
-            leather.addColorStop(1, '#dda17c');
-            ctx.fillStyle = leather;
-            ctx.beginPath();
-            ctx.moveTo(4, -42); ctx.lineTo(18, -42); ctx.lineTo(16, -24);
-            ctx.quadraticCurveTo(24, -19, 19, -16); ctx.lineTo(18, -12);
-            ctx.quadraticCurveTo(13, -10, 8, -12); ctx.lineTo(9, -22);
-            ctx.closePath(); ctx.fill();
-            ctx.fillStyle = '#0e0d1a'; ctx.beginPath(); ctx.roundRect(7, -14, 12, 4, 2); ctx.fill();
-            ctx.strokeStyle = '#ad8474'; ctx.lineWidth = .8;
-            ctx.beginPath(); ctx.moveTo(9, -14); ctx.lineTo(18, -14); ctx.lineTo(21, -17);
-            ctx.moveTo(10, -23); ctx.lineTo(16, -25); ctx.stroke();
-            ctx.restore();
-        }
+    const seated = actor?.sprite.seated;
+    if (seated?.naturalWidth) {
+        const breath = Math.sin(time * .0028) * .007;
+        const torso = h * (216 / 256 + breath);
+        // 등받이 너머 상체와 의자 아래의 신발을 분리해 발은 바닥에 고정한다.
+        ctx.drawImage(seated, 0, 0, 256, 216, -h / 2, -h * (.66 + settling * .10) - torso, h, torso);
+        ctx.drawImage(seated, 0, 216, 256, 136, -h / 2, -h * 136 / 256, h, h * 136 / 256);
     }
     if (chair.naturalWidth) ctx.drawImage(chair, -h / 2, -h, h, h);
 }

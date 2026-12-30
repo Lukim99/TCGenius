@@ -8,8 +8,7 @@ const midnight = Date.parse('2027-01-01T00:00:00+09:00');
 const open = midnight - 30 * 60000;
 const end = midnight + 86400000;
 const windowMs = 60000;
-const seats = [195, 365, 835, 1005];
-const seatY = 42;
+const movement = import('./public/new-year-walk.mjs');
 
 function homeLink() {
     if (Date.now() >= end) return '';
@@ -68,11 +67,6 @@ function page(locked, now, claimed = false) {
     <script type="module" src="/static/new-year.js"></script></body></html>`;
 }
 
-function position(p, now) {
-    const t = p.until > p.at ? Math.min(1, (now - p.at) / (p.until - p.at)) : 1;
-    return { x: p.x + (p.toX - p.x) * t, y: p.y + (p.toY - p.y) * t };
-}
-
 function appearance(card, name, sprite) {
     const look = name + '__' + (card.skinKey || card.skin || card.type);
     const sheet = walkSheets.has(look + '.webp') ? look : name;
@@ -82,7 +76,8 @@ function appearance(card, name, sprite) {
     const image = look === '딜러장__고급 산타'
         ? '/static/assets/new-year/santa.webp'
         : sprite({ ...card, name });
-    return { image, walk };
+    const seated = '/static/assets/new-year/seated/' + encodeURIComponent(sheet) + '.webp';
+    return { image, walk, seated };
 }
 
 function register(server, { rpg, requireUser, serializeItemUse, getItemIconUrl, getCardImageUrl, sprite, cards, assetsReady }) {
@@ -121,6 +116,7 @@ function register(server, { rpg, requireUser, serializeItemUse, getItemIconUrl, 
 
     server.get('/api/new-year/stream', requireUser, checkGate, async (req, res) => {
         await assetsReady;
+        const { seats, seatY, position } = await movement;
         const session = req.session;
         const user = await rpg.getUserByPrimaryId(session.characterId);
         if (req.dispatching || !user?.accountId || user.accountId !== session.accountId || !user.main_card || user.need_character_card_select) {
@@ -132,12 +128,12 @@ function register(server, { rpg, requireUser, serializeItemUse, getItemIconUrl, 
         if (!player) {
             const card = user.main_card;
             const name = cards()[card.id]?.name;
-            const { image, walk } = appearance({ ...card, skinKey: rpg.getCardFashion(card)?.key }, name, sprite);
+            const { image, walk, seated } = appearance({ ...card, skinKey: rpg.getCardFashion(card)?.key }, name, sprite);
             const occupied = Array.from(room.values(), p => position(p.state, now));
             const x = [600, 455, 745, 280, 920, 120, 1080].find(place =>
                 occupied.every(other => Math.abs(place - other.x) > 115)) ?? 100 + Math.round(Math.random() * 1000);
             const y = room.size ? 85 + Math.round(Math.random() * 65) : 110;
-            player = { clients: new Set(), state: { id: ++serial, name: user.name, image, walk, character: name,
+            player = { clients: new Set(), state: { id: ++serial, name: user.name, image, walk, seated, character: name,
                 x, y, toX: x, toY: y, at: now, until: now, facing: 1, seat: null } };
             room.set(user.id, player);
             broadcast({ join: player.state });
@@ -167,7 +163,8 @@ function register(server, { rpg, requireUser, serializeItemUse, getItemIconUrl, 
         });
     });
 
-    server.post('/api/new-year/action', requireUser, checkGate, (req, res) => {
+    server.post('/api/new-year/action', requireUser, checkGate, async (req, res) => {
+        const { seats, route } = await movement;
         const player = room.get(req.session.characterId);
         if (!player) return res.status(409).json({ error: '바다에 다시 입장해주세요.' });
         const p = player.state, now = Date.now();
@@ -179,23 +176,21 @@ function register(server, { rpg, requireUser, serializeItemUse, getItemIconUrl, 
             player.lastChat = now;
             broadcast({ chat: { id: p.id, text: line } });
         } else {
-            const from = position(p, now);
-            let toX, toY;
-            if (action === 'sit' && Number.isInteger(seat) && seats[seat] != null) {
-                if (Array.from(room.values()).some(other => other !== player && other.state.seat === seat)) {
-                    return res.status(409).json({ error: '이미 다른 사람이 앉아 있습니다.' });
-                }
-                toX = seats[seat]; toY = seatY;
-            } else if (action === 'move' && Number.isFinite(x) && Number.isFinite(y)) {
-                toX = Math.max(60, Math.min(1140, x));
-                toY = Math.max(15, Math.min(165, y));
-            } else if (action === 'stop') {
-                toX = from.x; toY = p.seat != null && now >= p.until ? seatY + 65 : from.y;
-            } else return res.sendStatus(400);
-            const duration = Math.hypot(toX - from.x, toY - from.y) / 0.205;
-            Object.assign(p, from, { at: now, until: now + duration, toX, toY,
-                facing: Math.abs(toX - from.x) > 5 ? Math.sign(toX - from.x) : p.facing, seat: action === 'sit' ? seat : null });
-            broadcast({ move: p });
+            if (action !== 'stop' && !(action === 'move' && Number.isFinite(x) && Number.isFinite(y)) &&
+                !(action === 'sit' && Number.isInteger(seat) && seats[seat] != null)) return res.sendStatus(400);
+            // 키를 놓은 뒤 뒤늦게 도착한 이동 명령이 다시 출발시키지 않도록 한다.
+            const { control, seq } = req.body;
+            if (control != null || seq != null) {
+                if (typeof control !== 'string' || control.length > 36 || !Number.isSafeInteger(seq)) return res.sendStatus(400);
+                if (player.control === control && seq <= player.seq) return res.json({ ok: true });
+                player.control = control;
+                player.seq = seq;
+            }
+            if (action === 'sit' && Array.from(room.values()).some(other => other !== player && other.state.seat === seat)) {
+                return res.status(409).json({ error: '이미 다른 사람이 앉아 있습니다.', move: p });
+            }
+            Object.assign(p, route(p, { action, x, y, seat }, now));
+            broadcast({ move: p, control, seq });
         }
         res.json({ ok: true });
     });
@@ -205,6 +200,7 @@ function register(server, { rpg, requireUser, serializeItemUse, getItemIconUrl, 
         req.prayedAt = Date.now();
         next();
     }, requireUser, checkGate, serializeItemUse(async (req, res) => {
+        const { position } = await movement;
         const now = req.prayedAt;
         if (now < midnight || (now - midnight) % 3600000 >= windowMs) {
             return res.status(409).json({ error: '기도 시간이 아닙니다.' });

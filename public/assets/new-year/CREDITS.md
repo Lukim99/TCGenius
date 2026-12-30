@@ -6,7 +6,9 @@
 
 기본 복장 외에는 걷는 동안 큰 소품을 내려놓고 팔과 옷자락이 자유롭게 움직이도록 전신을 새로 그렸다. 옆모습과 정면 삽화 사이에 세부 묘사 차이가 있을 수 있다. 여덟 자세의 상체 중심과 발바닥을 맞추고, 발이 교차하는 구간은 보폭을 보정했다. [RIFE ncnn Vulkan](https://github.com/nihui/rife-ncnn-vulkan/releases/tag/20221029)의 v4.6 모델에 밝기와 투명도, 색차를 넣어 마지막 자세에서 첫 자세로 돌아오는 구간까지 원화 사이마다 세 장을 보간했다. 각 WebP는 192×256 크기 32장을 8열 4행에 담는다. 기기에서는 이동 거리에 맞는 한 칸만 그린다.
 
-`seated.webp`는 기본 전신 18명을 참고한 뒷모습으로 각 행을 왼쪽부터 다음 순서로 읽는다.
+`seated/`는 `walk/`와 같은 파일명으로 138종의 바다를 향한 뒷모습을 제공한다. 기본 복장 18종은 기존 뒷모습에서 분리했고 나머지 120종은 각 전신 이미지를 참고해 새로 그렸다. 각 256×352 WebP에서 위쪽 216픽셀은 상체, 아래쪽 136픽셀은 신발이나 옷자락이다. 뒷면이 없는 의상의 무늬와 재봉선은 앞모습을 바탕으로 재해석했다. 신발과 밑단은 복장에 어울리는 그림을 골라 조합했다. 맨발은 벡터로 그렸다. 착석 동작에는 장비나 손에 든 소품을 표시하지 않는다.
+
+기본 복장 원화의 순서는 다음과 같다.
 
 - 글렌첵, 딜러장, 마쉐비, 뭔마, 빵귤, 안성재
 - 에휴에요, 오버라이드, 워뇨띠, 이익태, 일레이나, 일리온
@@ -45,7 +47,7 @@ Use case: stylized-concept. One isolated game prop sprite on a TRANSPARENT backg
 Use case: stylized-concept. Transform the attached chair sprite into its exact opposite view, the REAR VIEW. Rotate the chair 180 degrees around its vertical axis. The seat faces AWAY from the viewer directly toward the ocean, which is invisible. We see the BACK PANEL. A simple isolated square game sprite of the BACK of the chair, on transparent. Two rear legs and black iron vertical supports in the foreground. Three curved horizontal walnut wooden slats joining them, an engraved golden rising sun in the middle of the BACK, thin frosty snow along top. The seat and armrests are on the OTHER side of the slats, obscured by the back, only a hint of the armrests visible around each side. No visible seat cushion, absolutely no plank top of the seating surface in foreground. A slight downward looking view from behind. Clear between all four legs below the rear seat beam. Lighting soft violet shadows, warm amber rimlight. Painterly Korean winter RPG prop, centered, fully visible isolated clean silhouette. No characters, no environment or floor, no shadow under it. Background must be TRANSPARENT.
 ```
 
-### seated.webp
+### 기본 18종 착석 원화
 
 ```text
 Use case: stylized-concept. Reference is an atlas of 18 different fantasy game characters arranged in a strict grid of six columns by three rows. Make a corresponding transparent game sprite sheet for a winter seaside game, with EXACTLY 18 different separate back-views of these characters, SIX ACROSS in each of THREE ROWS. 2:1 horizontal image. It is crucial to preserve ORDER, character hair colors, genders, silhouettes, hats and costumes. Change pose for all characters: seen DIRECTLY FROM BEHIND, they all sit relaxed upright and look straight AWAY, towards the distant sea. No faces visible on anyone. WE ONLY SEE THE BACK OF THEIR HEADS AND SHOULDERS DOWN TO THE WAIST behind an imaginary chair. Portrait cutouts, fully opaque hair and bodies, crop cleanly along a horizontal line at belt. NO chairs in the image. Relaxed arms down at sides. NO hands, NO feet, NO weapons or props at all. Each cutout centered in its own identically sized invisible grid cell. Transparent empty margins between each, tops of heads aligned. Leave enough horizontal and vertical space that no parts touch. No overlap. Painterly detailed semi-real anime RPG game art with soft warm gold rimlight from behind and cool violet shade on their backs. Please identify each from reference and follow this order:
@@ -238,5 +240,102 @@ Edit my transparent walking sprite atlas. Precise local repair ONLY, with all 8 
 #### santa.webp
 
 > Use case: animation game sprites. Generate one full body standing idle RPG game sprite on a completely transparent background. Single adult woman in the exact detailed ivory Christmas coat dress, white fur knee boots, red ribbons and cap of the first image. For the face and hair use the LEFTMOST portrait from the second reference: short straight black bob, bangs and a red Santa hat. One woman only, no other people. She is standing still in a natural three quarter stance, facing right, elbows relaxed and both hands holding a small red ribbon-wrapped box in front, boots on level ground just apart. Elegant painterly detailed render that matches the first image. Include the entire person head to toe, no ground, shadow or matte. Portrait format. RGBA cutout.
+
+</details>
+
+<details>
+<summary>착용 외형별 착석 원화 생성 프롬프트</summary>
+
+내장 ImageGen에 운영 복장의 전신을 4열 3행으로 배치해 전달했다. 고급 산타는 신년 전용 전신을 참고했다. 각 묶음에 공통 지시문과 그 아래의 복장 지시문을 함께 썼다.
+
+> Use case: game sprite atlas. Reference image is my game cast in a strict 4 COLUMN by 3 ROW GRID. Illustrate exactly the same 12 costumes in the same grid positions for a Korean fantasy RPG. The image is a production atlas of 12 separate REAR VIEW bust sprites, all seated facing directly AWAY from the camera looking straight north at the horizon in a calm resting posture. Back of head, neck, both shoulders and upper torso to waist ONLY in every cell, exactly perpendicular to camera. No faces or profiles, no front details on backs. Arms relaxed close at sides. No chair, no weapon, no handheld objects, no legs, no foreground, text, labels, outline, lines, watermarks or scenery. Preserve in each cell the character's exact hairstyle and hair color, costume, clothing colors, accessories and distinctive silhouette. The art should look like the reference, rich detailed painterly fabric and fine hair, a very thin amber sunrise rim light around their crown and shoulders. Body occupies 88% of cell height. Show entire crown with hat or hair accessories, square shoulders at the same height, cropped horizontally at waist. Preserve equal spacing with large clear air gaps between ALL figures, especially vertically. Exactly 4 separate figures per row, 3 rows, total 12, wide 4:3 canvas. True transparent RGBA alpha background around each isolated sprite, no halos or gradient matte.
+
+#### 1번째 묶음
+
+- 빵귤 수영장 파티 · 딜러장 수영장 파티 · 흠시원 수영장 파티 · 에휴에요 수영장 파티
+- 글렌첵 정장 · 진필규 정장 · 마쉐비 치어리더 · 뭔마 범죄도시
+- 오버라이드 백만뷰 · 일레이나 피규어 · 타이란트 도깨비 · 켄시 홍백가합전
+
+> Row 1: high ponytail in pale translucent blue beach wrap, dark bun with white flower in yellow green beachwear, long wavy black hair and dark swim top, purple horns hair and folded violet wings. Row 2: stocky black tuxedo, neat black suit, light brown high ponytail striped white baseball top, broad grey suit. Row 3: chibi red spiral pigtails in red hoodie, snow-white long hair in white sweatshirt, short black hair and dark high-collar coat, wavy shoulder-length black hair over a formal black coat.
+
+#### 2번째 묶음
+
+- 제우스 월즈 · 빵귤 고급 수영장 파티 · 딜러장 고급 수영장 파티 · 흠시원 고급 수영장 파티
+- 에휴에요 고급 수영장 파티 · 마쉐비 고급 치어리더 · 타이란트 고급 도깨비 · 제우스 고급 월즈
+- 뭔마 고급 범죄도시 · 이익태 5강진출 · 빵귤 드레스 · 빵귤 고급 드레스
+
+> Row 1: a man with dark wavy hair in white track jacket, woman with a bun wearing pale peach lace, white beret and white summer costume, long-haired woman in green resort wear. Row 2: purple ponytail horns and coral sarong, long high ponytail and white fan jersey, tall man with dark charcoal turtleneck, young man with white ball cap and black jacket. Row 3: powerful man with blue suit, red-cap baseball mascot wearing white jersey, bride with intricate hair bun and white halter wedding dress, princess with silver tiara and full ice-blue veil.
+
+#### 3번째 묶음
+
+- 뭔마 러블리 · 뭔마 고급 러블리 · 글렌첵 나만아니면돼 · 오버라이드 1억뷰
+- 일레이나 단발 · 진필규 메이저리거 · 켄시 킥백 · 타이란트 오징어게임
+- 타이란트 고급 오징어게임 · 마쉐비 아이돌 · 워뇨띠 아이돌 · 키노 아이돌
+
+> Row 1: broad pink T-shirt with black shoulder-length hair, navy workout tee, white clergy coat gold trims, bright red spiral twin tails black beret, white and red fantasy costume. Row 2: anime white bob, white and blue; white sports jersey with royal blue baseball cap; curly black-haired man black tracksuit yellow shoulder stripes; neatly combed hair and dark blue suit. Row 3 charcoal suit, straight long blonde hair and copper stage outfit, fuzzy white pompom cap and white fur-trimmed costume, vivid blue hair black suit.
+
+#### 4번째 묶음
+
+- 마쉐비 고급 아이돌 · 워뇨띠 고급 아이돌 · 키노 고급 아이돌 · 딜러장 산타
+- 딜러장 고급 산타 · 이익태 국가대표 · 안성재 흑백요리사 · 안성재 미쉐린
+- 흠시원 데블스플랜 · 흠시원 고급 데블스플랜 · 빵귤 MZ사원 · 딜러장 체리 바이트
+
+> Row 1: platinum high ponytail sparkly black one-shoulder costume, long brown hair black ruffled costume, male bubblegum pink hair light blue star-pattern jacket, woman in red Santa suit with red Santa cap. Row 2: woman wearing fur trimmed ivory hooded coat with red Santa cap and red bows, white baseball jersey and black cap, male chef in all black suit, man in white shirt and black gloves. Row 3: long-haired woman white blouse with crisscross black harness straps, long black hair black off-shoulder sweater, black bob white buttoned office blouse with black lanyard, woman in white heart-print furry festive hood with floppy ears and red trim.
+
+#### 5번째 묶음
+
+- 마쉐비 DVA · 뭔마 이터널스 · 일리온 2018 · 워뇨띠 란도랜드2
+- 키노 란도랜드2 · 빵귤 [1차]유니크 빵귤 · 뭔마 [1차]유니크 뭔마 · 글렌첵 [1차]유니크 글렌첵
+- 오버라이드 [1차]유니크 오버라이드 · 일레이나 [1차]유니크 일레이나 · 진필규 [1차]유니크 진필규 · 켄시 [1차]유니크 켄시
+
+> Row 1: brown ponytail with pink white blue racing suit; bronze gold armor; male spiky dark hair in silver bomber; female with white beanie pink hoodie long hair. Row 2: male in dusty pink suit; female with black bob big scarlet bow and black puff sleeve dress; burgundy pirate with tricorn hat; huge man in orange plaid shirt brown dungarees. Row 3: red twin spirals in blue white frilly maid costume black bow; silver-blue flowing hair with ice blue gown; tan cap, khaki adventurer and small technical backpack; dark curls wearing red and blue diamond print cloak.
+
+#### 6번째 묶음
+
+- 제우스 [1차]유니크 제우스 · 타이란트 [1차]유니크 타이란트 · 마쉐비 [1차]유니크 마쉐비 · 딜러장 [1차]유니크 딜러장
+- 이익태 [1차]유니크 이익태 · 안성재 [1차]유니크 안성재 · 흠시원 [1차]유니크 흠시원 · 일리온 [1차]유니크 일리온
+- 워뇨띠 [1차]유니크 워뇨띠 · 키노 [1차]유니크 키노 · 딜러장 2026X-MAS 딜러장 · 마쉐비 2026X-MAS 마쉐비
+
+> Row 1: dark robe and striped red yellow scarf, traditional Korean robes with wide brimmed black gat, pink twin pigtails red and blue metallic jacket, short black bob and black bow and white collar. Row 2: man in sci-fi white green purple armor, black-haired vampire in black cape and red collar, woman with long black hair in dark lace, man with orange bow tie and tall purple hat decorated with cards. Row 3: black feathered sorceress with black swept horns, man in purple suit green collar, adult woman with topknot in red white Christmas beachwear, brown wavy long hair and glitter red dress, red big bow.
+
+#### 7번째 묶음
+
+- 빵귤 2026X-MAS 빵귤 · 안성재 2026X-MAS 안성재 · 오버라이드 2026X-MAS 오버라이드 · 워뇨띠 2026X-MAS 워뇨띠
+- 일레이나 2026X-MAS 일레이나 · 진필규 2026X-MAS 진필규 · 타이란트 2026X-MAS 타이란트 · 에휴에요 캔디팝
+- 글렌첵 전직 · 딜러장 전직 · 마쉐비 전직 · 뭔마 전직
+
+> Row 1: woman in red holiday dress with short bob and tiny hat, man in classic Santa costume with hat, anime girl with curled red twin tails reindeer antlers red and white dress, brunette wearing draped red dress. Row 2: anime mage white hair and red winter beret with maroon cape, baseball player white and blue jersey Santa cap, man in white shirt and Santa cap, purple hair and purple white hooded sportswear. Row 3: heavyset dark-haired priest black coat and white cross patches, black high ponytail red leather jacket, flowing blonde hair pink tunic, stocky boxer white shirt black vest.
+
+#### 8번째 묶음
+
+- 빵귤 전직 · 안성재 전직 · 에휴에요 각성 · 에휴에요 전직
+- 오버라이드 전직 · 워뇨띠 각성 · 워뇨띠 전직 · 이익태 전직
+- 일레이나 전직 · 일리온 각성 · 일리온 전직 · 제우스 전직
+
+> Row 1: dark bob with white and blue bolero, short hair man in black turtleneck, flowing purple hair and horns with purple gothic gown, purple hair horns and navy schoolgirl dress with little wings. Row 2: curly red twin tails short white and red jacket, brown long hair and black athletic top, gray sleeveless hoodie hood up and long brown hair, man in red athletic tee. Row 3: long white hair in dark bow and white navy sailor collar, man with black hood up and black jacket, male with short dreadlocks and bright blue jacket, man black hair in black bomber jacket.
+
+#### 9번째 묶음
+
+- 진필규 전직 · 켄시 전직 · 키노 각성 · 키노 전직
+- 타이란트 전직 · 흠시원 전직 · 글렌첵 광폭 · 딜러장 광폭
+- 마쉐비 광폭 · 뭔마 광폭 · 빵귤 광폭 · 안성재 광폭
+
+> Row 1: muscular baseball player in ivory with black cap, man fluffy shoulder length hair black formal overcoat, man in dark midnight blue pantsuit, man with short dark hair and dark green tracksuit top. Row 2: tall dark charcoal trench coat, long straight dark brown hair white blouse black harness, broad man in Korean multicolor rainbow sleeves red traditional garment white headband, dark updo black layered ball gown. Row 3: elegant high ponytail dark red sleeveless dress, powerful man in tiger print tracksuit, long black hair white chiffon dress, man in pale ivory tactical moto jacket.
+
+#### 10번째 묶음
+
+- 에휴에요 광폭 · 오버라이드 광폭 · 워뇨띠 광폭 · 이익태 광폭
+- 일레이나 광폭 · 일리온 광폭 · 제우스 광폭 · 진필규 광폭
+- 켄시 광폭 · 키노 광폭 · 타이란트 광폭 · 흠시원 광폭
+
+> Row 1: long violet hair horned sorceress in gothic dress; red spiral twintails black military cap and black red coat; long straight brown hair and black tank with black armband; black baseball uniform over black undershirt, no cap. Row 2: long white hair anime wizard with red-black-gold mantle; short spiked dark hair and black fur leather coat; man with white sports shirt black accents; blue shirt and blue baseball cap. Row 3: wavy collar-length hair black suit emerald collar, short hair man black sleeveless tee, man with dark pompadour and gray suit, female with long straight brown hair and black blazer red collar.
+
+#### 신발
+
+> Use case: 2D game animation component. Make a production sprite atlas for an RPG on transparent background with EXACTLY 4 columns and 4 rows, 16 separate sprites. Each single square cell shows a PAIR of closely spaced parallel standing lower legs cropped from mid calf to the soles, BOTH HEELS VIEWED FROM STRAIGHT BEHIND, feet at rest, heels touching floor. Shoes always point away from viewer. No people above calf, no hands, nothing beyond legs wearing footwear. Each pair is separately isolated in its own cell with generous even space around it; both legs in one pair are closer together than pairs in adjacent cells. Keep equal height and perspective as a professional game item grid. Gorgeous Korean medieval action game art with painterly realistic texture of leather, seams, laces, fabric and metal buckles. Dim cool navy bounce light with thin gold edging from the distant sunrise. No floor shadow. Very dark near the top of each cropped pair, highlights outlining shoes at bottom. Row 1: a pair of dark midnight black leather combat boots; casual white sneakers with dark trousers; navy blue athletic sneakers with white trousers; red leather boots. Row 2: cognac brown riding boots; ivory white fur-lined winter boots with gold bows; black high heels with black sheer tights; cream heels. Row 3: tall antique golden armored boots; violet fantasy boots; pink and black sneakers; brown sandals. Row 4: silver metallic high heels; gold strappy sandals; black polished dress shoes with black trousers; red and white baseball cleats with white uniform trousers. All in REAR VIEW, absolutely no front view of shoes. No background, no gridlines, no shelves, letters or logos. 1:1 canvas RGBA transparency.
+
+#### 긴 의상 밑단
+
+> Use case: Game design elements, 3 columns x 2 rows, total six separated sprites of the BOTTOM HEMS of evening gowns viewed from behind. SIX draped short pieces of highly detailed fabric each like the fabric below the seat of an invisible chair when a princess sits in a long dress. Wide landscape canvas about 2:1. Six fabric swatches floating on fully transparent RGBA cutout. Only the hem from knee to floor occupies each tile, no upper body, NO waistband, no bodices, no people, no skin, no chair. Each hem is wider than tall, top cropped horizontally, bottom hem slightly pooled just at the floor, folds straight down, subtle gold edging. Vertical folds and indented shadows, luxuriously flowing silk. Elegant painterly realistic Korean fantasy RPG style. Warm amber rim light each side, dim blue reflections, dark gradient at top of every hem as it is tucked beneath the seat. Upper row L to R: white chiffon bridal gown beaded lace, ice-blue evening gown with filigree embroidery, off-white ceremonial priest robe with gold trim. Lower row L to R: red velvet with white fur christmas trimming, black lace evening dress with ruffles, violet gothic tiered gown with gilded edging. Each separate swatch must fit in its own tile with transparent gaps both horizontally and vertically. No background, no shadow around the objects, no text or grid.
 
 </details>

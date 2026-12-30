@@ -45,7 +45,9 @@ function enter(createStage) {
     document.addEventListener('keydown', listen);
 
     let noticeTimer, chatTimer, claimed = schedule.claimed === 'true', connected = false;
-    let motion = Promise.resolve();
+    // 탭마다 다른 조작 번호를 붙여 이전 방향과 지연된 응답을 구분한다.
+    const control = crypto.randomUUID();
+    let sequence = 0;
     const stage = createStage(now, midnight, action);
     function notice(message) {
         $('#notice').textContent = message;
@@ -59,16 +61,24 @@ function enter(createStage) {
         if (res.status === 410 || res.status === 401) location.replace('/');
         const data = await res.json();
         if (data.claimed) claimed = true;
-        if (!res.ok) throw Error(data.error || '다시 시도해주세요.');
+        if (!res.ok) throw Object.assign(Error(data.error || '다시 시도해주세요.'), { move: data.move });
         return data;
     }
     async function action(body) {
         if (!connected) return;
-        const send = () => post('action', body).catch(e => notice(e.message));
-        if (body.action === 'chat') return send();
-        // 키를 놓는 요청이 이동 요청보다 먼저 도착하지 않게 한다.
-        motion = motion.then(send);
-        return motion;
+        if (body.action === 'chat') return post('action', body).catch(e => notice(e.message));
+        const seq = ++sequence;
+        stage.predict(body);
+        try {
+            await post('action', { ...body, control, seq });
+        } catch (error) {
+            if (sequence !== seq) return;
+            if (error.move) {
+                stage.update({ move: error.move });
+                if (error.move.seat == null && error.move.until > now()) action({ action: 'stop' });
+            } else stage.cancelPrediction();
+            notice(error.message);
+        }
     }
 
     const panel = $('#chat'), [latest, fold] = panel.querySelectorAll('header button');
@@ -118,7 +128,8 @@ function enter(createStage) {
     panel.onmousedown = e => { if (e.target.closest('button')) e.preventDefault(); };
     document.addEventListener('pointerdown', e => {
         if (!small.matches || !panel.classList.contains('open') || panel.contains(e.target)) return;
-        e.stopPropagation();
+        // 무대는 취소된 누르기를 이동이나 앉기로 처리하지 않는다.
+        e.preventDefault();
         expand(false);
     }, true);
     if (window.visualViewport) visualViewport.onresize = visualViewport.onscroll = () => {
@@ -153,11 +164,16 @@ function enter(createStage) {
             notice('');
         }
         if (data.chat) message(data.chat);
-        else stage.update(data);
+        else {
+            const ownInput = data.move?.id === me && data.control === control;
+            if (!ownInput || data.seq === sequence) stage.update(data, ownInput);
+        }
         tick();
     };
     stream.onerror = () => {
         connected = false;
+        sequence++;
+        stop();
         sit.disabled = true;
         $('#online').textContent = '–';
         if (stream.readyState === EventSource.CLOSED) location.replace('/');
@@ -204,6 +220,7 @@ function enter(createStage) {
                 slot.append(label);
                 return slot;
             }));
+            stop();
             reward.showModal();
             wish.play().catch(() => {});
             stage.celebrate(reward);
@@ -214,15 +231,23 @@ function enter(createStage) {
     const directions = { ArrowLeft: [-1,0], KeyA: [-1,0], ArrowRight: [1,0], KeyD: [1,0],
         ArrowUp: [0,-1], KeyW: [0,-1], ArrowDown: [0,1], KeyS: [0,1] };
     const keys = new Set();
-    function steer() {
+    function steer(pressed) {
         let x = 0, y = 0;
-        for (const key of keys) { x += directions[key][0]; y += directions[key][1]; }
-        stage.steer(Math.sign(x), Math.sign(y));
+        // 반대 방향을 함께 누르면 나중에 누른 쪽을 따른다.
+        for (const key of keys) {
+            const [dx, dy] = directions[key];
+            if (dx) x = dx;
+            if (dy) y = dy;
+        }
+        stage.steer(x, y, pressed);
     }
     function stop() {
-        if (keys.size) { keys.clear(); steer(); }
+        keys.clear();
+        return stage.release();
     }
     addEventListener('keydown', e => {
+        // macOS는 Command를 누른 동안 다른 키의 keyup을 보내지 않는다.
+        if (e.key === 'Meta') stop();
         if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey || reward.open) return;
         if (e.target === input) {
             if (e.key === 'Escape') { input.blur(); if (small.matches) expand(false); }
@@ -230,16 +255,18 @@ function enter(createStage) {
         }
         if (e.code in directions) {
             e.preventDefault();
-            if (!e.repeat) { keys.add(e.code); steer(); }
+            if (!e.repeat) { keys.add(e.code); steer(true); }
         } else if (e.key === 'Enter' && !e.target.closest('button,a')) {
             e.preventDefault();
             if (small.matches) expand(true);
             input.focus();
         } else if (e.code === 'KeyE' && !e.repeat) sit.click();
-        else if (e.key === 'Escape' && small.matches && panel.classList.contains('open')) expand(false);
-        else if (e.key === 'Escape') location.assign('/');
+        else if (e.key === 'Escape' && !e.repeat) {
+            if (small.matches && panel.classList.contains('open')) expand(false);
+            else if (!stop()) location.assign('/');
+        }
     });
-    addEventListener('keyup', e => { if (keys.delete(e.code)) steer(); });
+    addEventListener('keyup', e => { if (keys.delete(e.code)) steer(false); });
     addEventListener('blur', stop);
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) { stop(); pauseAudio(); }

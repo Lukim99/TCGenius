@@ -45,7 +45,12 @@ test('보행은 능력치 아바타와 무관하게 현재 착용 외형을 따�
         const type = !key ? '기본' : ['전직', '각성', '광폭'].includes(key) ? key : '아바타';
         counts[type]++;
         const card = type === '아바타' ? { type: '전직', skin: key } : { type: key || '일반', statSkin: '수영장 파티' };
-        const { walk } = appearance(card, name, sprite);
+        const { walk, seated } = appearance(card, name, sprite);
+        assert.equal(decodeURIComponent(seated), '/static/assets/new-year/seated/' + file);
+        const back = fs.readFileSync(path.join(dir, '../seated', file));
+        assert.equal(back.toString('ascii', 8, 16), 'WEBPVP8X', file);
+        assert.equal(back.readUIntLE(24, 3) + 1, 256, file);
+        assert.equal(back.readUIntLE(27, 3) + 1, 352, file);
         assert.equal(decodeURIComponent(walk), '/static/assets/new-year/walk/' + file + '?v=32');
         const data = fs.readFileSync(path.join(dir, file));
         assert.equal(data.toString('ascii', 8, 16), 'WEBPVP8X', file);
@@ -82,6 +87,43 @@ test('걸음은 누적 이동 거리로 결정되며 같은 원화가 보일 때
     advanceWalk(p, 1510, 1, 1, 200);
     assert.equal(p.step, null);
     assert.equal(p.sitting, true);
+});
+
+test('이동 중 의자 뒤로 들어가지 않고 양쪽 모서리를 돌아 원하는 곳에 도착한다', async () => {
+    const { position, route, seats, seatY } = await import('../public/new-year-walk.mjs');
+    const standing = (x, y) => ({ x, y, toX: x, toY: y, at: 0, until: 0, facing: 1, seat: null });
+    const move = (x, y) => ({ action: 'move', x, y });
+    const front = seatY + 32;
+    const paths = [
+        route(standing(60, 15), move(1140, 15), 0),
+        route(standing(1140, 15), move(60, 15), 0),
+        route(standing(450, 25), move(180, 128), 0),
+        route(standing(935, 110), move(60, 20), 0)
+    ];
+    assert.equal(paths[0].turns.length, 2);
+    assert.deepEqual(position(paths[0], paths[0].until), { x: 1140, y: 15 });
+    for (const [i, x] of seats.entries()) {
+        const click = route(standing(x, 160), move(x, 15), 0);
+        const sit = route(standing(60, 15), { action: 'sit', seat: i }, 0);
+        assert.deepEqual(position(click, click.until), { x, y: front });
+        assert.equal(click.seat, null);
+        assert.equal(sit.seat, i);
+        assert.deepEqual(position(sit, sit.until), { x, y: front });
+        const stand = route(sit, { action: 'stop' }, sit.until);
+        assert.equal(stand.seat, null);
+        assert.ok(stand.toY > front);
+        paths.push(click, sit, stand);
+    }
+    for (const p of paths) {
+        for (let t = p.at; t < p.until; t += 10) {
+            const { x, y } = position(p, t);
+            assert.ok(y >= front || seats.every(cx => Math.abs(cx - x) >= 72));
+        }
+    }
+    const across = route(standing(60, 120), move(1140, 120), 0);
+    assert.equal(position(across, 1000).x, 215);
+    const stopped = route(across, { action: 'stop' }, 600);
+    assert.deepEqual(position(stopped, 1500), position(across, 600));
 });
 
 test('23:30 전에는 관리자만 미리 입장할 수 있고 관리자도 자정 전 보상은 없다', async t => {
@@ -140,6 +182,13 @@ test('두 계정이 같은 의자를 선점할 수 없고, 채팅과 이동은 �
     assert.equal((await act(sit, other)).status, 200);
     assert.equal((await read()).move.id, state.me);
     assert.equal((await act({ action: 'sit', seat: -1 })).status, 400);
+    const control = randomUUID();
+    assert.equal((await act({ action: 'stop', control, seq: 2 })).status, 200);
+    const stopped = await read();
+    assert.equal(stopped.seq, 2);
+    assert.equal(stopped.move.x, stopped.move.toX);
+    // 키를 뗀 다음 늦게 도착한 이동은 방송되지 않아야 한다. 다음 메시지는 채팅이다.
+    assert.equal((await act({ action: 'move', x: 300, y: 140, control, seq: 1 })).status, 200);
     assert.equal((await act({ action: 'chat', text: ' '.repeat(20) })).status, 400);
     assert.equal((await act({ action: 'chat', text: '가'.repeat(101) })).status, 400);
     assert.equal((await act({ action: 'chat', id: state.me, text: ' 새해\n복 ' })).status, 200);

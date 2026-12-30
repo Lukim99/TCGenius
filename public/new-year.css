@@ -69,7 +69,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
     background: var(--foil); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
 }
 
-#world { touch-action: none; cursor: crosshair; }
+#world, #chairs button { touch-action: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#world { cursor: crosshair; }
 #world canvas, #pier, #chairs { position: absolute; pointer-events: none; left: 0; width: 100%; }
 #sky { top: 0; }
 #stage, #chairs { inset: 0; height: 100%; }
@@ -83,6 +84,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 #chairs button {
     position: absolute; pointer-events: auto; transform: translate(-50%, -100%);
 }
+#chairs button:disabled { pointer-events: none; }
 #chairs button:is(:hover,:focus-visible):not(:disabled)::before {
     content: '앉기'; position: absolute; bottom: 104%;
     height: 38px; line-height: 38px; white-space: nowrap; color: var(--gold);
@@ -129,6 +131,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 #chat:not(.open) #messages:empty { height: 0; border: 0; }
 /* 쉬는 동안에는 채팅창 아래의 바닥을 눌러 이동할 수 있다. */
 #chat:is(.recent, .open, :hover, :focus-within) #messages { pointer-events: auto; scrollbar-color: #d8caa566 transparent; }
+#chat:is(.open, :focus-within) header { pointer-events: auto; }
 #messages p { flex-shrink: 0; margin: 0; overflow-wrap: anywhere; color: #eef1ec; opacity: .8; transition: opacity .3s; }
 #messages p:first-child { margin-top: auto; }
 #chat:is(.recent, .open, :hover, :focus-within) p { opacity: 1; }
